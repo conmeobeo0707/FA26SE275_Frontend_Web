@@ -1,12 +1,7 @@
-import { Route, Routes } from "react-router-dom";
-import Home from "./pages/Home";
+import { AppRouter } from "@/routes/AppRouter";
 
 function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-    </Routes>
-  );
+  return <AppRouter />;
 }
 
 export default App;

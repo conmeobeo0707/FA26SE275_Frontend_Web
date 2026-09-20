@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Link } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { authService } from "@/services/authService";
+import { ROUTES } from "@/config/routes";
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email("Enter a valid email address."),
+});
+
+type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+
+export default function ForgotPassword() {
+  const [submitted, setSubmitted] = useState(false);
+
+  const form = useForm<ForgotPasswordValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+  });
+
+  async function onSubmit(values: ForgotPasswordValues) {
+    await authService.requestPasswordReset(values.email);
+    setSubmitted(true);
+  }
+
+  if (submitted) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+          <CheckCircle2 className="h-10 w-10 text-primary" />
+          <div>
+            <p className="font-medium">Check your inbox</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              If an account exists for that email, a reset link has been sent (mocked — no email is actually sent).
+            </p>
+          </div>
+          <Button asChild variant="outline" className="mt-2">
+            <Link to={ROUTES.login}>Back to login</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Forgot password</CardTitle>
+        <CardDescription>Enter your email and we&apos;ll send you a reset link.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Sending…" : "Send reset link"}
+            </Button>
+          </form>
+        </Form>
+        <p className="text-center text-sm text-muted-foreground">
+          <Link to={ROUTES.login} className="text-primary hover:underline">
+            Back to login
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
