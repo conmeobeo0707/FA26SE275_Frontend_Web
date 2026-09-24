@@ -7,6 +7,8 @@ export const ROUTES = {
   home: "/",
   login: "/login",
   register: "/register",
+  verifyEmail: "/verify-email",
+  onboarding: "/onboarding",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   unauthorized: "/unauthorized",
@@ -22,8 +24,6 @@ export const ROUTES = {
   recipes: "/recipes",
   recipeDetails: (id: string) => `/recipes/${id}`,
   recipeDetailsPattern: "/recipes/:id",
-  createRecipe: "/recipes/create",
-  favorites: "/favorites",
   reports: "/reports",
   support: "/support",
 
@@ -44,8 +44,4 @@ export const ROUTES = {
   storeCampaigns: "/store/campaigns",
   storeAnalytics: "/store/analytics",
   storeForecasting: "/store/forecasting",
-
-  // Baker
-  bakerMyRecipes: "/baker/my-recipes",
-  bakerRecommendations: "/baker/recommendations",
 } as const;

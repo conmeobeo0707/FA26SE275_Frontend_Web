@@ -12,6 +12,8 @@ import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import ForgotPassword from "@/pages/auth/ForgotPassword";
 import ResetPassword from "@/pages/auth/ResetPassword";
+import VerifyEmail from "@/pages/auth/VerifyEmail";
+import Onboarding from "@/pages/auth/Onboarding";
 import Unauthorized from "@/pages/errors/Unauthorized";
 import NotFound from "@/pages/errors/NotFound";
 
@@ -23,8 +25,6 @@ import EditProfile from "@/pages/profile/EditProfile";
 
 import Recipes from "@/pages/recipes/Recipes";
 import RecipeDetails from "@/pages/recipes/RecipeDetails";
-import CreateRecipe from "@/pages/recipes/CreateRecipe";
-import Favorites from "@/pages/recipes/Favorites";
 import Reports from "@/pages/reports/Reports";
 import Support from "@/pages/support/Support";
 
@@ -42,9 +42,6 @@ import Products from "@/pages/store/Products";
 import Campaigns from "@/pages/store/Campaigns";
 import CampaignAnalytics from "@/pages/store/CampaignAnalytics";
 import DemandForecasting from "@/pages/store/DemandForecasting";
-
-import MyRecipes from "@/pages/baker/MyRecipes";
-import RecipeRecommendations from "@/pages/baker/RecipeRecommendations";
 
 export function AppRouter() {
   return (
@@ -67,8 +64,17 @@ export function AppRouter() {
         </Route>
       </Route>
 
+      {/* Sign-up in progress: not guest-only, so the success screen can show
+          after verification signs the user in. Redirects itself if nothing is pending. */}
+      <Route element={<AuthLayout />}>
+        <Route path={ROUTES.verifyEmail} element={<VerifyEmail />} />
+      </Route>
+
       {/* Authenticated */}
       <Route element={<ProtectedRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path={ROUTES.onboarding} element={<Onboarding />} />
+        </Route>
         <Route element={<DashboardLayout />}>
           <Route path={ROUTES.dashboard} element={<Dashboard />} />
           <Route path={ROUTES.profile} element={<Profile />} />
@@ -76,8 +82,6 @@ export function AppRouter() {
           <Route path={ROUTES.settings} element={<Settings />} />
           <Route path={ROUTES.notifications} element={<Notifications />} />
 
-          <Route path={ROUTES.createRecipe} element={<CreateRecipe />} />
-          <Route path={ROUTES.favorites} element={<Favorites />} />
           <Route path={ROUTES.reports} element={<Reports />} />
           <Route path={ROUTES.support} element={<Support />} />
 
@@ -103,12 +107,6 @@ export function AppRouter() {
             <Route path={ROUTES.storeCampaigns} element={<Campaigns />} />
             <Route path={ROUTES.storeAnalytics} element={<CampaignAnalytics />} />
             <Route path={ROUTES.storeForecasting} element={<DemandForecasting />} />
-          </Route>
-
-          {/* Baker only */}
-          <Route element={<RoleGuard allowedRoles={["baker"]} />}>
-            <Route path={ROUTES.bakerMyRecipes} element={<MyRecipes />} />
-            <Route path={ROUTES.bakerRecommendations} element={<RecipeRecommendations />} />
           </Route>
         </Route>
       </Route>

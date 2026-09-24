@@ -1,5 +1,7 @@
 export type UserRole = "admin" | "staff" | "store" | "baker";
 
+export type BakingExperience = "beginner" | "intermediate" | "advanced" | "professional";
+
 export interface User {
   id: string;
   name: string;
@@ -8,4 +10,8 @@ export interface User {
   avatar?: string;
   bio?: string;
   createdAt: string;
+  /** `false` until a new sign-up finishes onboarding; absent on seeded users. */
+  onboardingCompleted?: boolean;
+  experience?: BakingExperience;
+  interests?: string[];
 }

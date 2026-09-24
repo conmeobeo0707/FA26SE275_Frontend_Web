@@ -3,13 +3,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { AdminDashboard } from "./AdminDashboard";
 import { StaffDashboard } from "./StaffDashboard";
 import { StoreDashboard } from "./StoreDashboard";
-import { BakerDashboard } from "./BakerDashboard";
+import { BakerComingSoon } from "@/pages/baker/BakerComingSoon";
 
 const DASHBOARD_BY_ROLE = {
   admin: AdminDashboard,
   staff: StaffDashboard,
   store: StoreDashboard,
-  baker: BakerDashboard,
+  baker: BakerComingSoon,
 } as const;
 
 /**

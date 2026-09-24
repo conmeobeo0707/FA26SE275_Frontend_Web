@@ -1,7 +1,14 @@
 import { AppRouter } from "@/routes/AppRouter";
+import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 
 function App() {
-  return <AppRouter />;
+  return (
+    <>
+      <AppRouter />
+      {/* Single fixed instance shared by every page; out of flow so it never affects layouts. */}
+      <LanguageSwitcher className="fixed bottom-4 right-4 z-50 bg-background shadow-md" />
+    </>
+  );
 }
 
 export default App;

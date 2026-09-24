@@ -60,13 +60,13 @@ src/
 │   ├── auth/                   # Login, Register, ForgotPassword, ResetPassword
 │   ├── dashboard/               # Role-specific dashboard variants + shared Settings/Notifications
 │   ├── profile/                  # Profile, EditProfile (shared across roles)
-│   ├── recipes/                   # Recipe browsing/detail/create/favorites (shared feature)
+│   ├── recipes/                   # Recipe browsing/detail (public)
 │   ├── reports/, support/           # Shared features
 │   ├── errors/                       # NotFound, Unauthorized
 │   ├── admin/                          # role="admin" only screens
 │   ├── staff/                            # role="staff" only screens
 │   ├── store/                              # role="store" only screens
-│   └── baker/                                # role="baker" only screens
+│   └── baker/                                # BakerComingSoon placeholder only
 │
 ├── routes/                  ── LAYER: routing/guard logic
 │   ├── AppRouter.tsx            # Central route tree (see below)
@@ -95,9 +95,8 @@ Roles are defined implicitly by string literals used in `RoleGuard` and `types/u
 **`admin` | `staff` | `store` | `baker`**, plus an implicit "authenticated, no special role"
 tier (shared dashboard/profile/recipes pages) and a "guest" (unauthenticated) tier.
 
-> Note: the Mobile app's `AppRole` enum uses `learner` instead of a role-less
-> authenticated tier, and has no `admin`/`staff` roles. The two apps' role models are
-> **not** 1:1 — see `app_role.dart` in the Mobile project for the documented mismatch.
+> Roles are split by platform (see `project_context.md`): Baker on web only sees a
+> "coming soon" page (`pages/baker/BakerComingSoon.tsx`); Learner is mobile-only.
 
 ## Routing architecture (`src/routes/AppRouter.tsx`)
 
@@ -110,7 +109,7 @@ Routes are nested three levels deep to compose layout + auth-guard + role-guard:
    Inside this branch, common authenticated pages (dashboard, profile, settings,
    notifications, recipes, reports, support) are unguarded by role, while
    role-exclusive subtrees are wrapped in `<RoleGuard allowedRoles={[...]} />`
-   (one guard block per role: admin, staff, store, baker).
+   (one guard block per role: admin, staff, store).
 
 All path strings are centralized in `src/config/routes.ts` (`ROUTES` object) —
 components should reference `ROUTES.xxx`, never hardcode path strings.

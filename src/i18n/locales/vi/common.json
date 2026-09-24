@@ -1,0 +1,9 @@
+{
+  "language": "Ngôn ngữ",
+  "nav": {
+    "login": "Đăng nhập",
+    "signUp": "Đăng ký",
+    "dashboard": "Bảng điều khiển"
+  },
+  "footer": "© {{year}} CrumbTrail. Chợ công thức và nguyên liệu làm bánh ứng dụng AI dành cho thợ làm bánh."
+}

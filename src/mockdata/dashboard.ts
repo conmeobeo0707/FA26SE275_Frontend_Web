@@ -10,10 +10,6 @@ import {
   Eye,
   Sparkles,
   TrendingUp,
-  BookmarkCheck,
-  ChefHat,
-  Star,
-  Wand2,
 } from "lucide-react";
 import type { DashboardStat } from "@/types";
 
@@ -76,16 +72,4 @@ export const mockStoreDashboard = {
     { id: "i2", name: "Cocoa Powder", trend: "+12%" },
     { id: "i3", name: "Active Dry Yeast", trend: "+9%" },
   ],
-};
-
-export const mockBakerDashboard = {
-  stats: [
-    { label: "Saved Recipes", value: 24, icon: BookmarkCheck, description: "In your favorites" },
-    { label: "Recipes Created", value: 7, icon: ChefHat, description: "Published by you" },
-    { label: "Recipes Completed", value: 31, icon: Star, description: "Marked as cooked" },
-    { label: "Recommendations", value: 12, icon: Wand2, description: "New AI suggestions" },
-  ] satisfies DashboardStat[],
-  recommendedRecipes: ["recipe-2", "recipe-3", "recipe-4"],
-  recentlyViewed: ["recipe-1", "recipe-4"],
-  myRecipes: ["recipe-1", "recipe-2"],
 };
