@@ -43,9 +43,15 @@ function writeRememberedEmail(email: string | null): void {
 
 const MOCK_ACCOUNTS = [
   { role: "Admin", email: "admin@example.com" },
+<<<<<<< Updated upstream
   { role: "Staff", email: "staff@example.com" },
   { role: "Store", email: "store@example.com" },
   { role: "Baker", email: "baker@example.com" },
+=======
+  { role: "Manager", email: "manager@example.com" },
+  { role: "Staff", email: "staff@example.com" },
+  { role: "Bakerstaff", email: "bakerstaff@example.com" },
+>>>>>>> Stashed changes
 ];
 
 export default function Login() {
@@ -74,7 +80,11 @@ export default function Login() {
     try {
       await login(values);
       writeRememberedEmail(values.rememberMe ? values.email : null);
+<<<<<<< Updated upstream
       navigate(from, { replace: true });
+=======
+      navigate(from ?? ROUTES.dashboard, { replace: true });
+>>>>>>> Stashed changes
     } catch (error) {
       setFormError(error instanceof Error ? t(error.message, { defaultValue: error.message }) : t("errors.loginFailed"));
     }

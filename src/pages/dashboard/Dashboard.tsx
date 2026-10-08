@@ -1,7 +1,9 @@
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminDashboard } from "./AdminDashboard";
+import { ManagerDashboard } from "./ManagerDashboard";
 import { StaffDashboard } from "./StaffDashboard";
+<<<<<<< Updated upstream
 import { StoreDashboard } from "./StoreDashboard";
 import { BakerComingSoon } from "@/pages/baker/BakerComingSoon";
 
@@ -10,6 +12,15 @@ const DASHBOARD_BY_ROLE = {
   staff: StaffDashboard,
   store: StoreDashboard,
   baker: BakerComingSoon,
+=======
+import { BakerstaffDashboard } from "./BakerstaffDashboard";
+
+const DASHBOARD_BY_ROLE = {
+  admin: AdminDashboard,
+  manager: ManagerDashboard,
+  staff: StaffDashboard,
+  bakerstaff: BakerstaffDashboard,
+>>>>>>> Stashed changes
 } as const;
 
 /**

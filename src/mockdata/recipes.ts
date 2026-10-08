@@ -22,6 +22,7 @@ export const mockRecipes: Recipe[] = [
     ],
     rating: 4.8,
     reviewCount: 132,
+    videoStatus: "ready",
     createdAt: "2025-01-05T00:00:00.000Z",
   },
   {
@@ -44,6 +45,7 @@ export const mockRecipes: Recipe[] = [
     ],
     rating: 4.6,
     reviewCount: 89,
+    videoStatus: "ready",
     createdAt: "2025-02-11T00:00:00.000Z",
   },
   {
@@ -66,6 +68,7 @@ export const mockRecipes: Recipe[] = [
     ],
     rating: 4.9,
     reviewCount: 54,
+    videoStatus: "ready",
     createdAt: "2025-03-02T00:00:00.000Z",
   },
   {
@@ -87,6 +90,7 @@ export const mockRecipes: Recipe[] = [
     ],
     rating: 4.5,
     reviewCount: 41,
+    videoStatus: "ready",
     createdAt: "2025-03-18T00:00:00.000Z",
   },
 ];

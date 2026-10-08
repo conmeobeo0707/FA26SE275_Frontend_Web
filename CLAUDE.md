@@ -23,7 +23,7 @@ There is no test runner configured yet (`msw` is installed as a dependency but h
 
 **Stack**: Vite + React 19 + TypeScript (strict), Tailwind CSS v4, shadcn/ui, TanStack Query, React Router, Zustand, React Hook Form + Zod, Axios.
 
-**Bootstrap chain**: `index.html` → [src/main.tsx](src/main.tsx) → wraps `<App />` with `QueryClientProvider` (TanStack Query) and `BrowserRouter` (React Router), then imports `src/styles/globals.css`. [src/App.tsx](src/App.tsx) owns the top-level `<Routes>` tree — new pages get registered here, backed by components in `src/pages/`.
+**Bootstrap chain**: `index.html` → [src/main.tsx](src/main.tsx) → wraps `<App />` with `QueryClientProvider` (TanStack Query) and `BrowserRouter` (React Router), then imports `src/styles/globals.css`. [src/App.tsx](src/App.tsx) renders `<AppRouter />`; the top-level `<Routes>` tree lives in [src/routes/AppRouter.tsx](src/routes/AppRouter.tsx) — new pages get registered there, backed by components in `src/pages/`.
 
 **Tailwind v4 is CSS-first**: there is no `tailwind.config.js`. All theme tokens (colors, radii, sidebar/chart palette) are defined as CSS custom properties directly in [src/styles/globals.css](src/styles/globals.css) via `@theme inline`, with light values on `:root` and dark overrides on `.dark`. The Tailwind Vite plugin (`@tailwindcss/vite`) is wired in [vite.config.ts](vite.config.ts) instead of a PostCSS config.
 

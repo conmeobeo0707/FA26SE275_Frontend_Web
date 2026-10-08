@@ -151,6 +151,7 @@ export const authService = {
   },
 
   async verifyEmail(code: string): Promise<User> {
+<<<<<<< Updated upstream
     await delay(MOCK_DELAY_MS);
     const pending = readPending();
     if (!pending) throw new Error("errors.noPendingRegistration");
@@ -163,11 +164,21 @@ export const authService = {
     }
     // Mock-only: new sign-ups default to the "baker" role and are not added
     // to the mock user list, only to the active session.
+=======
+    const pending = await registrationOtp.check(code);
+    // Mock-only: public sign-ups are always Manager accounts and are not
+    // added to the mock user list, only to the active session. Store details
+    // come afterwards in store setup.
+>>>>>>> Stashed changes
     const user: User = {
       id: `user-${Date.now()}`,
       name: pending.name,
       email: pending.email,
+<<<<<<< Updated upstream
       role: "baker",
+=======
+      role: "manager",
+>>>>>>> Stashed changes
       createdAt: new Date().toISOString(),
       onboardingCompleted: false,
     };
@@ -184,7 +195,12 @@ export const authService = {
     await delay(MOCK_DELAY_MS);
     const current = authService.getStoredUser();
     if (!current) throw new Error("errors.notAuthenticated");
+<<<<<<< Updated upstream
     const user: User = { ...current, ...payload, onboardingCompleted: true };
+=======
+    // New bakeries require review, so a freshly set up store starts as pending.
+    const user: User = { ...current, storeProfile: payload, storeStatus: "pending", storeSetupCompleted: true };
+>>>>>>> Stashed changes
     updateStoredUser(user);
     return user;
   },

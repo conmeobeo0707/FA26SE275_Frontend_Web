@@ -1,4 +1,8 @@
+<<<<<<< Updated upstream
 export type UserRole = "admin" | "staff" | "store" | "baker";
+=======
+export type UserRole = "admin" | "manager" | "staff" | "bakerstaff";
+>>>>>>> Stashed changes
 
 export type BakingExperience = "beginner" | "intermediate" | "advanced" | "professional";
 

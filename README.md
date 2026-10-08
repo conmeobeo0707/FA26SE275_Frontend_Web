@@ -94,46 +94,50 @@ This creates a connected experience:
 
 ## 👥 User Roles
 
-The system supports multiple user roles within a **single application**.
-
-### Baker / Learner
-
-Bakers and learners can:
-
-* Discover recipes
-* Receive AI recipe recommendations
-* Watch recipe tutorials
-* Use AI ingredient recognition
-* Use AI dish verification
-* Search for ingredients
-* Purchase products from stores
-* Manage their personal activities
-
-### Store
-
-Stores can:
-
-* Manage ingredient products
-* Manage product information
-* Manage inventory
-* Process marketplace activities
-* Monitor ingredient demand
-* Use demand forecasting insights
-
-### Staff
-
-Staff members support the daily operation of the platform, including content, marketplace, and system management activities.
+The web app supports four roles within a **single application**; a fifth role, Customer,
+is mobile-only (Flutter) and is never exposed here.
 
 ### Admin
 
 Administrators manage the overall platform, including:
 
-* Users
-* Stores
-* Recipes
-* Products
-* Platform content
-* System operations
+* User accounts (create/edit/deactivate)
+* Staff accounts (create/edit/deactivate)
+* Legacy content moderation & report review screens
+
+### Manager (bakery shop manager)
+
+Managers run day-to-day bakery operations:
+
+* Product management (list/create/edit/delete)
+* Order management (list, view detail, update status)
+* Payment management + monthly cash flow report
+* Expense vouchers (create/update/cancel, report by category/month)
+* Supplier debt overview
+* Supplier management
+* Inventory management (stock levels, low-stock alerts, transaction history)
+* Shrinkage management (write-off notes, waste report)
+
+### Staff (shop-floor staff)
+
+Staff members handle the shop floor and back-office logistics:
+
+* Order management (list, view detail, update status)
+* Goods receipt management (create/view/update/cancel)
+* Supplier management (view suppliers + receipt history)
+* Stocktaking (create sessions, view history)
+* Lot management (inventory by lot, expiry alerts)
+* Inventory management
+* Shrinkage management
+
+### Bakerstaff (recipe authors)
+
+Bakerstaff is a full web role (not a mobile-only placeholder) focused on recipe content:
+
+* Recipe list, upload (multi-step, with images/video per step), and editing
+* AI video generation from recipe content, with status tracking
+* Comment management (view & reply to recipe comments)
+* Rating overview per recipe
 
 ---
 
@@ -145,8 +149,8 @@ The project uses a distributed architecture with a frontend application communic
                          ┌─────────────────────┐
                          │      React App      │
                          │                     │
-                         │ Baker / Store       │
-                         │ Staff / Admin       │
+                         │ Bakerstaff / Manager│
+                         │    Staff / Admin    │
                          └──────────┬──────────┘
                                     │
                                     ▼
@@ -202,7 +206,9 @@ src/
 │   ├── marketplace/
 │   ├── tutorials/
 │   ├── ai/
-│   ├── store/
+│   ├── manager/
+│   ├── staff/
+│   ├── bakerstaff/
 │   └── admin/
 │
 ├── hooks/

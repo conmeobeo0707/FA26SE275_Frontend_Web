@@ -4,7 +4,7 @@ import { StatCard } from "@/components/common/StatCard";
 import { mockStaffDashboard } from "@/mockdata/dashboard";
 
 export function StaffDashboard() {
-  const { stats, recentSupportRequests, moderationQueue } = mockStaffDashboard;
+  const { stats, recentOrders, lowStockAlerts } = mockStaffDashboard;
 
   return (
     <div className="flex flex-col gap-6">
@@ -17,17 +17,17 @@ export function StaffDashboard() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent support requests</CardTitle>
+            <CardTitle className="text-base">Recent orders</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {recentSupportRequests.map((request) => (
-              <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+            {recentOrders.map((order) => (
+              <div key={order.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{request.user}</p>
-                  <p className="truncate text-xs text-muted-foreground">{request.topic}</p>
+                  <p className="truncate text-sm font-medium">{order.code}</p>
+                  <p className="truncate text-xs text-muted-foreground">{order.customer}</p>
                 </div>
                 <Badge variant="secondary" className="capitalize">
-                  {request.status}
+                  {order.status}
                 </Badge>
               </div>
             ))}
@@ -36,14 +36,14 @@ export function StaffDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Moderation queue</CardTitle>
+            <CardTitle className="text-base">Low stock alerts</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {moderationQueue.map((item) => (
-              <div key={item.id} className="rounded-lg border p-3">
-                <p className="text-sm font-medium">{item.item}</p>
+            {lowStockAlerts.map((alert) => (
+              <div key={alert.id} className="rounded-lg border p-3">
+                <p className="text-sm font-medium">{alert.product}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Flagged by {item.flaggedBy} — {item.reason}
+                  {alert.quantity} on hand — threshold {alert.threshold}
                 </p>
               </div>
             ))}

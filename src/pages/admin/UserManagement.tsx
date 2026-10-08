@@ -4,14 +4,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
-import { userService } from "@/services/userService";
+import { adminService } from "@/services/adminService";
 import type { User } from "@/types";
 
 export default function UserManagement() {
   const [users, setUsers] = useState<User[] | null>(null);
 
   useEffect(() => {
-    userService.list().then(setUsers);
+    adminService.list().then(setUsers);
   }, []);
 
   return (
