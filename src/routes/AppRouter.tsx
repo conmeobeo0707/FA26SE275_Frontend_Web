@@ -13,11 +13,7 @@ import Register from "@/pages/auth/Register";
 import ForgotPassword from "@/pages/auth/ForgotPassword";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
-<<<<<<< Updated upstream
 import Onboarding from "@/pages/auth/Onboarding";
-=======
-import StoreSetup from "@/pages/auth/StoreSetup";
->>>>>>> Stashed changes
 import Unauthorized from "@/pages/errors/Unauthorized";
 import NotFound from "@/pages/errors/NotFound";
 
@@ -82,7 +78,7 @@ export function AppRouter() {
           <Route path={ROUTES.login} element={<Login />} />
           <Route path={ROUTES.register} element={<Register />} />
           <Route path={ROUTES.forgotPassword} element={<ForgotPassword />} />
-          <Route path={ROUTES.resetPassword} element={<ResetPassword />} />
+          {/* <Route path={ROUTES.resetPassword} element={<ResetPassword />} /> */}
         </Route>
       </Route>
 
@@ -94,13 +90,8 @@ export function AppRouter() {
 
       {/* Authenticated */}
       <Route element={<ProtectedRoute />}>
-<<<<<<< Updated upstream
         <Route element={<AuthLayout />}>
           <Route path={ROUTES.onboarding} element={<Onboarding />} />
-=======
-        <Route element={<AuthLayout wide />}>
-          <Route path={ROUTES.storeSetup} element={<StoreSetup />} />
->>>>>>> Stashed changes
         </Route>
         <Route element={<DashboardLayout />}>
           <Route path={ROUTES.dashboard} element={<Dashboard />} />
@@ -121,13 +112,6 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
           </Route>
 
-<<<<<<< Updated upstream
-          {/* Staff only */}
-          <Route element={<RoleGuard allowedRoles={["staff"]} />}>
-            <Route path={ROUTES.staffSupport} element={<SupportRequests />} />
-            <Route path={ROUTES.staffReports} element={<ReportReview />} />
-            <Route path={ROUTES.staffModeration} element={<ModerationQueue />} />
-=======
           {/* Manager only */}
           <Route element={<RoleGuard allowedRoles={["manager"]} />}>
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
@@ -152,7 +136,6 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.lots} element={<LotManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
             <Route path={ROUTES.STAFF.shrinkage} element={<StaffShrinkageManagement />} />
->>>>>>> Stashed changes
           </Route>
 
           {/* Bakerstaff only */}
