@@ -24,28 +24,16 @@ export const mockUsers: MockUserRecord[] = [
   },
   {
     id: "user-staff-1",
-<<<<<<< Updated upstream
-    name: "Jamie Tran",
-=======
     name: "Casey Vo",
->>>>>>> Stashed changes
     email: "staff@example.com",
     role: "staff",
     password: MOCK_PASSWORD,
     avatar: undefined,
-<<<<<<< Updated upstream
-    bio: "Support & moderation staff.",
-    createdAt: "2024-02-15T00:00:00.000Z",
-  },
-  {
-    id: "user-store-1",
-=======
     bio: "Shop staff handling orders, goods receipts, and inventory.",
     createdAt: "2024-02-20T00:00:00.000Z",
   },
   {
     id: "user-manager-1",
->>>>>>> Stashed changes
     name: "Baking Supply Co.",
     email: "manager@example.com",
     role: "manager",

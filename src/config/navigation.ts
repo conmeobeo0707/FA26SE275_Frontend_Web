@@ -35,11 +35,7 @@ export const navigationItems: NavigationItem[] = [
     label: "Dashboard",
     path: ROUTES.dashboard,
     icon: LayoutDashboard,
-<<<<<<< Updated upstream
-    roles: ["admin", "staff", "store", "baker"],
-=======
     roles: ["admin", "manager", "staff", "bakerstaff"],
->>>>>>> Stashed changes
     end: true,
   },
 
@@ -50,12 +46,6 @@ export const navigationItems: NavigationItem[] = [
   { label: "Reports", path: ROUTES.ADMIN.reports, icon: FileWarning, roles: ["admin"] },
   { label: "AI Moderation", path: ROUTES.ADMIN.moderation, icon: ShieldAlert, roles: ["admin"] },
 
-<<<<<<< Updated upstream
-  // Staff
-  { label: "Support", path: ROUTES.staffSupport, icon: LifeBuoy, roles: ["staff"] },
-  { label: "Reports", path: ROUTES.staffReports, icon: FileWarning, roles: ["staff"] },
-  { label: "Moderation", path: ROUTES.staffModeration, icon: ScanSearch, roles: ["staff"] },
-=======
   // Manager
   { label: "Products", path: ROUTES.MANAGER.products, icon: Package, roles: ["manager"] },
   { label: "Orders", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["manager"] },
@@ -65,7 +55,6 @@ export const navigationItems: NavigationItem[] = [
   { label: "Suppliers", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["manager"] },
   { label: "Inventory", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["manager"] },
   { label: "Shrinkage", path: ROUTES.MANAGER.shrinkage, icon: AlertTriangle, roles: ["manager"] },
->>>>>>> Stashed changes
 
   // Staff
   { label: "Orders", path: ROUTES.STAFF.orders, icon: ShoppingCart, roles: ["staff"] },
@@ -87,11 +76,7 @@ export const navigationItems: NavigationItem[] = [
     label: "Settings",
     path: ROUTES.settings,
     icon: Settings,
-<<<<<<< Updated upstream
-    roles: ["admin", "staff", "store"],
-=======
     roles: ["admin", "manager", "staff", "bakerstaff"],
->>>>>>> Stashed changes
   },
 ];
 

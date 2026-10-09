@@ -10,11 +10,7 @@ export const ROUTES = {
   verifyEmail: "/verify-email",
   onboarding: "/onboarding",
   forgotPassword: "/forgot-password",
-<<<<<<< Updated upstream
-  resetPassword: "/reset-password",
-=======
   storeSetup: "/store/setup",
->>>>>>> Stashed changes
   unauthorized: "/unauthorized",
 
   // Authenticated common

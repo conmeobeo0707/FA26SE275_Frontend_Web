@@ -25,14 +25,9 @@ export function ProtectedRoute() {
     return <Navigate to={ROUTES.login} state={{ from: location }} replace />;
   }
 
-<<<<<<< Updated upstream
   // New sign-ups must finish onboarding before reaching the rest of the app.
   if (user?.onboardingCompleted === false && location.pathname !== ROUTES.onboarding) {
     return <Navigate to={ROUTES.onboarding} replace />;
-=======
-  if (user?.storeSetupCompleted === false && location.pathname !== ROUTES.storeSetup) {
-    return <Navigate to={ROUTES.storeSetup} replace />;
->>>>>>> Stashed changes
   }
 
   return <Outlet />;
