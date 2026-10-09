@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Search, PlusCircle } from "lucide-react";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
 import { mockRecipes } from "@/mockdata/recipes";
-import { ROUTES } from "@/config/routes";
 
 export default function Recipes() {
   const [query, setQuery] = useState("");
@@ -27,14 +24,6 @@ export default function Recipes() {
       <PageHeader
         title="Recipes"
         description="Browse recipes, or search by ingredient to find what you can bake right now."
-        actions={
-          <Button asChild>
-            <Link to={ROUTES.createRecipe}>
-              <PlusCircle className="h-4 w-4" />
-              Create recipe
-            </Link>
-          </Button>
-        }
       />
 
       <div className="relative max-w-md">

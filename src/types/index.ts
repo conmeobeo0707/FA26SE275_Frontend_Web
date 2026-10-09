@@ -4,6 +4,12 @@ import type { UserRole } from "./user";
 export * from "./auth";
 export * from "./user";
 export * from "./recipe";
+export * from "./product";
+export * from "./inventory";
+export * from "./supplier";
+export * from "./order";
+export * from "./payment";
+export * from "./comment";
 
 export interface NavigationItem {
   label: string;

@@ -41,7 +41,11 @@ export default function Home() {
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button size="lg" asChild>
+<<<<<<< Updated upstream
             <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.register}>Get started</Link>
+=======
+            <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.register}>Create manager account</Link>
+>>>>>>> Stashed changes
           </Button>
           <Button size="lg" variant="outline" asChild>
             <Link to={ROUTES.recipes}>Browse recipes</Link>

@@ -3,25 +3,22 @@ import {
   Store,
   ShieldAlert,
   UserCog,
-  Ticket,
-  AlertTriangle,
-  CheckCircle2,
-  Megaphone,
-  Eye,
-  Sparkles,
+  ClipboardList,
+  PackageSearch,
+  Wallet,
   TrendingUp,
-  BookmarkCheck,
-  ChefHat,
-  Star,
-  Wand2,
+  ShoppingCart,
+  Boxes,
+  Truck,
+  AlertTriangle,
 } from "lucide-react";
 import type { DashboardStat } from "@/types";
 
 export const mockAdminDashboard = {
   stats: [
     { label: "Total Users", value: "12,480", icon: Users, description: "Across all roles" },
-    { label: "Active Stores", value: 86, icon: Store, description: "Verified vendors" },
-    { label: "Staff Members", value: 14, icon: UserCog, description: "Support & moderation" },
+    { label: "Active Managers", value: 86, icon: Store, description: "Running a bakery" },
+    { label: "Staff Members", value: 14, icon: UserCog, description: "Shop & bakerstaff" },
     { label: "Pending Reports", value: 23, icon: ShieldAlert, description: "Awaiting review" },
   ] satisfies DashboardStat[],
   recentReports: [
@@ -30,9 +27,9 @@ export const mockAdminDashboard = {
     { id: "r3", subject: "Store: QuickBake Supplies", reason: "Misleading listing", status: "resolved" },
   ],
   recentUsers: [
-    { id: "u1", name: "Minh Pham", role: "baker", joinedAt: "2 hours ago" },
-    { id: "u2", name: "The Flour Mill", role: "store", joinedAt: "5 hours ago" },
-    { id: "u3", name: "Lisa Vu", role: "baker", joinedAt: "1 day ago" },
+    { id: "u1", name: "Minh Pham", role: "bakerstaff", joinedAt: "2 hours ago" },
+    { id: "u2", name: "The Flour Mill", role: "manager", joinedAt: "5 hours ago" },
+    { id: "u3", name: "Lisa Vu", role: "bakerstaff", joinedAt: "1 day ago" },
   ],
   aiModerationOverview: [
     { id: "m1", item: "Recipe: Extreme Sugar Cake", action: "Auto-flagged", confidence: 0.92 },
@@ -41,51 +38,45 @@ export const mockAdminDashboard = {
   ],
 };
 
+export const mockManagerDashboard = {
+  stats: [
+    { label: "Revenue (this month)", value: "21.0M ₫", icon: TrendingUp, description: "+12% vs last month" },
+    { label: "Orders today", value: 18, icon: ShoppingCart, description: "3 pending" },
+    { label: "Low stock items", value: 2, icon: PackageSearch, description: "Needs reordering" },
+    { label: "Expenses (this month)", value: "9.0M ₫", icon: Wallet, description: "3 vouchers" },
+  ] satisfies DashboardStat[],
+  revenueByMonth: [
+    { month: "Apr", revenue: 42000000 },
+    { month: "May", revenue: 48000000 },
+    { month: "Jun", revenue: 21000000 },
+  ],
+  orderSummary: [
+    { status: "pending", count: 3 },
+    { status: "preparing", count: 1 },
+    { status: "completed", count: 14 },
+  ],
+  inventorySummary: [
+    { category: "Ingredients", lowStock: 2, total: 4 },
+  ],
+  expenseSummary: [
+    { category: "ingredients", amount: 450000 },
+    { category: "utilities", amount: 1800000 },
+  ],
+};
+
 export const mockStaffDashboard = {
   stats: [
-    { label: "Open Tickets", value: 18, icon: Ticket, description: "Unassigned or active" },
-    { label: "Reports Pending", value: 9, icon: AlertTriangle, description: "Needs QA review" },
-    { label: "High Priority Cases", value: 3, icon: ShieldAlert, description: "SLA at risk" },
-    { label: "Resolved Today", value: 12, icon: CheckCircle2, description: "Closed tickets" },
+    { label: "Orders today", value: 12, icon: ClipboardList, description: "Awaiting fulfillment" },
+    { label: "Pending goods receipts", value: 1, icon: Truck, description: "Not yet confirmed" },
+    { label: "Low stock items", value: 2, icon: AlertTriangle, description: "Below threshold" },
+    { label: "Open stocktakes", value: 1, icon: Boxes, description: "In progress" },
   ] satisfies DashboardStat[],
-  recentSupportRequests: [
-    { id: "s1", user: "Kim Anh", topic: "Can't upload recipe video", status: "open" },
-    { id: "s2", user: "David Ho", topic: "Payment question for store plan", status: "waiting" },
-    { id: "s3", user: "Rosa M.", topic: "Report false positive", status: "open" },
+  recentOrders: [
+    { id: "o1", code: "ORD-1002", customer: "Minh Pham", status: "preparing" },
+    { id: "o2", code: "ORD-1003", customer: "The Flour Mill", status: "pending" },
   ],
-  moderationQueue: [
-    { id: "q1", item: "Recipe: 'Ultimate Carbonara'", flaggedBy: "AI", reason: "Possible duplicate content" },
-    { id: "q2", item: "Comment thread on Tiramisu", flaggedBy: "User report", reason: "Offensive language" },
+  lowStockAlerts: [
+    { id: "a1", product: "Cocoa Powder", quantity: 8, threshold: 10 },
+    { id: "a2", product: "Active Dry Yeast", quantity: 3, threshold: 5 },
   ],
-};
-
-export const mockStoreDashboard = {
-  stats: [
-    { label: "Active Campaigns", value: 4, icon: Megaphone, description: "Currently running" },
-    { label: "Product Views", value: "8,920", icon: Eye, description: "Last 30 days" },
-    { label: "Recipe Matches", value: 57, icon: Sparkles, description: "AI-matched ingredients" },
-    { label: "Trending Ingredients", value: 6, icon: TrendingUp, description: "This week" },
-  ] satisfies DashboardStat[],
-  campaignPerformance: [
-    { id: "c1", name: "Autumn Flour Sale", reach: "12.4k", ctr: "3.2%", status: "active" },
-    { id: "c2", name: "Baking Tools Bundle", reach: "8.1k", ctr: "2.7%", status: "active" },
-    { id: "c3", name: "Back to Baking Promo", reach: "15.9k", ctr: "4.1%", status: "ended" },
-  ],
-  popularIngredients: [
-    { id: "i1", name: "Bread Flour", trend: "+18%" },
-    { id: "i2", name: "Cocoa Powder", trend: "+12%" },
-    { id: "i3", name: "Active Dry Yeast", trend: "+9%" },
-  ],
-};
-
-export const mockBakerDashboard = {
-  stats: [
-    { label: "Saved Recipes", value: 24, icon: BookmarkCheck, description: "In your favorites" },
-    { label: "Recipes Created", value: 7, icon: ChefHat, description: "Published by you" },
-    { label: "Recipes Completed", value: 31, icon: Star, description: "Marked as cooked" },
-    { label: "Recommendations", value: 12, icon: Wand2, description: "New AI suggestions" },
-  ] satisfies DashboardStat[],
-  recommendedRecipes: ["recipe-2", "recipe-3", "recipe-4"],
-  recentlyViewed: ["recipe-1", "recipe-4"],
-  myRecipes: ["recipe-1", "recipe-2"],
 };

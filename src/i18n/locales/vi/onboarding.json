@@ -1,0 +1,39 @@
+{
+  "title": "Hoàn thiện hồ sơ",
+  "description": "Hãy cho chúng tôi biết đôi điều về bạn. Bạn có thể thay đổi sau.",
+  "avatar": "Ảnh đại diện",
+  "avatarUpload": "Tải ảnh lên",
+  "avatarChange": "Đổi ảnh",
+  "avatarTooLarge": "Ảnh phải nhỏ hơn 1 MB.",
+  "name": "Tên hiển thị",
+  "namePlaceholder": "Chúng tôi nên gọi bạn là gì?",
+  "experience": "Kinh nghiệm làm bánh",
+  "experiencePlaceholder": "Chọn trình độ của bạn",
+  "experienceLevels": {
+    "beginner": "Mới bắt đầu",
+    "intermediate": "Trung bình",
+    "advanced": "Nâng cao",
+    "professional": "Chuyên nghiệp"
+  },
+  "interests": "Sở thích",
+  "interestOptions": {
+    "bread": "Bánh mì",
+    "pastry": "Bánh ngọt",
+    "cakes": "Bánh kem",
+    "cookies": "Bánh quy",
+    "sourdough": "Bánh mì men tự nhiên",
+    "chocolate": "Sô-cô-la",
+    "glutenFree": "Không gluten",
+    "vegan": "Thuần chay"
+  },
+  "submit": "Tiếp tục",
+  "submitting": "Đang lưu…",
+  "skip": "Bỏ qua",
+  "validation": {
+    "nameTooShort": "Tên quá ngắn.",
+    "experienceRequired": "Vui lòng chọn kinh nghiệm làm bánh."
+  },
+  "errors": {
+    "saveFailed": "Không thể lưu hồ sơ của bạn."
+  }
+}

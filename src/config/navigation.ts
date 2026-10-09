@@ -5,17 +5,21 @@ import {
   Store,
   ShieldAlert,
   FileWarning,
-  LifeBuoy,
-  ScanSearch,
   Package,
-  Megaphone,
-  BarChart3,
-  TrendingUp,
-  BookOpen,
+  ShoppingCart,
+  Wallet,
+  Receipt,
+  HandCoins,
+  Truck,
+  Boxes,
+  ClipboardList,
+  Layers,
+  AlertTriangle,
   ChefHat,
-  Heart,
-  Wand2,
-  PlusCircle,
+  Upload,
+  Sparkles,
+  MessageSquare,
+  Star,
   Settings,
 } from "lucide-react";
 import { ROUTES } from "./routes";
@@ -31,40 +35,63 @@ export const navigationItems: NavigationItem[] = [
     label: "Dashboard",
     path: ROUTES.dashboard,
     icon: LayoutDashboard,
+<<<<<<< Updated upstream
     roles: ["admin", "staff", "store", "baker"],
+=======
+    roles: ["admin", "manager", "staff", "bakerstaff"],
+>>>>>>> Stashed changes
     end: true,
   },
 
-  // Baker-facing recipe browsing
-  { label: "Recipes", path: ROUTES.recipes, icon: BookOpen, roles: ["baker"] },
-  { label: "My Recipes", path: ROUTES.bakerMyRecipes, icon: ChefHat, roles: ["baker"] },
-  { label: "Favorites", path: ROUTES.favorites, icon: Heart, roles: ["baker"] },
-  { label: "Recommendations", path: ROUTES.bakerRecommendations, icon: Wand2, roles: ["baker"] },
-  { label: "Create Recipe", path: ROUTES.createRecipe, icon: PlusCircle, roles: ["baker"] },
-
   // Admin
-  { label: "Users", path: ROUTES.adminUsers, icon: Users, roles: ["admin"] },
-  { label: "Staff", path: ROUTES.adminStaff, icon: UserCog, roles: ["admin"] },
-  { label: "Stores", path: ROUTES.adminStores, icon: Store, roles: ["admin"] },
-  { label: "Reports", path: ROUTES.adminReports, icon: FileWarning, roles: ["admin"] },
-  { label: "AI Moderation", path: ROUTES.adminModeration, icon: ShieldAlert, roles: ["admin"] },
+  { label: "Users", path: ROUTES.ADMIN.users, icon: Users, roles: ["admin"] },
+  { label: "Staff", path: ROUTES.ADMIN.staff, icon: UserCog, roles: ["admin"] },
+  { label: "Stores", path: ROUTES.ADMIN.stores, icon: Store, roles: ["admin"] },
+  { label: "Reports", path: ROUTES.ADMIN.reports, icon: FileWarning, roles: ["admin"] },
+  { label: "AI Moderation", path: ROUTES.ADMIN.moderation, icon: ShieldAlert, roles: ["admin"] },
 
+<<<<<<< Updated upstream
   // Staff
   { label: "Support", path: ROUTES.staffSupport, icon: LifeBuoy, roles: ["staff"] },
   { label: "Reports", path: ROUTES.staffReports, icon: FileWarning, roles: ["staff"] },
   { label: "Moderation", path: ROUTES.staffModeration, icon: ScanSearch, roles: ["staff"] },
+=======
+  // Manager
+  { label: "Products", path: ROUTES.MANAGER.products, icon: Package, roles: ["manager"] },
+  { label: "Orders", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["manager"] },
+  { label: "Payments", path: ROUTES.MANAGER.payments, icon: Wallet, roles: ["manager"] },
+  { label: "Expense Vouchers", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["manager"] },
+  { label: "Supplier Debt", path: ROUTES.MANAGER.supplierDebt, icon: HandCoins, roles: ["manager"] },
+  { label: "Suppliers", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["manager"] },
+  { label: "Inventory", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["manager"] },
+  { label: "Shrinkage", path: ROUTES.MANAGER.shrinkage, icon: AlertTriangle, roles: ["manager"] },
+>>>>>>> Stashed changes
 
-  // Store
-  { label: "Products", path: ROUTES.storeProducts, icon: Package, roles: ["store"] },
-  { label: "Campaigns", path: ROUTES.storeCampaigns, icon: Megaphone, roles: ["store"] },
-  { label: "Analytics", path: ROUTES.storeAnalytics, icon: BarChart3, roles: ["store"] },
-  { label: "Demand Forecast", path: ROUTES.storeForecasting, icon: TrendingUp, roles: ["store"] },
+  // Staff
+  { label: "Orders", path: ROUTES.STAFF.orders, icon: ShoppingCart, roles: ["staff"] },
+  { label: "Goods Receipts", path: ROUTES.STAFF.goodsReceipts, icon: Truck, roles: ["staff"] },
+  { label: "Suppliers", path: ROUTES.STAFF.suppliers, icon: Store, roles: ["staff"] },
+  { label: "Stocktaking", path: ROUTES.STAFF.stocktaking, icon: ClipboardList, roles: ["staff"] },
+  { label: "Lots", path: ROUTES.STAFF.lots, icon: Layers, roles: ["staff"] },
+  { label: "Inventory", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["staff"] },
+  { label: "Shrinkage", path: ROUTES.STAFF.shrinkage, icon: AlertTriangle, roles: ["staff"] },
+
+  // Bakerstaff
+  { label: "Recipes", path: ROUTES.BAKERSTAFF.recipes, icon: ChefHat, roles: ["bakerstaff"] },
+  { label: "Upload Recipe", path: ROUTES.BAKERSTAFF.recipeUpload, icon: Upload, roles: ["bakerstaff"] },
+  { label: "AI Video", path: ROUTES.BAKERSTAFF.aiVideo, icon: Sparkles, roles: ["bakerstaff"] },
+  { label: "Comments", path: ROUTES.BAKERSTAFF.comments, icon: MessageSquare, roles: ["bakerstaff"] },
+  { label: "Ratings", path: ROUTES.BAKERSTAFF.ratings, icon: Star, roles: ["bakerstaff"] },
 
   {
     label: "Settings",
     path: ROUTES.settings,
     icon: Settings,
-    roles: ["admin", "staff", "store", "baker"],
+<<<<<<< Updated upstream
+    roles: ["admin", "staff", "store"],
+=======
+    roles: ["admin", "manager", "staff", "bakerstaff"],
+>>>>>>> Stashed changes
   },
 ];
 

@@ -2,11 +2,14 @@ export type RecipeDifficulty = "easy" | "medium" | "hard";
 
 export type RecipeStatus = "draft" | "published" | "reported";
 
+export type RecipeVideoStatus = "not_generated" | "queued" | "processing" | "ready" | "failed";
+
 export interface RecipeStep {
   order: number;
   title: string;
   description: string;
   imageUrl?: string;
+  videoUrl?: string;
 }
 
 export interface Recipe {
@@ -24,6 +27,8 @@ export interface Recipe {
   steps: RecipeStep[];
   rating: number;
   reviewCount: number;
+  videoStatus: RecipeVideoStatus;
+  videoUrl?: string;
   createdAt: string;
 }
 

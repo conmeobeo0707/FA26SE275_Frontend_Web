@@ -1,8 +1,9 @@
-import type { User } from "./user";
+import type { BakingExperience, User } from "./user";
 
 export interface LoginCredentials {
   email: string;
   password: string;
+  rememberMe?: boolean;
 }
 
 export interface RegisterPayload {
@@ -11,11 +12,33 @@ export interface RegisterPayload {
   password: string;
 }
 
+/** State of a sign-up waiting for its email OTP to be confirmed. */
+export interface PendingVerification {
+  name: string;
+  email: string;
+  otpExpiresAt: number;
+  resendAvailableAt: number;
+  attemptsLeft: number;
+}
+
+export interface OnboardingPayload {
+  name: string;
+  avatar?: string;
+  experience?: BakingExperience;
+  interests?: string[];
+}
+
 export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<User>;
-  register: (payload: RegisterPayload) => Promise<User>;
+  loginWithGoogle: () => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<PendingVerification>;
+  verifyEmail: (code: string) => Promise<User>;
+  resendVerificationCode: () => Promise<PendingVerification>;
+  cancelRegistration: () => void;
+  getPendingVerification: () => PendingVerification | null;
+  completeOnboarding: (payload: OnboardingPayload) => Promise<User>;
   logout: () => void;
 }
