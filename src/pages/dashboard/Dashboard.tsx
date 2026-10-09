@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminDashboard } from "./AdminDashboard";
-import { ManagerDashboard } from "./ManagerDashboard";
+import ManagerDashboard from "@/pages/manager/DashboardPage";
 import { StaffDashboard } from "./StaffDashboard";
 import { BakerstaffDashboard } from "./BakerstaffDashboard";
 
