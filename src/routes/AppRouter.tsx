@@ -28,35 +28,34 @@ import RecipeDetails from "@/pages/recipes/RecipeDetails";
 import Reports from "@/pages/reports/Reports";
 import Support from "@/pages/support/Support";
 
-import UserManagement from "@/pages/admin/UserManagement";
-import StaffManagement from "@/pages/admin/StaffManagement";
+import UserManagement from "@/pages/admin/UserManagementPage";
+import StaffManagement from "@/pages/admin/StaffManagementPage";
 import StoreManagement from "@/pages/admin/StoreManagement";
 import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 
-import ProductManagement from "@/pages/manager/ProductManagement";
-import ManagerOrderManagement from "@/pages/manager/OrderManagement";
-import ManagerOrderDetail from "@/pages/manager/OrderDetail";
+import ProductManagement from "@/pages/manager/ProductManagementPage";
+import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
 import PaymentManagement from "@/pages/manager/PaymentManagement";
-import ExpenseVouchers from "@/pages/manager/ExpenseVouchers";
+import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
+import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
-import ManagerSupplierManagement from "@/pages/manager/SupplierManagement";
-import ManagerInventoryManagement from "@/pages/manager/InventoryManagement";
+import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
+import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
 import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
+import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
 
-import StaffOrderManagement from "@/pages/staff/OrderManagement";
-import StaffOrderDetail from "@/pages/staff/OrderDetail";
-import GoodsReceiptManagement from "@/pages/staff/GoodsReceiptManagement";
-import GoodsReceiptDetail from "@/pages/staff/GoodsReceiptDetail";
-import StaffSupplierManagement from "@/pages/staff/SupplierManagement";
-import Stocktaking from "@/pages/staff/Stocktaking";
-import LotManagement from "@/pages/staff/LotManagement";
-import StaffInventoryManagement from "@/pages/staff/InventoryManagement";
-import StaffShrinkageManagement from "@/pages/staff/ShrinkageManagement";
+import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
+import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
+import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
+import InventoryCheck from "@/pages/staff/InventoryCheckPage";
+import BatchManagement from "@/pages/staff/BatchManagementPage";
+import StaffInventoryManagement from "@/pages/staff/StaffInventoryPage";
+import StaffDamagedGoods from "@/pages/staff/StaffDamagedGoodsPage";
 
-import RecipeList from "@/pages/bakerstaff/RecipeList";
-import RecipeUpload from "@/pages/bakerstaff/RecipeUpload";
-import RecipeDetail from "@/pages/bakerstaff/RecipeDetail";
+import MyRecipes from "@/pages/bakerstaff/MyRecipesPage";
+import RecipeEditor from "@/pages/bakerstaff/RecipeEditorPage";
+import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
 import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
@@ -116,33 +115,33 @@ export function AppRouter() {
           <Route element={<RoleGuard allowedRoles={["manager"]} />}>
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
-            <Route path={ROUTES.MANAGER.orderDetailsPattern} element={<ManagerOrderDetail />} />
             <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
+            <Route path={ROUTES.MANAGER.cashFlow} element={<CashFlow />} />
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />
             <Route path={ROUTES.MANAGER.suppliers} element={<ManagerSupplierManagement />} />
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
             <Route path={ROUTES.MANAGER.shrinkage} element={<ManagerShrinkageManagement />} />
+            <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
           </Route>
 
           {/* Staff only */}
           <Route element={<RoleGuard allowedRoles={["staff"]} />}>
             <Route path={ROUTES.STAFF.orders} element={<StaffOrderManagement />} />
-            <Route path={ROUTES.STAFF.orderDetailsPattern} element={<StaffOrderDetail />} />
-            <Route path={ROUTES.STAFF.goodsReceipts} element={<GoodsReceiptManagement />} />
-            <Route path={ROUTES.STAFF.goodsReceiptDetailsPattern} element={<GoodsReceiptDetail />} />
+            <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
-            <Route path={ROUTES.STAFF.stocktaking} element={<Stocktaking />} />
-            <Route path={ROUTES.STAFF.lots} element={<LotManagement />} />
+            <Route path={ROUTES.STAFF.inventoryCheck} element={<InventoryCheck />} />
+            <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
-            <Route path={ROUTES.STAFF.shrinkage} element={<StaffShrinkageManagement />} />
+            <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
           </Route>
 
           {/* Bakerstaff only */}
           <Route element={<RoleGuard allowedRoles={["bakerstaff"]} />}>
-            <Route path={ROUTES.BAKERSTAFF.recipes} element={<RecipeList />} />
-            <Route path={ROUTES.BAKERSTAFF.recipeUpload} element={<RecipeUpload />} />
-            <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeDetail />} />
+            <Route path={ROUTES.BAKERSTAFF.recipes} element={<MyRecipes />} />
+            <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
+            <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />
+            <Route path={ROUTES.BAKERSTAFF.recipeDetailPattern} element={<RecipeDetail />} />
             <Route path={ROUTES.BAKERSTAFF.aiVideo} element={<AIVideoGeneration />} />
             <Route path={ROUTES.BAKERSTAFF.comments} element={<CommentManagement />} />
             <Route path={ROUTES.BAKERSTAFF.ratings} element={<RatingOverview />} />
