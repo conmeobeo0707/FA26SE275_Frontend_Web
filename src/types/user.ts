@@ -1,6 +1,22 @@
-export type UserRole = "admin" | "manager" | "staff" | "bakerstaff";
+import type { PaginatedResponse } from "./common";
 
-export type BakingExperience = "beginner" | "intermediate" | "advanced" | "professional";
+export const UserRole = {
+  Admin: "admin",
+  Manager: "manager",
+  Staff: "staff",
+  BakerStaff: "bakerstaff",
+} as const;
+
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const BakingExperience = {
+  Beginner: "beginner",
+  Intermediate: "intermediate",
+  Advanced: "advanced",
+  Professional: "professional",
+} as const;
+
+export type BakingExperience = (typeof BakingExperience)[keyof typeof BakingExperience];
 
 export interface User {
   id: string;
@@ -15,3 +31,22 @@ export interface User {
   experience?: BakingExperience;
   interests?: string[];
 }
+
+/** Admin-created staff/manager accounts (self-registration uses RegisterPayload in auth.ts instead). */
+export interface UserCreateDTO {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface UserUpdateDTO {
+  name?: string;
+  avatar?: string;
+  bio?: string;
+  role?: UserRole;
+  experience?: BakingExperience;
+  interests?: string[];
+}
+
+export type UserListResponse = PaginatedResponse<User>;

@@ -1,8 +1,30 @@
-export type RecipeDifficulty = "easy" | "medium" | "hard";
+import type { PaginatedResponse } from "./common";
 
-export type RecipeStatus = "draft" | "published" | "reported";
+export const RecipeDifficulty = {
+  Easy: "easy",
+  Medium: "medium",
+  Hard: "hard",
+} as const;
 
-export type RecipeVideoStatus = "not_generated" | "queued" | "processing" | "ready" | "failed";
+export type RecipeDifficulty = (typeof RecipeDifficulty)[keyof typeof RecipeDifficulty];
+
+export const RecipeStatus = {
+  Draft: "draft",
+  Published: "published",
+  Reported: "reported",
+} as const;
+
+export type RecipeStatus = (typeof RecipeStatus)[keyof typeof RecipeStatus];
+
+export const RecipeVideoStatus = {
+  NotGenerated: "not_generated",
+  Queued: "queued",
+  Processing: "processing",
+  Ready: "ready",
+  Failed: "failed",
+} as const;
+
+export type RecipeVideoStatus = (typeof RecipeVideoStatus)[keyof typeof RecipeVideoStatus];
 
 export interface RecipeStep {
   order: number;
@@ -32,6 +54,29 @@ export interface Recipe {
   createdAt: string;
 }
 
+export interface RecipeCreateDTO {
+  title: string;
+  description: string;
+  imageUrl: string;
+  category: string;
+  difficulty: RecipeDifficulty;
+  durationMinutes: number;
+  ingredients: string[];
+  steps: RecipeStep[];
+}
+
+export interface RecipeUpdateDTO {
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+  category?: string;
+  difficulty?: RecipeDifficulty;
+  status?: RecipeStatus;
+  durationMinutes?: number;
+  ingredients?: string[];
+  steps?: RecipeStep[];
+}
+
 export interface RecipeComment {
   id: string;
   recipeId: string;
@@ -40,3 +85,12 @@ export interface RecipeComment {
   rating: number;
   createdAt: string;
 }
+
+export interface RecipeCommentCreateDTO {
+  recipeId: string;
+  content: string;
+  rating: number;
+}
+
+export type RecipeListResponse = PaginatedResponse<Recipe>;
+export type RecipeCommentListResponse = PaginatedResponse<RecipeComment>;

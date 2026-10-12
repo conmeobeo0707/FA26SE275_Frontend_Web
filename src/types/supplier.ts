@@ -1,3 +1,5 @@
+import type { PaginatedResponse } from "./common";
+
 export interface Supplier {
   id: string;
   name: string;
@@ -9,11 +11,49 @@ export interface Supplier {
   createdAt: string;
 }
 
-export type GoodsReceiptStatus = "draft" | "confirmed" | "cancelled";
+export interface SupplierCreateDTO {
+  name: string;
+  contactName?: string;
+  phone: string;
+  email?: string;
+  address: string;
+  isActive?: boolean;
+}
+
+export interface SupplierUpdateDTO {
+  name?: string;
+  contactName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  isActive?: boolean;
+}
+
+export const GoodsReceiptStatus = {
+  Draft: "draft",
+  Confirmed: "confirmed",
+  Cancelled: "cancelled",
+} as const;
+
+export type GoodsReceiptStatus = (typeof GoodsReceiptStatus)[keyof typeof GoodsReceiptStatus];
+
+export const GoodsReceiptPaymentStatus = {
+  Unpaid: "unpaid",
+  Partial: "partial",
+  Paid: "paid",
+} as const;
+
+export type GoodsReceiptPaymentStatus = (typeof GoodsReceiptPaymentStatus)[keyof typeof GoodsReceiptPaymentStatus];
 
 export interface GoodsReceiptItem {
   productId: string;
   productName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface GoodsReceiptItemCreateDTO {
+  productId: string;
   quantity: number;
   unitPrice: number;
 }
@@ -26,9 +66,19 @@ export interface GoodsReceipt {
   status: GoodsReceiptStatus;
   items: GoodsReceiptItem[];
   totalAmount: number;
-  paymentStatus: "unpaid" | "partial" | "paid";
+  paymentStatus: GoodsReceiptPaymentStatus;
   createdBy: string;
   createdAt: string;
+}
+
+export interface GoodsReceiptCreateDTO {
+  supplierId: string;
+  items: GoodsReceiptItemCreateDTO[];
+}
+
+export interface GoodsReceiptUpdateDTO {
+  status?: GoodsReceiptStatus;
+  paymentStatus?: GoodsReceiptPaymentStatus;
 }
 
 export interface SupplierDebt {
@@ -39,3 +89,7 @@ export interface SupplierDebt {
   totalOutstanding: number;
   lastGoodsReceiptAt?: string;
 }
+
+export type SupplierListResponse = PaginatedResponse<Supplier>;
+export type GoodsReceiptListResponse = PaginatedResponse<GoodsReceipt>;
+export type SupplierDebtListResponse = PaginatedResponse<SupplierDebt>;
