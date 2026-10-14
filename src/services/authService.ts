@@ -1,7 +1,19 @@
 import { mockUsers } from "@/mockdata/users";
 import type { LoginCredentials, OnboardingPayload, PendingVerification, RegisterPayload, User } from "@/types";
+import api from "./api";
+import { clearAccessToken, setAccessToken } from "./tokenStorage";
+import { userService } from "./userService";
 
-const AUTH_STORAGE_KEY = "mock_auth_user";
+interface LoginResponseData {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  userId: string;
+  email: string;
+  role: string;
+}
+
+const AUTH_STORAGE_KEY = "auth_user";
 const MOCK_DELAY_MS = 400;
 const REMEMBER_ME_DAYS = 30;
 const PENDING_STORAGE_KEY = "mock_pending_registration";
@@ -13,12 +25,6 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function stripPassword(user: (typeof mockUsers)[number]): User {
-  const { password: _password, ...rest } = user;
-  void _password;
-  return rest;
-}
 
 interface StoredSession {
   user: User;
@@ -93,21 +99,21 @@ function updateStoredUser(user: User): void {
 }
 
 /**
- * Mock implementation of the auth API surface. Swap the internals of these
- * functions for real HTTP calls (via `services/api.ts`) once the backend is
- * ready — the function signatures are designed to stay stable.
+ * Auth API surface. `login` calls the real backend; the remaining functions
+ * are still mocked and should be swapped for real HTTP calls (via
+ * `services/api.ts`) once their endpoints exist.
  */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
-    await delay(MOCK_DELAY_MS);
-    const match = mockUsers.find(
-      (candidate) => candidate.email.toLowerCase() === email.toLowerCase() && candidate.password === password,
-    );
-    if (!match) {
-      // i18n key (auth namespace), translated by the UI.
-      throw new Error("errors.invalidCredentials");
-    }
-    const user = stripPassword(match);
+    const response = await api.post<{ success: boolean; data: LoginResponseData }>("/api/v1/auth/login", {
+      email,
+      password,
+    });
+    const { accessToken } = response.data.data;
+    setAccessToken(accessToken, rememberMe);
+    // The login endpoint only returns identity + role; the full profile
+    // (name, avatar, phone, ...) comes from GET /api/v1/users/me.
+    const user = await userService.getMe();
     persistUser(user, rememberMe);
     return user;
   },
@@ -198,6 +204,7 @@ export const authService = {
   logout(): void {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    clearAccessToken();
   },
 
   getStoredUser(): User | null {

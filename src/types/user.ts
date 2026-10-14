@@ -18,6 +18,13 @@ export const BakingExperience = {
 
 export type BakingExperience = (typeof BakingExperience)[keyof typeof BakingExperience];
 
+export const UserStatus = {
+  Active: "active",
+  Inactive: "inactive",
+} as const;
+
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
+
 export interface User {
   id: string;
   name: string;
@@ -30,6 +37,13 @@ export interface User {
   onboardingCompleted?: boolean;
   experience?: BakingExperience;
   interests?: string[];
+  // Fields from GET /api/v1/users/me (backend-authoritative profile data).
+  status?: UserStatus;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  updatedAt?: string;
 }
 
 /** Admin-created staff/manager accounts (self-registration uses RegisterPayload in auth.ts instead). */

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,6 +25,16 @@ type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>;
 
 const REMEMBERED_EMAIL_KEY = "remembered_email";
 
+// Axios sets `error.message` to a generic "Request failed with status code
+// N" string; the real reason the backend gave lives in `error.response.data.message`.
+function getAuthErrorMessage(error: unknown, t: TFunction<"auth">, fallbackKey: "errors.loginFailed" | "errors.googleFailed"): string {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? t(fallbackKey);
+  }
+  if (error instanceof Error) return t(error.message, { defaultValue: error.message });
+  return t(fallbackKey);
+}
+
 function readRememberedEmail(): string {
   try {
     return localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "";
@@ -40,13 +51,6 @@ function writeRememberedEmail(email: string | null): void {
     // Storage unavailable (private mode etc.) — remembering is best-effort.
   }
 }
-
-const MOCK_ACCOUNTS = [
-  { role: "Admin", email: "admin@example.com" },
-  { role: "Manager", email: "manager@example.com" },
-  { role: "Staff", email: "staff@example.com" },
-  { role: "Bakerstaff", email: "bakerstaff@example.com" },
-];
 
 export default function Login() {
   const { t } = useTranslation("auth");
@@ -76,7 +80,7 @@ export default function Login() {
       writeRememberedEmail(values.rememberMe ? values.email : null);
       navigate(from ?? ROUTES.dashboard, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? t(error.message, { defaultValue: error.message }) : t("errors.loginFailed"));
+      setFormError(getAuthErrorMessage(error, t, "errors.loginFailed"));
     }
   }
 
@@ -87,7 +91,7 @@ export default function Login() {
       await loginWithGoogle();
       navigate(from, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? t(error.message, { defaultValue: error.message }) : t("errors.googleFailed"));
+      setFormError(getAuthErrorMessage(error, t, "errors.googleFailed"));
     } finally {
       setIsGoogleLoading(false);
     }
@@ -214,17 +218,6 @@ export default function Login() {
           </svg>
           {isGoogleLoading ? t("login.googleConnecting") : t("login.google")}
         </Button>
-
-        <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-          <p className="mb-1.5 font-medium text-foreground">{t("login.mockAccounts")}</p>
-          <ul className="space-y-0.5">
-            {MOCK_ACCOUNTS.map((account) => (
-              <li key={account.email}>
-                {account.role}: <span className="font-mono">{account.email}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
 
         <p className="text-center text-sm text-muted-foreground">
           {t("login.noAccount")}{" "}

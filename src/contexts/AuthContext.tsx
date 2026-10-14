@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { authService } from "@/services/authService";
+import { userService } from "@/services/userService";
 import type { AuthContextValue, LoginCredentials, OnboardingPayload, RegisterPayload, User } from "@/types";
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -9,10 +10,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Restores the mock session from localStorage so a page refresh does
-    // not immediately log the user out.
-    setUser(authService.getStoredUser());
-    setIsLoading(false);
+    // Restores the cached session from localStorage so a page refresh does
+    // not immediately log the user out, then refreshes it from
+    // GET /api/v1/users/me so edits made elsewhere (or on another device)
+    // show up. Falls back to the cached user if the request fails.
+    const cachedUser = authService.getStoredUser();
+    if (!cachedUser) {
+      setIsLoading(false);
+      return;
+    }
+    setUser(cachedUser);
+    userService
+      .getMe()
+      .then(setUser)
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
