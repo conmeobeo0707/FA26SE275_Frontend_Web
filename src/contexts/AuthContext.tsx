@@ -23,7 +23,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     userService
       .getMe()
       .then(setUser)
-      .catch(() => {})
+      .catch(() => {
+        // getMe() failing means the session is no longer valid server-side —
+        // keeping the stale cached user would let a dead/invalid role in.
+        authService.logout();
+        setUser(null);
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -41,11 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback((payload: RegisterPayload) => authService.register(payload), []);
 
-  const verifyEmail = useCallback(async (code: string) => {
-    const verifiedUser = await authService.verifyEmail(code);
-    setUser(verifiedUser);
-    return verifiedUser;
-  }, []);
+  const verifyEmail = useCallback((code: string) => authService.verifyEmail(code), []);
 
   const completeOnboarding = useCallback(async (payload: OnboardingPayload) => {
     const updatedUser = await authService.completeOnboarding(payload);

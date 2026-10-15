@@ -6,12 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { OtpInput } from "@/components/common/OtpInput";
 import { useAuth } from "@/hooks/useAuth";
-import { MOCK_OTP } from "@/services/authService";
 import { ROUTES } from "@/config/routes";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const OTP_LENGTH = 6;
 const SUCCESS_REDIRECT_MS = 1200;
-const OTP_ERROR_KEYS = ["errors.otpInvalid", "errors.otpExpired", "errors.otpTooManyAttempts"];
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -48,7 +47,7 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     if (!isSuccess) return;
-    const id = setTimeout(() => navigate(ROUTES.onboarding, { replace: true }), SUCCESS_REDIRECT_MS);
+    const id = setTimeout(() => navigate(ROUTES.login, { replace: true }), SUCCESS_REDIRECT_MS);
     return () => clearTimeout(id);
   }, [isSuccess, navigate]);
 
@@ -69,11 +68,8 @@ export default function VerifyEmail() {
   }
 
   const secondsUntilResend = pending ? Math.max(0, Math.ceil((pending.resendAvailableAt - now) / 1000)) : 0;
-  const isExpired = pending ? now > pending.otpExpiresAt : false;
-  const isLocked = pending ? pending.attemptsLeft === 0 : false;
-  const displayedError = errorKey ?? (isLocked ? "errors.otpTooManyAttempts" : isExpired ? "errors.otpExpired" : null);
-  const isOtpError = displayedError !== null && OTP_ERROR_KEYS.includes(displayedError);
-  const canVerify = code.length === OTP_LENGTH && !isVerifying && !isExpired && !isLocked;
+  const displayedError = errorKey;
+  const canVerify = code.length === OTP_LENGTH && !isVerifying;
 
   async function handleVerify(event: React.FormEvent) {
     event.preventDefault();
@@ -85,8 +81,7 @@ export default function VerifyEmail() {
       await verifyEmail(code);
       setIsSuccess(true);
     } catch (error) {
-      setErrorKey(error instanceof Error ? error.message : "errors.verifyFailed");
-      setPending(getPendingVerification());
+      setErrorKey(getAuthErrorMessage(error, t, "errors.verifyFailed"));
       setCode("");
     } finally {
       setIsVerifying(false);
@@ -103,7 +98,7 @@ export default function VerifyEmail() {
       setNow(Date.now());
       setResent(true);
     } catch (error) {
-      setErrorKey(error instanceof Error ? error.message : "errors.verifyFailed");
+      setErrorKey(getAuthErrorMessage(error, t, "errors.verifyFailed"));
     } finally {
       setIsResending(false);
     }
@@ -132,14 +127,14 @@ export default function VerifyEmail() {
               setErrorKey(null);
             }}
             length={OTP_LENGTH}
-            invalid={isOtpError}
-            disabled={isVerifying || isLocked || isExpired}
+            invalid={displayedError !== null}
+            disabled={isVerifying}
             autoFocus
             ariaLabel={t("verify.codeLabel")}
           />
 
           <div className="min-h-5 text-center text-sm" aria-live="polite">
-            {displayedError && <p className="text-destructive">{t(displayedError, { defaultValue: displayedError })}</p>}
+            {displayedError && <p className="text-destructive">{displayedError}</p>}
             {!displayedError && resent && <p className="text-muted-foreground">{t("verify.resent")}</p>}
           </div>
 
@@ -167,10 +162,6 @@ export default function VerifyEmail() {
             {t("verify.changeEmail")}
           </Button>
         </div>
-
-        <p className="mt-4 rounded-lg border bg-muted/40 p-2 text-center text-xs text-muted-foreground">
-          {t("verify.mockHint", { code: MOCK_OTP })}
-        </p>
       </CardContent>
     </Card>
   );

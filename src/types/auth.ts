@@ -14,11 +14,9 @@ export interface RegisterPayload {
 
 /** State of a sign-up waiting for its email OTP to be confirmed. */
 export interface PendingVerification {
-  name: string;
   email: string;
-  otpExpiresAt: number;
+  /** Client-side cooldown only; the backend does not report OTP expiry/attempts. */
   resendAvailableAt: number;
-  attemptsLeft: number;
 }
 
 export interface OnboardingPayload {
@@ -35,7 +33,7 @@ export interface AuthContextValue {
   login: (credentials: LoginCredentials) => Promise<User>;
   loginWithGoogle: () => Promise<User>;
   register: (payload: RegisterPayload) => Promise<PendingVerification>;
-  verifyEmail: (code: string) => Promise<User>;
+  verifyEmail: (code: string) => Promise<void>;
   resendVerificationCode: () => Promise<PendingVerification>;
   cancelRegistration: () => void;
   getPendingVerification: () => PendingVerification | null;

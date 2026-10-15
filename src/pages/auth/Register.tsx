@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const createRegisterSchema = (t: TFunction<"auth">) =>
   z
@@ -47,7 +48,7 @@ export default function Register() {
       await registerUser(values);
       navigate(ROUTES.verifyEmail, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "errors.registerFailed");
+      setFormError(getAuthErrorMessage(error, t, "errors.registerFailed"));
     }
   }
 

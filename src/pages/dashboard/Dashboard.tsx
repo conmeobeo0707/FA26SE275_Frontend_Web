@@ -1,5 +1,7 @@
+import { Navigate } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
+import { ROUTES } from "@/config/routes";
 import { AdminDashboard } from "./AdminDashboard";
 import ManagerDashboard from "@/pages/manager/DashboardPage";
 import { StaffDashboard } from "./StaffDashboard";
@@ -21,6 +23,7 @@ export default function Dashboard() {
   if (!user) return null;
 
   const RoleDashboard = DASHBOARD_BY_ROLE[user.role];
+  if (!RoleDashboard) return <Navigate to={ROUTES.login} replace />;
 
   return (
     <div className="flex flex-col gap-6">

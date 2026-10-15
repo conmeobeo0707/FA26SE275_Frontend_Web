@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const createLoginSchema = (t: TFunction<"auth">) =>
   z.object({
@@ -24,16 +24,6 @@ const createLoginSchema = (t: TFunction<"auth">) =>
 type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>;
 
 const REMEMBERED_EMAIL_KEY = "remembered_email";
-
-// Axios sets `error.message` to a generic "Request failed with status code
-// N" string; the real reason the backend gave lives in `error.response.data.message`.
-function getAuthErrorMessage(error: unknown, t: TFunction<"auth">, fallbackKey: "errors.loginFailed" | "errors.googleFailed"): string {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message ?? t(fallbackKey);
-  }
-  if (error instanceof Error) return t(error.message, { defaultValue: error.message });
-  return t(fallbackKey);
-}
 
 function readRememberedEmail(): string {
   try {

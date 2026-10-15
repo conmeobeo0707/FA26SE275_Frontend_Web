@@ -1,4 +1,3 @@
-import { mockUsers } from "@/mockdata/users";
 import type { LoginCredentials, OnboardingPayload, PendingVerification, RegisterPayload, User } from "@/types";
 import api from "./api";
 import { clearAccessToken, setAccessToken } from "./tokenStorage";
@@ -16,13 +15,11 @@ interface LoginResponseData {
 const AUTH_STORAGE_KEY = "auth_user";
 const MOCK_DELAY_MS = 400;
 const REMEMBER_ME_DAYS = 30;
-const PENDING_STORAGE_KEY = "mock_pending_registration";
+const PENDING_STORAGE_KEY = "pending_registration";
 
-// Mock email-verification rules. A real backend owns all of these.
-export const MOCK_OTP = "123456";
-const OTP_TTL_MS = 5 * 60 * 1000;
+// The backend doesn't report OTP expiry/resend availability, so this cooldown
+// is purely a client-side UX throttle to stop repeated resend clicks.
 const RESEND_COOLDOWN_MS = 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -47,44 +44,19 @@ function persistUser(user: User, remember: boolean): void {
   }
 }
 
-interface PendingRegistration {
-  name: string;
-  email: string;
-  otpExpiresAt: number;
-  resendAvailableAt: number;
-  attempts: number;
-}
-
-function readPending(): PendingRegistration | null {
+function readPending(): PendingVerification | null {
   const raw = sessionStorage.getItem(PENDING_STORAGE_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as PendingRegistration;
+    return JSON.parse(raw) as PendingVerification;
   } catch {
     return null;
   }
 }
 
-function toPendingVerification({ attempts, ...rest }: PendingRegistration): PendingVerification {
-  return { ...rest, attemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - attempts) };
-}
-
-function writePending(pending: PendingRegistration): PendingVerification {
+function writePending(pending: PendingVerification): PendingVerification {
   sessionStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(pending));
-  return toPendingVerification(pending);
-}
-
-function issueOtp({ name, email }: Pick<PendingRegistration, "name" | "email">): PendingVerification {
-  const now = Date.now();
-  // Mock-only: a real backend would email a random code here.
-  console.info(`[mock] Verification code for ${email}: ${MOCK_OTP}`);
-  return writePending({
-    name,
-    email,
-    otpExpiresAt: now + OTP_TTL_MS,
-    resendAvailableAt: now + RESEND_COOLDOWN_MS,
-    attempts: 0,
-  });
+  return pending;
 }
 
 // Keeps the session in whichever storage already holds it (and its expiry).
@@ -99,9 +71,10 @@ function updateStoredUser(user: User): void {
 }
 
 /**
- * Auth API surface. `login` calls the real backend; the remaining functions
- * are still mocked and should be swapped for real HTTP calls (via
- * `services/api.ts`) once their endpoints exist.
+ * Auth API surface. `login`, `register`, `verifyEmail`, and
+ * `resendVerificationCode` call the real backend; `loginWithGoogle`,
+ * `completeOnboarding`, and `requestPasswordReset` are still mocked and
+ * should be swapped for real HTTP calls once their endpoints exist.
  */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
@@ -133,53 +106,35 @@ export const authService = {
     return user;
   },
 
-  async register({ name, email }: RegisterPayload): Promise<PendingVerification> {
-    await delay(MOCK_DELAY_MS);
-    const exists = mockUsers.some((candidate) => candidate.email.toLowerCase() === email.toLowerCase());
-    if (exists) {
-      throw new Error("errors.emailExists");
-    }
-    // The account is only created once the email OTP is confirmed.
-    return issueOtp({ name, email });
+  async register({ name, email, password }: RegisterPayload): Promise<PendingVerification> {
+    await api.post("/api/v1/auth/register", {
+      fullName: name,
+      email,
+      password,
+      phone: "",
+      address: "",
+      dateOfBirth: "",
+      gender: "",
+    });
+    return writePending({ email, resendAvailableAt: Date.now() + RESEND_COOLDOWN_MS });
   },
 
   getPendingVerification(): PendingVerification | null {
-    const pending = readPending();
-    return pending ? toPendingVerification(pending) : null;
+    return readPending();
   },
 
   async resendVerificationCode(): Promise<PendingVerification> {
-    await delay(MOCK_DELAY_MS);
     const pending = readPending();
     if (!pending) throw new Error("errors.noPendingRegistration");
-    if (Date.now() < pending.resendAvailableAt) throw new Error("errors.otpResendCooldown");
-    return issueOtp(pending);
+    await api.post("/api/v1/auth/resend-verification", { email: pending.email });
+    return writePending({ ...pending, resendAvailableAt: Date.now() + RESEND_COOLDOWN_MS });
   },
 
-  async verifyEmail(code: string): Promise<User> {
-    await delay(MOCK_DELAY_MS);
+  async verifyEmail(code: string): Promise<void> {
     const pending = readPending();
     if (!pending) throw new Error("errors.noPendingRegistration");
-    if (pending.attempts >= MAX_OTP_ATTEMPTS) throw new Error("errors.otpTooManyAttempts");
-    if (Date.now() > pending.otpExpiresAt) throw new Error("errors.otpExpired");
-    if (code !== MOCK_OTP) {
-      const attempts = pending.attempts + 1;
-      writePending({ ...pending, attempts });
-      throw new Error(attempts >= MAX_OTP_ATTEMPTS ? "errors.otpTooManyAttempts" : "errors.otpInvalid");
-    }
-    // Mock-only: new sign-ups default to the "baker" role and are not added
-    // to the mock user list, only to the active session.
-    const user: User = {
-      id: `user-${Date.now()}`,
-      name: pending.name,
-      email: pending.email,
-      role: "manager",
-      createdAt: new Date().toISOString(),
-      onboardingCompleted: false,
-    };
-    persistUser(user, false);
+    await api.post("/api/v1/auth/verify-email", { email: pending.email, code });
     sessionStorage.removeItem(PENDING_STORAGE_KEY);
-    return user;
   },
 
   cancelRegistration(): void {
