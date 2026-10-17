@@ -1,24 +1,32 @@
-import { mockUsers } from "@/mockdata/users";
 import type { LoginCredentials, OnboardingPayload, PendingVerification, RegisterPayload, User } from "@/types";
+import api from "./api";
+import { clearAccessToken, setAccessToken } from "./tokenStorage";
+import { userService } from "./userService";
 
-const AUTH_STORAGE_KEY = "mock_auth_user";
+interface LoginResponseData {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  userId: string;
+  email: string;
+  role: string;
+}
+
+const AUTH_STORAGE_KEY = "auth_user";
 const MOCK_DELAY_MS = 400;
 const REMEMBER_ME_DAYS = 30;
-const PENDING_STORAGE_KEY = "mock_pending_registration";
+const PENDING_STORAGE_KEY = "pending_registration";
+const PENDING_RESET_STORAGE_KEY = "pending_password_reset";
 
-// Mock email-verification rules. A real backend owns all of these.
-export const MOCK_OTP = "123456";
-const OTP_TTL_MS = 5 * 60 * 1000;
+export interface PendingPasswordReset {
+  email: string;
+}
+
+// The backend doesn't report OTP expiry/resend availability, so this cooldown
+// is purely a client-side UX throttle to stop repeated resend clicks.
 const RESEND_COOLDOWN_MS = 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function stripPassword(user: (typeof mockUsers)[number]): User {
-  const { password: _password, ...rest } = user;
-  void _password;
-  return rest;
-}
 
 interface StoredSession {
   user: User;
@@ -41,44 +49,34 @@ function persistUser(user: User, remember: boolean): void {
   }
 }
 
-interface PendingRegistration {
-  name: string;
-  email: string;
-  otpExpiresAt: number;
-  resendAvailableAt: number;
-  attempts: number;
-}
-
-function readPending(): PendingRegistration | null {
+function readPending(): PendingVerification | null {
   const raw = sessionStorage.getItem(PENDING_STORAGE_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as PendingRegistration;
+    return JSON.parse(raw) as PendingVerification;
   } catch {
     return null;
   }
 }
 
-function toPendingVerification({ attempts, ...rest }: PendingRegistration): PendingVerification {
-  return { ...rest, attemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - attempts) };
-}
-
-function writePending(pending: PendingRegistration): PendingVerification {
+function writePending(pending: PendingVerification): PendingVerification {
   sessionStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(pending));
-  return toPendingVerification(pending);
+  return pending;
 }
 
-function issueOtp({ name, email }: Pick<PendingRegistration, "name" | "email">): PendingVerification {
-  const now = Date.now();
-  // Mock-only: a real backend would email a random code here.
-  console.info(`[mock] Verification code for ${email}: ${MOCK_OTP}`);
-  return writePending({
-    name,
-    email,
-    otpExpiresAt: now + OTP_TTL_MS,
-    resendAvailableAt: now + RESEND_COOLDOWN_MS,
-    attempts: 0,
-  });
+function readPendingReset(): PendingPasswordReset | null {
+  const raw = sessionStorage.getItem(PENDING_RESET_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as PendingPasswordReset;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingReset(pending: PendingPasswordReset): PendingPasswordReset {
+  sessionStorage.setItem(PENDING_RESET_STORAGE_KEY, JSON.stringify(pending));
+  return pending;
 }
 
 // Keeps the session in whichever storage already holds it (and its expiry).
@@ -93,21 +91,21 @@ function updateStoredUser(user: User): void {
 }
 
 /**
- * Mock implementation of the auth API surface. Swap the internals of these
- * functions for real HTTP calls (via `services/api.ts`) once the backend is
- * ready — the function signatures are designed to stay stable.
+ * Auth API surface. Everything calls the real backend except
+ * `loginWithGoogle` and `completeOnboarding`, which have no backend
+ * endpoint yet and remain mocked.
  */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
-    await delay(MOCK_DELAY_MS);
-    const match = mockUsers.find(
-      (candidate) => candidate.email.toLowerCase() === email.toLowerCase() && candidate.password === password,
-    );
-    if (!match) {
-      // i18n key (auth namespace), translated by the UI.
-      throw new Error("errors.invalidCredentials");
-    }
-    const user = stripPassword(match);
+    const response = await api.post<{ success: boolean; data: LoginResponseData }>("/api/v1/auth/login", {
+      email,
+      password,
+    });
+    const { accessToken } = response.data.data;
+    setAccessToken(accessToken, rememberMe);
+    // The login endpoint only returns identity + role; the full profile
+    // (name, avatar, phone, ...) comes from GET /api/v1/users/me.
+    const user = await userService.getMe();
     persistUser(user, rememberMe);
     return user;
   },
@@ -120,60 +118,42 @@ export const authService = {
       id: "user-google-mock",
       name: "Google User",
       email: "google.user@gmail.com",
-      role: "bakerstaff",
+      role: "BAKER_STAFF",
       createdAt: new Date().toISOString(),
     };
     persistUser(user, false);
     return user;
   },
 
-  async register({ name, email }: RegisterPayload): Promise<PendingVerification> {
-    await delay(MOCK_DELAY_MS);
-    const exists = mockUsers.some((candidate) => candidate.email.toLowerCase() === email.toLowerCase());
-    if (exists) {
-      throw new Error("errors.emailExists");
-    }
-    // The account is only created once the email OTP is confirmed.
-    return issueOtp({ name, email });
+  async register({ name, email, password }: RegisterPayload): Promise<PendingVerification> {
+    await api.post("/api/v1/auth/register", {
+      fullName: name,
+      email,
+      password,
+      phone: "",
+      address: "",
+      dateOfBirth: "",
+      gender: "",
+    });
+    return writePending({ email, resendAvailableAt: Date.now() + RESEND_COOLDOWN_MS });
   },
 
   getPendingVerification(): PendingVerification | null {
-    const pending = readPending();
-    return pending ? toPendingVerification(pending) : null;
+    return readPending();
   },
 
   async resendVerificationCode(): Promise<PendingVerification> {
-    await delay(MOCK_DELAY_MS);
     const pending = readPending();
     if (!pending) throw new Error("errors.noPendingRegistration");
-    if (Date.now() < pending.resendAvailableAt) throw new Error("errors.otpResendCooldown");
-    return issueOtp(pending);
+    await api.post("/api/v1/auth/resend-verification", { email: pending.email });
+    return writePending({ ...pending, resendAvailableAt: Date.now() + RESEND_COOLDOWN_MS });
   },
 
-  async verifyEmail(code: string): Promise<User> {
-    await delay(MOCK_DELAY_MS);
+  async verifyEmail(code: string): Promise<void> {
     const pending = readPending();
     if (!pending) throw new Error("errors.noPendingRegistration");
-    if (pending.attempts >= MAX_OTP_ATTEMPTS) throw new Error("errors.otpTooManyAttempts");
-    if (Date.now() > pending.otpExpiresAt) throw new Error("errors.otpExpired");
-    if (code !== MOCK_OTP) {
-      const attempts = pending.attempts + 1;
-      writePending({ ...pending, attempts });
-      throw new Error(attempts >= MAX_OTP_ATTEMPTS ? "errors.otpTooManyAttempts" : "errors.otpInvalid");
-    }
-    // Mock-only: new sign-ups default to the "baker" role and are not added
-    // to the mock user list, only to the active session.
-    const user: User = {
-      id: `user-${Date.now()}`,
-      name: pending.name,
-      email: pending.email,
-      role: "manager",
-      createdAt: new Date().toISOString(),
-      onboardingCompleted: false,
-    };
-    persistUser(user, false);
+    await api.post("/api/v1/auth/verify-email", { email: pending.email, code });
     sessionStorage.removeItem(PENDING_STORAGE_KEY);
-    return user;
   },
 
   cancelRegistration(): void {
@@ -189,15 +169,60 @@ export const authService = {
     return user;
   },
 
-  async requestPasswordReset(email: string): Promise<void> {
-    await delay(MOCK_DELAY_MS);
-    // No-op mock: in a real backend this would trigger an email to `email`.
-    void email;
+  async requestPasswordReset(email: string): Promise<PendingPasswordReset> {
+    await api.post("/api/v1/auth/forgot-password", { email });
+    return writePendingReset({ email });
   },
 
-  logout(): void {
+  getPendingPasswordReset(): PendingPasswordReset | null {
+    return readPendingReset();
+  },
+
+  cancelPasswordReset(): void {
+    sessionStorage.removeItem(PENDING_RESET_STORAGE_KEY);
+  },
+
+  async verifyPasswordResetCode(email: string, code: string): Promise<void> {
+    await api.post("/api/v1/auth/forgot-password/verify", { email, code });
+  },
+
+  async resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+    await api.post("/api/v1/auth/reset-password", { email, code, newPassword });
+    sessionStorage.removeItem(PENDING_RESET_STORAGE_KEY);
+  },
+
+  async refreshToken(): Promise<void> {
+    const response = await api.post<{ success: boolean; data: LoginResponseData }>(
+      "/api/v1/auth/refresh",
+      undefined,
+      { headers: { "X-Auth-Request": "1" } },
+    );
+    const { accessToken } = response.data.data;
+    setAccessToken(accessToken, true);
+  },
+
+  /** Keeps the cached session (localStorage/sessionStorage) in sync after a
+   * profile/avatar edit, so a page reload doesn't briefly show stale data
+   * before the next `getMe()` refresh lands. */
+  updateStoredUser(user: User): void {
+    updateStoredUser(user);
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await api.post("/api/v1/auth/logout", undefined, { headers: { "X-Auth-Request": "1" } });
+    } finally {
+      authService.clearLocalSession();
+    }
+  },
+
+  /** Wipes the locally cached session without calling the backend. Used by
+   * `logout()` above and by the axios response interceptor when a silent
+   * token refresh fails and the session must be dropped client-side. */
+  clearLocalSession(): void {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    clearAccessToken();
   },
 
   getStoredUser(): User | null {

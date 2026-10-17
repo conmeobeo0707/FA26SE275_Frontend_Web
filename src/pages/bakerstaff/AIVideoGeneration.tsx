@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { bakerstaffService } from "@/services/bakerstaffService";
-import type { Recipe, RecipeVideoStatus } from "@/types";
+import { recipeApiService } from "@/services/recipeApiService";
+import type { ApiRecipe, RecipeVideoStatus } from "@/types";
 
 const STATUS_VARIANT: Record<RecipeVideoStatus, "default" | "secondary" | "outline" | "destructive"> = {
   not_generated: "outline",
@@ -19,16 +19,23 @@ const STATUS_VARIANT: Record<RecipeVideoStatus, "default" | "secondary" | "outli
 
 export default function AIVideoGeneration() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  // The backend has no AI-video-generation endpoint yet — "triggering"
+  // generation is still local-only UI state, seeded from whether a video is
+  // already attached to the recipe.
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, RecipeVideoStatus>>({});
 
   useEffect(() => {
     if (!user) return;
-    bakerstaffService.listRecipes(user.id).then(setRecipes);
+    recipeApiService.search({ userId: user.id, size: 100 }).then(({ content }) => setRecipes(content));
   }, [user]);
 
-  async function handleGenerate(id: string) {
-    await bakerstaffService.triggerAiVideoGeneration(id);
-    setRecipes((current) => current.map((recipe) => (recipe.id === id ? { ...recipe, videoStatus: "queued" } : recipe)));
+  function statusFor(recipe: ApiRecipe): RecipeVideoStatus {
+    return statusOverrides[recipe.id] ?? (recipe.videoUrl ? "ready" : "not_generated");
+  }
+
+  function handleGenerate(id: string) {
+    setStatusOverrides((current) => ({ ...current, [id]: "queued" }));
   }
 
   return (
@@ -46,28 +53,31 @@ export default function AIVideoGeneration() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {recipes.map((recipe) => (
-                <TableRow key={recipe.id}>
-                  <TableCell className="font-medium">{recipe.title}</TableCell>
-                  <TableCell className="text-muted-foreground">{recipe.steps.length} steps</TableCell>
-                  <TableCell>
-                    <Badge variant={STATUS_VARIANT[recipe.videoStatus]} className="capitalize">
-                      {recipe.videoStatus.replace("_", " ")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={recipe.videoStatus === "queued" || recipe.videoStatus === "processing"}
-                      onClick={() => handleGenerate(recipe.id)}
-                    >
-                      <Sparkles className="h-4 w-4" />
-                      Generate
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {recipes.map((recipe) => {
+                const status = statusFor(recipe);
+                return (
+                  <TableRow key={recipe.id}>
+                    <TableCell className="font-medium">{recipe.title}</TableCell>
+                    <TableCell className="text-muted-foreground">{recipe.steps.length} steps</TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_VARIANT[status]} className="capitalize">
+                        {status.replace("_", " ")}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={status === "queued" || status === "processing"}
+                        onClick={() => handleGenerate(recipe.id)}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Generate
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>

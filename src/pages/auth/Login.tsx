@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const createLoginSchema = (t: TFunction<"auth">) =>
   z.object({
@@ -41,13 +42,6 @@ function writeRememberedEmail(email: string | null): void {
   }
 }
 
-const MOCK_ACCOUNTS = [
-  { role: "Admin", email: "admin@example.com" },
-  { role: "Manager", email: "manager@example.com" },
-  { role: "Staff", email: "staff@example.com" },
-  { role: "Bakerstaff", email: "bakerstaff@example.com" },
-];
-
 export default function Login() {
   const { t } = useTranslation("auth");
   const { login, loginWithGoogle } = useAuth();
@@ -76,7 +70,7 @@ export default function Login() {
       writeRememberedEmail(values.rememberMe ? values.email : null);
       navigate(from ?? ROUTES.dashboard, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? t(error.message, { defaultValue: error.message }) : t("errors.loginFailed"));
+      setFormError(getAuthErrorMessage(error, t, "errors.loginFailed"));
     }
   }
 
@@ -87,7 +81,7 @@ export default function Login() {
       await loginWithGoogle();
       navigate(from, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? t(error.message, { defaultValue: error.message }) : t("errors.googleFailed"));
+      setFormError(getAuthErrorMessage(error, t, "errors.googleFailed"));
     } finally {
       setIsGoogleLoading(false);
     }
@@ -214,17 +208,6 @@ export default function Login() {
           </svg>
           {isGoogleLoading ? t("login.googleConnecting") : t("login.google")}
         </Button>
-
-        <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-          <p className="mb-1.5 font-medium text-foreground">{t("login.mockAccounts")}</p>
-          <ul className="space-y-0.5">
-            {MOCK_ACCOUNTS.map((account) => (
-              <li key={account.email}>
-                {account.role}: <span className="font-mono">{account.email}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
 
         <p className="text-center text-sm text-muted-foreground">
           {t("login.noAccount")}{" "}

@@ -1,12 +1,20 @@
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { mockNotifications } from "@/mockdata/notifications";
+import { notificationService } from "@/services/notificationService";
 import { ROUTES } from "@/config/routes";
 
 export function NotificationButton() {
   const navigate = useNavigate();
-  const unreadCount = mockNotifications.filter((notification) => !notification.read).length;
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    notificationService
+      .unreadCount()
+      .then(({ unreadCount: count }) => setUnreadCount(count))
+      .catch(() => setUnreadCount(0));
+  }, []);
 
   return (
     <Button

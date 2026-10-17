@@ -77,7 +77,7 @@ export function AppRouter() {
           <Route path={ROUTES.login} element={<Login />} />
           <Route path={ROUTES.register} element={<Register />} />
           <Route path={ROUTES.forgotPassword} element={<ForgotPassword />} />
-          {/* <Route path={ROUTES.resetPassword} element={<ResetPassword />} /> */}
+          <Route path={ROUTES.resetPassword} element={<ResetPassword />} />
         </Route>
       </Route>
 
@@ -103,7 +103,7 @@ export function AppRouter() {
           <Route path={ROUTES.support} element={<Support />} />
 
           {/* Admin only */}
-          <Route element={<RoleGuard allowedRoles={["admin"]} />}>
+          <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
             <Route path={ROUTES.ADMIN.users} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
             <Route path={ROUTES.ADMIN.stores} element={<StoreManagement />} />
@@ -112,7 +112,7 @@ export function AppRouter() {
           </Route>
 
           {/* Manager only */}
-          <Route element={<RoleGuard allowedRoles={["manager"]} />}>
+          <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
             <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />
@@ -126,7 +126,7 @@ export function AppRouter() {
           </Route>
 
           {/* Staff only */}
-          <Route element={<RoleGuard allowedRoles={["staff"]} />}>
+          <Route element={<RoleGuard allowedRoles={["STAFF"]} />}>
             <Route path={ROUTES.STAFF.orders} element={<StaffOrderManagement />} />
             <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
@@ -137,7 +137,7 @@ export function AppRouter() {
           </Route>
 
           {/* Bakerstaff only */}
-          <Route element={<RoleGuard allowedRoles={["bakerstaff"]} />}>
+          <Route element={<RoleGuard allowedRoles={["BAKER_STAFF"]} />}>
             <Route path={ROUTES.BAKERSTAFF.recipes} element={<MyRecipes />} />
             <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />

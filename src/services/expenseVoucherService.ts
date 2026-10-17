@@ -1,0 +1,59 @@
+import type {
+  ApiEnvelope,
+  ApiExpenseVoucher,
+  CancelExpenseVoucherRequest,
+  CreateExpenseVoucherRequest,
+  ExpenseReport,
+  PageParams,
+  SpringPage,
+  UpdateExpenseVoucherRequest,
+} from "@/types";
+import api from "./api";
+import { toPageParams } from "./pageParams";
+
+export const expenseVoucherService = {
+  async create(payload: CreateExpenseVoucherRequest): Promise<ApiExpenseVoucher> {
+    const res = await api.post<ApiEnvelope<ApiExpenseVoucher>>("/api/v1/expense-vouchers", payload);
+    return res.data.data;
+  },
+
+  async update(id: string, payload: UpdateExpenseVoucherRequest): Promise<ApiExpenseVoucher> {
+    const res = await api.put<ApiEnvelope<ApiExpenseVoucher>>(`/api/v1/expense-vouchers/${id}`, payload);
+    return res.data.data;
+  },
+
+  async cancel(id: string, payload?: CancelExpenseVoucherRequest): Promise<ApiExpenseVoucher> {
+    const res = await api.patch<ApiEnvelope<ApiExpenseVoucher>>(`/api/v1/expense-vouchers/${id}/cancel`, payload);
+    return res.data.data;
+  },
+
+  async get(id: string): Promise<ApiExpenseVoucher> {
+    const res = await api.get<ApiEnvelope<ApiExpenseVoucher>>(`/api/v1/expense-vouchers/${id}`);
+    return res.data.data;
+  },
+
+  async list(params?: PageParams): Promise<SpringPage<ApiExpenseVoucher>> {
+    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucher>>>("/api/v1/expense-vouchers", {
+      params: toPageParams(params),
+    });
+    return res.data.data;
+  },
+
+  async report(month?: string, categoryId?: string): Promise<ExpenseReport> {
+    const res = await api.get<ApiEnvelope<ExpenseReport>>("/api/v1/expense-vouchers/report", {
+      params: { month, categoryId },
+    });
+    return res.data.data;
+  },
+
+  async reportDetail(
+    month?: string,
+    categoryId?: string,
+    params?: PageParams,
+  ): Promise<SpringPage<ApiExpenseVoucher>> {
+    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucher>>>("/api/v1/expense-vouchers/report-detail", {
+      params: { month, categoryId, ...toPageParams(params) },
+    });
+    return res.data.data;
+  },
+};

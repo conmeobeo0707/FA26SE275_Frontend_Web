@@ -1,16 +1,21 @@
+import { Navigate } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
+import { ROUTES } from "@/config/routes";
+import type { UserRole } from "@/types";
 import { AdminDashboard } from "./AdminDashboard";
 import ManagerDashboard from "@/pages/manager/DashboardPage";
 import { StaffDashboard } from "./StaffDashboard";
 import { BakerstaffDashboard } from "./BakerstaffDashboard";
 
-const DASHBOARD_BY_ROLE = {
-  admin: AdminDashboard,
-  manager: ManagerDashboard,
-  staff: StaffDashboard,
-  bakerstaff: BakerstaffDashboard,
-} as const;
+// No CUSTOMER entry: this web dashboard only serves admin/manager/staff/bakerstaff —
+// customers use the mobile app. A customer somehow reaching this route is redirected.
+const DASHBOARD_BY_ROLE: Partial<Record<UserRole, () => React.JSX.Element>> = {
+  ADMIN: AdminDashboard,
+  MANAGER: ManagerDashboard,
+  STAFF: StaffDashboard,
+  BAKER_STAFF: BakerstaffDashboard,
+};
 
 /**
  * Single /dashboard route rendered differently per role — keeps the
@@ -21,6 +26,7 @@ export default function Dashboard() {
   if (!user) return null;
 
   const RoleDashboard = DASHBOARD_BY_ROLE[user.role];
+  if (!RoleDashboard) return <Navigate to={ROUTES.login} replace />;
 
   return (
     <div className="flex flex-col gap-6">

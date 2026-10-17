@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react"
-import { ChefHat, Eye, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { ChefHat, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +24,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ROUTES } from "@/config/routes"
+import { useAuth } from "@/hooks/useAuth"
+import { recipeApiService } from "@/services/recipeApiService"
+import { recipeBookmarkService } from "@/services/recipeBookmarkService"
+import { recipeCategoryService } from "@/services/recipeCategoryService"
+import { recipeCommentService } from "@/services/recipeCommentService"
+import { recipeRatingService } from "@/services/recipeRatingService"
+import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { ApiRecipeStatus } from "@/types"
 
 // ─── INTERFACES ───
 type RecipeDifficulty = "easy" | "medium" | "hard"
@@ -39,7 +47,9 @@ interface Recipe {
   cookTime: number
   servings: number
   status: RecipeStatus
-  viewCount: number
+  // "likeCount" approximates bookmarks (the backend has no separate "like"
+  // feature). "averageRating" is sampled from recipeRatingService, not a
+  // true aggregate — see RatingOverview.tsx for the same approach.
   likeCount: number
   commentCount: number
   averageRating: number
@@ -48,22 +58,12 @@ interface Recipe {
   updatedAt: string
 }
 
-const PLACEHOLDER_IMG = "https://placehold.co/400x260/f5e6d3/8b4513?text=Recipe"
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
 const DIFFICULTY_CLASS = {
   easy: "bg-green-500/10 text-green-600 border-green-500/30",
   medium: "bg-amber-500/10 text-amber-600 border-amber-500/30",
   hard: "bg-red-500/10 text-red-600 border-red-500/30",
 } as const
-
-// ─── MOCK DATA ───
-const MOCK_RECIPES: Recipe[] = [
-  { id: "1", title: "Bánh Mì Baguette Giòn", description: "Bánh mì Pháp giòn với vỏ vàng óng, ruột xốp mềm.", coverImage: PLACEHOLDER_IMG, category: "Bánh mì", difficulty: "medium", prepTime: 60, cookTime: 30, servings: 4, status: "published", viewCount: 1245, likeCount: 89, commentCount: 23, averageRating: 4.5, totalSteps: 8, createdAt: "2026-09-01", updatedAt: "2026-09-15" },
-  { id: "2", title: "Bánh Kem Dâu Tây", description: "Bánh kem xốp với kem tươi và dâu tây tươi.", coverImage: PLACEHOLDER_IMG, category: "Bánh kem", difficulty: "hard", prepTime: 90, cookTime: 45, servings: 8, status: "published", viewCount: 867, likeCount: 124, commentCount: 45, averageRating: 4.8, totalSteps: 12, createdAt: "2026-09-10", updatedAt: "2026-10-01" },
-  { id: "3", title: "Cookies Socola Chip", description: "Cookies mềm tan chảy với mảnh socola đắng.", coverImage: PLACEHOLDER_IMG, category: "Bánh quy", difficulty: "easy", prepTime: 20, cookTime: 15, servings: 24, status: "draft", viewCount: 0, likeCount: 0, commentCount: 0, averageRating: 0, totalSteps: 5, createdAt: "2026-10-05", updatedAt: "2026-10-08" },
-  { id: "4", title: "Croissant Bơ", description: "Croissant nhiều lớp bơ thơm ngon.", coverImage: PLACEHOLDER_IMG, category: "Bánh mì", difficulty: "hard", prepTime: 120, cookTime: 20, servings: 12, status: "hidden", viewCount: 320, likeCount: 45, commentCount: 8, averageRating: 4.2, totalSteps: 15, createdAt: "2026-08-20", updatedAt: "2026-09-30" },
-]
-// TODO: const { data: MOCK_RECIPES = [] } = useQuery({ queryKey: ['my-recipes', status], queryFn: () => api.get('/bakerstaff/recipes/my') })
 
 const STATUS_TABS: { value: RecipeStatus | "all"; label: string }[] = [
   { value: "all", label: "Tất cả" },
@@ -78,29 +78,140 @@ const STATUS_BADGE_CLASS: Record<RecipeStatus, string> = {
 }
 const STATUS_LABEL: Record<RecipeStatus, string> = { published: "Đã đăng", draft: "Nháp", hidden: "Ẩn" }
 
+const API_TO_UI_STATUS: Record<string, RecipeStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden" }
+
 export default function MyRecipesPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const [recipes, setRecipes] = useState<Recipe[]>([])
   const [statusTab, setStatusTab] = useState<RecipeStatus | "all">("all")
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const published = MOCK_RECIPES.filter((r) => r.status === "published")
-  const draft = MOCK_RECIPES.filter((r) => r.status === "draft")
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+
+    Promise.all([
+      recipeApiService.search({ userId: user.id, size: 100 }),
+      recipeCategoryService.list(undefined, { size: 100 }),
+    ])
+      .then(async ([page, categoryPage]) => {
+        if (cancelled) return
+        const categoryNames = new Map(categoryPage.content.map((c) => [c.id, c.name]))
+        const mapped = await Promise.all(
+          page.content.map(async (recipe) => {
+            const [bookmarkPage, commentPage, ratingPage] = await Promise.all([
+              recipeBookmarkService.listByRecipe(recipe.id),
+              recipeCommentService.listByRecipe(recipe.id),
+              recipeRatingService.listByRecipe(recipe.id, undefined, { size: 200 }),
+            ])
+            const averageRating =
+              ratingPage.content.length > 0
+                ? ratingPage.content.reduce((sum, r) => sum + r.score, 0) / ratingPage.content.length
+                : 0
+            const result: Recipe = {
+              id: recipe.id,
+              title: recipe.title,
+              description: recipe.description ?? "",
+              coverImage: recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE,
+              category: categoryNames.get(recipe.categoryId ?? "") ?? "",
+              difficulty: apiDifficultyToUi(recipe.difficulty),
+              prepTime: recipe.prepTimeMinutes ?? 0,
+              cookTime: recipe.cookTimeMinutes ?? 0,
+              servings: recipe.servings ?? 0,
+              status: API_TO_UI_STATUS[recipe.recipeStatus ?? "DRAFT"] ?? "draft",
+              likeCount: bookmarkPage.totalElements,
+              commentCount: commentPage.totalElements,
+              averageRating,
+              totalSteps: recipe.steps.length,
+              createdAt: recipe.createdAt,
+              updatedAt: recipe.createdAt,
+            }
+            return result
+          }),
+        )
+        if (!cancelled) setRecipes(mapped)
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load recipes. Please try again.")
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  async function handleToggleStatus(recipe: Recipe) {
+    setError(null)
+    try {
+      const full = await recipeApiService.get(recipe.id)
+      const nextStatus = full.recipeStatus === "PUBLISHED" ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
+      await recipeApiService.update(recipe.id, {
+        categoryId: full.categoryId,
+        title: full.title,
+        description: full.description,
+        videoId: full.videoId,
+        imageIds: full.imageIds,
+        difficulty: full.difficulty,
+        prepTimeMinutes: full.prepTimeMinutes,
+        cookTimeMinutes: full.cookTimeMinutes,
+        servings: full.servings,
+        recipeStatus: nextStatus,
+        tools: full.tools.map((tool) => ({ name: tool.name })),
+        ingredients: full.ingredients.map((ingredient) => ({
+          name: ingredient.name,
+          unit: ingredient.unit,
+          quantity: ingredient.quantity,
+        })),
+        steps: full.steps.map((step) => ({
+          stepNumber: step.stepNumber,
+          instruction: step.instruction,
+          imageIds: step.imageIds,
+        })),
+      })
+      setRecipes((current) =>
+        current.map((item) =>
+          item.id === recipe.id ? { ...item, status: nextStatus === ApiRecipeStatus.Published ? "published" : "hidden" } : item,
+        ),
+      )
+    } catch {
+      setError("Failed to update recipe status. Please try again.")
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return
+    setError(null)
+    try {
+      await recipeApiService.remove(deleteTarget.id)
+      setRecipes((current) => current.filter((item) => item.id !== deleteTarget.id))
+    } catch {
+      setError("Failed to delete recipe. Please try again.")
+    } finally {
+      setDeleteTarget(null)
+    }
+  }
+
+  const published = recipes.filter((r) => r.status === "published")
+  const draft = recipes.filter((r) => r.status === "draft")
   const avgRating = published.length
     ? published.reduce((sum, r) => sum + r.averageRating, 0) / published.length
     : 0
 
   const filteredRecipes = useMemo(
-    () => (statusTab === "all" ? MOCK_RECIPES : MOCK_RECIPES.filter((r) => r.status === statusTab)),
-    [statusTab]
+    () => (statusTab === "all" ? recipes : recipes.filter((r) => r.status === statusTab)),
+    [statusTab, recipes]
   )
 
   return (
     <div className="flex flex-col gap-6">
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Công thức của tôi</h1>
           <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">
-            <span>{MOCK_RECIPES.length} tổng</span>
+            <span>{recipes.length} tổng</span>
             <span>{published.length} đã đăng</span>
             <span>{draft.length} nháp</span>
             {published.length > 0 && <span>⭐ {avgRating.toFixed(1)} trung bình</span>}
@@ -141,7 +252,6 @@ export default function MyRecipesPage() {
                   <span>{recipe.totalSteps} bước</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Eye className="size-3" /> {recipe.viewCount}</span>
                   <span className="flex items-center gap-1"><Heart className="size-3" /> {recipe.likeCount}</span>
                   <span className="flex items-center gap-1"><MessageCircle className="size-3" /> {recipe.commentCount}</span>
                   <span className="flex items-center gap-1"><Star className="size-3" /> {recipe.averageRating > 0 ? recipe.averageRating.toFixed(1) : "-"}</span>
@@ -157,7 +267,9 @@ export default function MyRecipesPage() {
                       <Button variant="ghost" size="icon-sm"><MoreHorizontal className="size-4" /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem>{recipe.status === "published" ? "Ẩn" : "Đăng"}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleToggleStatus(recipe)}>
+                        {recipe.status === "published" ? "Ẩn" : "Đăng"}
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(recipe)}>Xóa</DropdownMenuItem>
                     </DropdownMenuContent>
@@ -177,7 +289,7 @@ export default function MyRecipesPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setDeleteTarget(null)}>Xóa</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete}>Xóa</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

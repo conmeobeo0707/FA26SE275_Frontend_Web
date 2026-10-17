@@ -43,6 +43,8 @@ export default function Profile() {
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">{user.email}</p>
+            {user.phone && <p className="text-sm text-muted-foreground">{user.phone}</p>}
+            {user.address && <p className="text-sm text-muted-foreground">{user.address}</p>}
             {user.bio && <p className="mt-2 max-w-md text-sm">{user.bio}</p>}
           </div>
         </CardContent>

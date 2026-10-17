@@ -1,22 +1,23 @@
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
-import { bakerstaffService } from "@/services/bakerstaffService";
-import type { Recipe } from "@/types";
+import { recipeApiService } from "@/services/recipeApiService";
+import type { ApiRecipe } from "@/types";
 
 export function BakerstaffDashboard() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
 
   useEffect(() => {
     if (!user) return;
-    bakerstaffService.listRecipes(user.id).then(setRecipes);
+    recipeApiService.search({ userId: user.id, size: 100 }).then(({ content }) => setRecipes(content));
   }, [user]);
 
-  const published = recipes.filter((recipe) => recipe.status === "published").length;
-  const pendingVideos = recipes.filter((recipe) => recipe.videoStatus === "not_generated" || recipe.videoStatus === "failed").length;
+  const published = recipes.filter((recipe) => recipe.recipeStatus === "PUBLISHED").length;
+  // AI video generation has no backend endpoint yet (still a bakerstaffService
+  // mock) — "pending" here just means no video has been attached at all.
+  const pendingVideos = recipes.filter((recipe) => !recipe.videoUrl).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,14 +49,9 @@ export function BakerstaffDashboard() {
         <CardContent className="space-y-3">
           {recipes.map((recipe) => (
             <div key={recipe.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{recipe.title}</p>
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {recipe.rating.toFixed(1)} ({recipe.reviewCount})
-                </p>
-              </div>
-              <Badge variant={recipe.status === "published" ? "default" : "outline"} className="capitalize">
-                {recipe.status}
+              <p className="min-w-0 truncate text-sm font-medium">{recipe.title}</p>
+              <Badge variant={recipe.recipeStatus === "PUBLISHED" ? "default" : "outline"} className="capitalize">
+                {recipe.recipeStatus?.toLowerCase() ?? "draft"}
               </Badge>
             </div>
           ))}

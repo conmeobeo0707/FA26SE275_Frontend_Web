@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
 import { ArrowLeft, ArrowDown, ArrowUp, Camera, GripVertical, Sparkles, X } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
@@ -18,16 +18,24 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { ROUTES } from "@/config/routes"
+import { mediaService } from "@/services/mediaService"
+import { recipeApiService } from "@/services/recipeApiService"
+import { recipeCategoryService } from "@/services/recipeCategoryService"
+import { ApiRecipeDifficulty, ApiRecipeStatus, type ApiRecipe, type RecipeCategory, type RecipeRequest } from "@/types"
 
 // ─── INTERFACES ───
+// `note` (ingredient), and `title`/`videoUrl`/`duration` (step) have no home
+// on the backend's RecipeRequest DTO — they stay as local-only editor state
+// and are not sent on save (see buildRecipeRequest below), same as `tags`.
 interface Ingredient { id: string; name: string; quantity: number; unit: string; note: string }
-interface RecipeStep { id: string; stepNumber: number; title: string; description: string; image: string | null; videoUrl: string | null; duration: number | null }
+interface RecipeStep { id: string; stepNumber: number; title: string; description: string; image: string | null; imageId: string | null; videoUrl: string | null; duration: number | null }
 type RecipeDifficulty = "easy" | "medium" | "hard"
 interface RecipeFormData {
   title: string
   description: string
   coverImage: string
-  category: string
+  coverImageId: string | null
+  categoryId: string
   difficulty: RecipeDifficulty
   prepTime: number
   cookTime: number
@@ -39,8 +47,6 @@ interface RecipeFormData {
 }
 
 const PLACEHOLDER_COVER = "https://placehold.co/800x450/f5e6d3/8b4513?text=Ảnh+Bìa"
-const PLACEHOLDER_STEP = "https://placehold.co/600x400/f5e6d3/8b4513?text=Ảnh+Bước"
-const RECIPE_CATEGORIES = ["Bánh mì", "Bánh ngọt", "Bánh kem", "Bánh quy", "Bánh nướng", "Choux", "Mousse", "Cupcake", "Khác"]
 const INGREDIENT_UNITS = ["g", "kg", "ml", "lít", "muỗng canh", "muỗng cà phê", "cái", "quả", "lá", "nhúm", "vừa đủ"]
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
@@ -50,45 +56,110 @@ const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; dot: string 
   { value: "hard", label: "Khó", dot: "bg-red-500" },
 ]
 
+const DIFFICULTY_TO_API: Record<RecipeDifficulty, ApiRecipeDifficulty> = {
+  easy: ApiRecipeDifficulty.Easy,
+  medium: ApiRecipeDifficulty.Medium,
+  hard: ApiRecipeDifficulty.Hard,
+}
+const DIFFICULTY_FROM_API: Record<ApiRecipeDifficulty, RecipeDifficulty> = {
+  EASY: "easy",
+  MEDIUM: "medium",
+  HARD: "hard",
+}
+
 const INITIAL_FORM: RecipeFormData = {
-  title: "", description: "", coverImage: PLACEHOLDER_COVER, category: "", difficulty: "easy",
+  title: "", description: "", coverImage: PLACEHOLDER_COVER, coverImageId: null, categoryId: "", difficulty: "easy",
   prepTime: 30, cookTime: 60, servings: 4, ingredients: [], steps: [], tags: [], status: "draft",
 }
 
-// ─── MOCK EDIT DATA (edit mode would be fetched by :id) ───
-const MOCK_EDIT_DATA: RecipeFormData = {
-  title: "Bánh Mì Baguette Giòn",
-  description: "Bánh mì Pháp giòn với vỏ vàng óng, ruột xốp mềm.",
-  coverImage: PLACEHOLDER_COVER,
-  category: "Bánh mì",
-  difficulty: "medium",
-  prepTime: 60,
-  cookTime: 30,
-  servings: 4,
-  ingredients: [
-    { id: generateId(), name: "Bột mì số 8", quantity: 500, unit: "g", note: "" },
-    { id: generateId(), name: "Nước ấm 35–38°C", quantity: 320, unit: "ml", note: "Nhiệt độ quan trọng" },
-  ],
-  steps: [
-    { id: generateId(), stepNumber: 1, title: "Kích hoạt men", description: "Hòa tan men vào nước ấm với 1 tsp đường.", image: PLACEHOLDER_STEP, videoUrl: null, duration: 10 },
-    { id: generateId(), stepNumber: 2, title: "Nhào bột", description: "Trộn bột và muối, nhào 10 phút.", image: null, videoUrl: null, duration: 15 },
-  ],
-  tags: ["bánh mì", "pháp"],
-  status: "draft",
+function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
+  return {
+    title: recipe.title,
+    description: recipe.description ?? "",
+    coverImage: recipe.imageUrls?.[0] ?? PLACEHOLDER_COVER,
+    coverImageId: recipe.imageIds?.[0] ?? null,
+    categoryId: recipe.categoryId ?? "",
+    difficulty: recipe.difficulty ? DIFFICULTY_FROM_API[recipe.difficulty] : "easy",
+    prepTime: recipe.prepTimeMinutes ?? 0,
+    cookTime: recipe.cookTimeMinutes ?? 0,
+    servings: recipe.servings ?? 1,
+    ingredients: recipe.ingredients.map((ingredient) => ({
+      id: ingredient.id,
+      name: ingredient.name,
+      quantity: ingredient.quantity,
+      unit: ingredient.unit,
+      note: "",
+    })),
+    steps: recipe.steps
+      .slice()
+      .sort((a, b) => a.stepNumber - b.stepNumber)
+      .map((step) => ({
+        id: step.id,
+        stepNumber: step.stepNumber,
+        title: "",
+        description: step.instruction,
+        image: step.imageUrls?.[0] ?? null,
+        imageId: step.imageIds?.[0] ?? null,
+        videoUrl: null,
+        duration: null,
+      })),
+    tags: [],
+    status: recipe.recipeStatus === "PUBLISHED" ? "published" : "draft",
+  }
 }
-// TODO: (edit) useQuery(['recipe', id], ...) | (save) useMutation(data => api.post/put('/bakerstaff/recipes', data))
+
+function buildRecipeRequest(form: RecipeFormData, status: "draft" | "published"): RecipeRequest {
+  return {
+    categoryId: form.categoryId || undefined,
+    title: form.title,
+    description: form.description || undefined,
+    imageIds: form.coverImageId ? [form.coverImageId] : undefined,
+    difficulty: DIFFICULTY_TO_API[form.difficulty],
+    prepTimeMinutes: form.prepTime,
+    cookTimeMinutes: form.cookTime,
+    servings: form.servings,
+    recipeStatus: status === "published" ? ApiRecipeStatus.Published : ApiRecipeStatus.Draft,
+    tools: [],
+    ingredients: form.ingredients.map((ingredient) => ({
+      name: ingredient.name,
+      unit: ingredient.unit,
+      quantity: ingredient.quantity,
+    })),
+    steps: form.steps.map((step) => ({
+      stepNumber: step.stepNumber,
+      instruction: step.description,
+      imageIds: step.imageId ? [step.imageId] : undefined,
+    })),
+  }
+}
 
 export default function RecipeEditorPage() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const isEdit = !!id
 
-  const [form, setForm] = useState<RecipeFormData>(isEdit ? MOCK_EDIT_DATA : INITIAL_FORM)
+  const [form, setForm] = useState<RecipeFormData>(INITIAL_FORM)
+  const [categories, setCategories] = useState<RecipeCategory[]>([])
   const [isDirty, setIsDirty] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [tagInput, setTagInput] = useState("")
+  const coverInputRef = useRef<HTMLInputElement>(null)
+  const stepInputRef = useRef<HTMLInputElement>(null)
+  const [activeStepUploadId, setActiveStepUploadId] = useState<string | null>(null)
+
+  useEffect(() => {
+    recipeCategoryService.list(undefined, { size: 100 }).then((page) => setCategories(page.content))
+  }, [])
 
   useEffect(() => {
     setIsDirty(false)
+    setSaveError(null)
+    if (!id) {
+      setForm(INITIAL_FORM)
+      return
+    }
+    recipeApiService.get(id).then((recipe) => setForm(mapApiRecipeToForm(recipe)))
   }, [id])
 
   function patch(partial: Partial<RecipeFormData>) {
@@ -107,7 +178,7 @@ export default function RecipeEditorPage() {
   }
 
   function addStep() {
-    patch({ steps: [...form.steps, { id: generateId(), stepNumber: form.steps.length + 1, title: "", description: "", image: null, videoUrl: null, duration: null }] })
+    patch({ steps: [...form.steps, { id: generateId(), stepNumber: form.steps.length + 1, title: "", description: "", image: null, imageId: null, videoUrl: null, duration: null }] })
   }
   function updateStep(id: string, changes: Partial<RecipeStep>) {
     patch({ steps: form.steps.map((step) => (step.id === id ? { ...step, ...changes } : step)) })
@@ -139,6 +210,44 @@ export default function RecipeEditorPage() {
     patch({ tags: form.tags.filter((t) => t !== tag) })
   }
 
+  async function handleCoverImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    const media = await mediaService.uploadImage(file)
+    patch({ coverImage: media.url, coverImageId: media.id })
+  }
+
+  async function handleStepImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    const stepId = activeStepUploadId
+    setActiveStepUploadId(null)
+    if (!file || !stepId) return
+    const media = await mediaService.uploadImage(file)
+    updateStep(stepId, { image: media.url, imageId: media.id })
+  }
+
+  function triggerStepImageUpload(stepId: string) {
+    setActiveStepUploadId(stepId)
+    stepInputRef.current?.click()
+  }
+
+  async function handleSave(status: "draft" | "published") {
+    setIsSaving(true)
+    setSaveError(null)
+    try {
+      const payload = buildRecipeRequest(form, status)
+      const saved = isEdit && id ? await recipeApiService.update(id, payload) : await recipeApiService.create(payload)
+      setIsDirty(false)
+      navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
+    } catch {
+      setSaveError("Failed to save recipe. Please try again.")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   const totalTime = useMemo(() => form.prepTime + form.cookTime, [form.prepTime, form.cookTime])
 
   return (
@@ -156,10 +265,11 @@ export default function RecipeEditorPage() {
           />
           {isDirty && <span className="size-2 shrink-0 rounded-full bg-orange-500" title="Chưa lưu" />}
         </div>
-        <Button variant="outline" onClick={() => setIsDirty(false)}>Lưu nháp</Button>
-        <Button onClick={() => setIsDirty(false)}>Đăng công thức</Button>
+        <Button variant="outline" disabled={isSaving} onClick={() => handleSave("draft")}>Lưu nháp</Button>
+        <Button disabled={isSaving} onClick={() => handleSave("published")}>Đăng công thức</Button>
       </div>
 
+      {saveError && <p className="text-sm text-destructive">{saveError}</p>}
       <div className="text-sm text-muted-foreground">Tổng thời gian ước tính: {totalTime} phút</div>
 
       <Card>
@@ -168,10 +278,11 @@ export default function RecipeEditorPage() {
           <div className="group relative aspect-video overflow-hidden rounded-lg border">
             <img src={form.coverImage} alt="Cover" className="size-full object-cover" />
             <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-              <Button type="button" size="sm" variant="secondary">
+              <Button type="button" size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
                 <Camera className="size-4" /> Thay ảnh bìa
               </Button>
             </div>
+            <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverImageChange} />
           </div>
           <div className="grid gap-4">
             <div className="grid gap-2">
@@ -180,11 +291,11 @@ export default function RecipeEditorPage() {
             </div>
             <div className="grid gap-2">
               <Label>Danh mục*</Label>
-              <Select value={form.category} onValueChange={(v) => patch({ category: v })}>
+              <Select value={form.categoryId} onValueChange={(v) => patch({ categoryId: v })}>
                 <SelectTrigger className="w-full"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
                 <SelectContent>
-                  {RECIPE_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  {categories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -304,14 +415,14 @@ export default function RecipeEditorPage() {
                     <div className="group relative aspect-4/3 overflow-hidden rounded-lg border">
                       <img src={step.image} alt={step.title} className="size-full object-cover" />
                       <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => updateStep(step.id, { image: PLACEHOLDER_STEP })}>Thay</Button>
-                        <Button type="button" size="sm" variant="secondary" onClick={() => updateStep(step.id, { image: null })}>Xóa</Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => triggerStepImageUpload(step.id)}>Thay</Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => updateStep(step.id, { image: null, imageId: null })}>Xóa</Button>
                       </div>
                     </div>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => updateStep(step.id, { image: PLACEHOLDER_STEP })}
+                      onClick={() => triggerStepImageUpload(step.id)}
                       className="flex aspect-4/3 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground"
                     >
                       <Camera className="mr-2 size-4" /> Thêm ảnh
@@ -351,6 +462,7 @@ export default function RecipeEditorPage() {
               </CardContent>
             </Card>
           ))}
+          <input ref={stepInputRef} type="file" accept="image/*" className="hidden" onChange={handleStepImageChange} />
         </CardContent>
       </Card>
 
@@ -374,6 +486,7 @@ export default function RecipeEditorPage() {
             onKeyDown={addTag}
             disabled={form.tags.length >= 10}
           />
+          <p className="text-xs text-muted-foreground">Tags aren&apos;t saved yet — not supported by the backend.</p>
         </CardContent>
       </Card>
     </div>

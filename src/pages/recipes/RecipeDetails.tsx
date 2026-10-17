@@ -6,24 +6,69 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { recipeService } from "@/services/recipeService";
+import { recipeApiService } from "@/services/recipeApiService";
+import { recipeCategoryService } from "@/services/recipeCategoryService";
+import { recipeCommentService } from "@/services/recipeCommentService";
+import { recipeRatingService } from "@/services/recipeRatingService";
+import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters";
 import { ROUTES } from "@/config/routes";
-import type { Recipe, RecipeComment } from "@/types";
+import type { ApiRecipe, ApiRecipeComment } from "@/types";
+
+// recipeRatingService only returns raw per-user scores, not an aggregate —
+// this averages whatever page comes back (default size) rather than every
+// rating, so it's a reasonable approximation for recipes with a normal
+// number of ratings rather than an exact figure for very heavily-rated ones.
+const RATING_SAMPLE_SIZE = 100;
 
 export default function RecipeDetails() {
   const { id } = useParams<{ id: string }>();
-  const [recipe, setRecipe] = useState<Recipe | undefined>();
-  const [comments, setComments] = useState<RecipeComment[]>([]);
+  const [recipe, setRecipe] = useState<ApiRecipe | undefined>();
+  const [categoryName, setCategoryName] = useState<string | null>(null);
+  const [comments, setComments] = useState<ApiRecipeComment[]>([]);
+  const [rating, setRating] = useState<{ average: number; count: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     if (!id) return;
+    let cancelled = false;
     setIsLoading(true);
-    Promise.all([recipeService.getById(id), recipeService.getComments(id)]).then(([foundRecipe, foundComments]) => {
-      setRecipe(foundRecipe);
-      setComments(foundComments);
-      setIsLoading(false);
-    });
+    setNotFound(false);
+
+    recipeApiService
+      .get(id)
+      .then(async (foundRecipe) => {
+        if (cancelled) return;
+        setRecipe(foundRecipe);
+
+        const [commentPage, ratingPage, category] = await Promise.all([
+          recipeCommentService.listByRecipe(id),
+          recipeRatingService.listByRecipe(id, undefined, { size: RATING_SAMPLE_SIZE }),
+          foundRecipe.categoryId ? recipeCategoryService.get(foundRecipe.categoryId).catch(() => null) : null,
+        ]);
+        if (cancelled) return;
+
+        setComments(commentPage.content);
+        setRating(
+          ratingPage.content.length > 0
+            ? {
+                average: ratingPage.content.reduce((sum, item) => sum + item.score, 0) / ratingPage.content.length,
+                count: ratingPage.totalElements,
+              }
+            : null,
+        );
+        setCategoryName(category?.name ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setNotFound(true);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (isLoading) {
@@ -36,7 +81,7 @@ export default function RecipeDetails() {
     );
   }
 
-  if (!recipe) {
+  if (notFound || !recipe) {
     return (
       <div className="py-16 text-center">
         <p className="text-sm text-muted-foreground">Recipe not found.</p>
@@ -47,10 +92,17 @@ export default function RecipeDetails() {
     );
   }
 
+  const durationMinutes = (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0);
+  const steps = recipe.steps.slice().sort((a, b) => a.stepNumber - b.stepNumber);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="overflow-hidden rounded-xl">
-        <img src={recipe.imageUrl} alt={recipe.title} className="h-64 w-full object-cover sm:h-80" />
+        <img
+          src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE}
+          alt={recipe.title}
+          className="h-64 w-full object-cover sm:h-80"
+        />
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -58,20 +110,22 @@ export default function RecipeDetails() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{recipe.title}</h1>
             <Badge variant="outline" className="capitalize">
-              {recipe.difficulty}
+              {apiDifficultyToUi(recipe.difficulty)}
             </Badge>
+            {categoryName && <Badge variant="secondary">{categoryName}</Badge>}
           </div>
           <p className="mt-2 max-w-2xl text-muted-foreground">{recipe.description}</p>
           <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Clock className="h-4 w-4" />
-              {recipe.durationMinutes} min
-            </span>
+            {durationMinutes > 0 && (
+              <span className="flex items-center gap-1">
+                <Clock className="h-4 w-4" />
+                {durationMinutes} min
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              {recipe.rating.toFixed(1)} ({recipe.reviewCount} reviews)
+              {rating ? `${rating.average.toFixed(1)} (${rating.count} ratings)` : "No ratings yet"}
             </span>
-            <span>By {recipe.authorName}</span>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -94,16 +148,16 @@ export default function RecipeDetails() {
         </TabsList>
 
         <TabsContent value="steps" className="mt-4 space-y-3">
-          {recipe.steps.map((step) => (
-            <Card key={step.order}>
+          {steps.map((step) => (
+            <Card key={step.id}>
               <CardHeader className="flex-row items-center gap-3 space-y-0">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
-                  {step.order}
+                  {step.stepNumber}
                 </span>
-                <CardTitle className="text-base">{step.title}</CardTitle>
+                <CardTitle className="text-base">Step {step.stepNumber}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground">{step.description}</p>
+                <p className="text-sm text-muted-foreground">{step.instruction}</p>
               </CardContent>
             </Card>
           ))}
@@ -114,7 +168,9 @@ export default function RecipeDetails() {
             <CardContent className="py-4">
               <ul className="grid list-disc gap-1.5 pl-4 text-sm sm:grid-cols-2">
                 {recipe.ingredients.map((ingredient) => (
-                  <li key={ingredient}>{ingredient}</li>
+                  <li key={ingredient.id}>
+                    {ingredient.quantity} {ingredient.unit} {ingredient.name}
+                  </li>
                 ))}
               </ul>
             </CardContent>
@@ -126,14 +182,10 @@ export default function RecipeDetails() {
           {comments.map((comment) => (
             <Card key={comment.id}>
               <CardContent className="space-y-1 py-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium">{comment.authorName}</p>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    {comment.rating}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">{comment.content}</p>
+                {/* Backend comments carry a userId, not a display name — no
+                    user-lookup endpoint is wired up here yet. */}
+                <p className="text-xs font-medium text-muted-foreground">User {comment.userId}</p>
+                <p className="text-sm">{comment.content}</p>
               </CardContent>
             </Card>
           ))}

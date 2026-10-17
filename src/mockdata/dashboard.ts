@@ -27,9 +27,9 @@ export const mockAdminDashboard = {
     { id: "r3", subject: "Store: QuickBake Supplies", reason: "Misleading listing", status: "resolved" },
   ],
   recentUsers: [
-    { id: "u1", name: "Minh Pham", role: "bakerstaff", joinedAt: "2 hours ago" },
-    { id: "u2", name: "The Flour Mill", role: "manager", joinedAt: "5 hours ago" },
-    { id: "u3", name: "Lisa Vu", role: "bakerstaff", joinedAt: "1 day ago" },
+    { id: "u1", name: "Minh Pham", role: "BAKER_STAFF", joinedAt: "2 hours ago" },
+    { id: "u2", name: "The Flour Mill", role: "MANAGER", joinedAt: "5 hours ago" },
+    { id: "u3", name: "Lisa Vu", role: "BAKER_STAFF", joinedAt: "1 day ago" },
   ],
   aiModerationOverview: [
     { id: "m1", item: "Recipe: Extreme Sugar Cake", action: "Auto-flagged", confidence: 0.92 },
