@@ -293,6 +293,166 @@ Base path: `/api/v1/media`
 | POST | `/images` | form field `file` (MultipartFile) | `MediaResponse{id, url, type(IMAGE\|VIDEO), status(TEMP\|ATTACHED)}` | Global default | Upload image, creates media record in TEMP status |
 | POST | `/videos` | form field `file` (MultipartFile) | `MediaResponse` | Global default | Upload video |
 
+## 25. Order — `order/controller/CustomerOrderController.java`
+Base path: `/api/v1/orders`
+Auth note: class-level `@PreAuthorize("hasRole('CUSTOMER')")` — this path is **not** covered by any `SecurityConfig` URL matcher, so it relies entirely on method security.
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `CreateOrderRequest{paymentMethod(COD\|PAYOS), note?, receiverName, receiverPhone, provinceCode, districtCode, wardCode, addressDetail, fullAddress, shippingRateId, items: OrderItemRequest[]{productUnitId, quantity(1-1000)}}` | `OrderResponse{id, code, customerId, createdBy, status(AWAITING_PAYMENT\|PENDING\|CONFIRMED\|READY_TO_SHIP\|SHIPPING\|DELIVERED\|CANCELLED), paymentMethod(COD\|PAYOS), productsPrice, shippingFee, discountPercent, discountAmount, total, revenue, note, receiverName, receiverPhone, provinceCode, districtCode, wardCode, addressDetail, fullAddress, cancelReason, carrierName, shippingService, cancelledAt, deliveredAt, receivedConfirmedAt, createdAt, items: OrderItemResponse[]{id, productId, productUnitId, productName, sku, unitName, quantity, unitPrice, lineTotal}}` | `hasRole('CUSTOMER')` (method-level) | Place order from checkout; snapshots the chosen shipping rate (`shippingRateId`) |
+| GET | `/me` | query `status?`, `page=0`, `size=20` | `Page<OrderSummaryResponse{id, code, customerId, status, paymentMethod, total, receiverName, createdAt}>` (sorted createdAt desc) | same | List own orders |
+| GET | `/{id}` | path `id` | `OrderResponse` | same | Get own order detail |
+| GET | `/{id}/tracking` | path `id` | `OrderTrackingResponse{id, code, status, paymentMethod, createdAt, updatedAt, deliveredAt, cancelledAt}` | same | Lightweight tracking view |
+| PATCH | `/{id}/cancel` | path `id`; `CancelOrderRequest{reason?}` (optional body) | `OrderResponse` | same | Cancel own order (only valid from `AWAITING_PAYMENT`/`PENDING`/`CONFIRMED`) |
+| PATCH | `/{id}/confirm-received` | path `id` | `OrderResponse` | same | Customer confirms delivery received |
+
+## 26. Order — `order/controller/StaffOrderController.java`
+Base path: `/api/v1/staff/orders`
+Auth note: class-level `@PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")` — also not covered by a `SecurityConfig` URL matcher.
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `StaffCreateOrderRequest{customerId, discountPercent?(0-100), order: CreateOrderRequest}` | `OrderResponse` | `hasAnyRole('MANAGER','STAFF')` | Staff-created order on behalf of a customer (e.g. phone/walk-in order), with optional manual discount |
+| GET | `` | query `status?`, `paymentMethod?(COD\|PAYOS)`, `page=0`, `size=20` | `Page<OrderSummaryResponse>` (sorted createdAt desc) | same | List all orders |
+| GET | `/revenue` | query `type(DAY\|WEEK\|MONTH)`, `from?(yyyy-MM-dd)`, `to?(yyyy-MM-dd)` (defaults to last 30 days ending today) | `RevenueReportResponse{type, from, to, totalRevenue, totalOrders, points: RevenuePoint[]{period, revenue, orderCount}}` | same | Revenue report, bucketed by day/week/month |
+| GET | `/{id}` | path `id` | `OrderResponse` | same | Get any order detail |
+| PATCH | `/{id}/status` | `UpdateOrderStatusRequest{status(AWAITING_PAYMENT\|PENDING\|CONFIRMED\|READY_TO_SHIP\|SHIPPING\|DELIVERED\|CANCELLED)}` | `OrderResponse` | same | Advance order status (server enforces the state-machine transitions in `OrderStatus`) |
+| PATCH | `/{id}/cancel` | path `id`; `CancelOrderRequest{reason?}` | `OrderResponse` | same | Cancel order (only valid from `PENDING`/`CONFIRMED`/`READY_TO_SHIP`) |
+
+## 27. Payment — `payment/controller/PaymentController.java`
+Base path: `/api/v1/payments`
+Auth note: **no `@PreAuthorize` at all**, class or method level — falls straight through to the `anyRequest().authenticated()` global default, so any authenticated role (including another customer) can request a PayOS link for an arbitrary `orderId` unless `PaymentService.createPayosLink` does its own ownership check internally.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `/orders/{orderId}/payos-link` | path `orderId` | `PayosLinkResponse{paymentId, checkoutUrl}` | Global default (authenticated, no role restriction) | Create a PayOS checkout link for paying an order (distinct from the wallet-level `payment/WalletController`/`TopUpController`/`PayoutController` already documented in sections 10-13) |
+
+## 28. Warehouse — `warehouse/controller/SupplierController.java`
+Base path: `/api/suppliers` (note: **no `/v1` prefix**, and no `/api/v1/suppliers` alias either — inconsistent with the rest of the API, same pattern as `ProductController`/`CategoryController` in section 14-15)
+Auth note: no `@PreAuthorize` anywhere in the class — Global default (authenticated, any role).
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `SupplierRequest{supplierName, phoneNumber?, email?, address?}` | `SupplierResponse{supplierId, supplierName, phoneNumber, email, address, createdAt}` (201) | Global default | Create supplier |
+| PUT | `/{id}` | `SupplierRequest` | `SupplierResponse` | Global default | Update supplier |
+| GET | `/{id}` | path `id` | `SupplierResponse` | Global default | Get supplier |
+| GET | `` | query `keyword?`, `Pageable` (default `size=20, sort=supplierName ASC`) | `Page<SupplierResponse>` | Global default | List/search suppliers |
+| DELETE | `/{id}` | — | `Void` | Global default | Delete supplier |
+
+## 29. Warehouse — `warehouse/controller/InventoryController.java`
+Base path: `/api/warehouse/inventory` (note: **no `/v1` prefix**)
+Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| GET | `/lots` | query `productId` | `List<StockLot>` — **raw JPA entity** (`lotId, productId, stockInNoteId, lotCode, initialQuantity, currentQuantity, unitCost, expiryDate, status(STORAGE\|EXPIRED\|CANCELED\|EMPTY), createdAt`), not a DTO | Global default | List stock lots for a product, ordered by expiry then created date |
+| GET | `/low-stock` | — | `List<ProductResponse>` (same shape as section 15's `ProductResponse`) | Global default | List products currently below `minStock` |
+| GET | `/expiring-lots` | query `withinDays=30` (0-3650) | `List<StockLot>` — raw entity | Global default | Lots with status `STORAGE` expiring within N days |
+
+## 30. Warehouse — `warehouse/controller/StockInController.java`
+Base path: `/api/warehouse/stock-in` (note: **no `/v1` prefix**)
+Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `StockInCreateRequest{supplierId, receiptDate?, paidAmount?(≥0, 2dp), note?, items: StockInItemRequest[]{productId, unitId, quantity(≥0.01, 2dp), unitPrice(≥0, 2dp), expiryDate?}}` | `StockInNote` — **raw JPA entity** (`noteId, code, supplierId, receiptDate, totalAmount, paidAmount, debtAmount, paymentStatus(UNPAID\|PARTIAL\|PAID), note, status(PENDING\|COMPLETED\|CANCELLED), updatedAt, createdAt`) (201) | Global default | Create stock-in note (status `PENDING`) |
+| POST | `/{id}/complete` | path `id` | `StockInNote` (raw) | Global default | Complete stock-in note; generates `StockLot` rows |
+| POST | `/{id}/cancel` | path `id` | `StockInNote` (raw) | Global default | Cancel stock-in note |
+| GET | `` | query `status?(PENDING\|COMPLETED\|CANCELLED)`, `Pageable` (default `size=20, sort=createdAt DESC`) | `Page<StockInNote>` (raw) | Global default | List stock-in notes |
+| GET | `/{id}` | path `id` | `StockInDetailResponse{note: StockInNote, items: List<StockInItem>}` — both nested types are **raw JPA entities** | Global default | Get stock-in note with its line items |
+
+## 31. Warehouse — `warehouse/controller/StockOutController.java`
+Base path: `/api/warehouse/stock-out` (note: **no `/v1` prefix**)
+Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `StockOutCreateRequest{type(SALE\|DISPOSAL), referenceOrderId?, note?, items: StockOutItemRequest[]{productId, unitId, lotId?, quantity(≥0.01, 2dp)}}` | `StockOutNote` — **raw entity** (`noteId, code, type, referenceOrderId, totalCost, note, status(PENDING\|COMPLETED\|CANCELLED), updatedAt, createdAt`) (201) | Global default | Create stock-out note (sale or disposal) |
+| POST | `/{id}/complete` | path `id` | `StockOutNote` (raw) | Global default | Complete stock-out note; deducts lot quantities |
+| POST | `/{id}/cancel` | path `id` | `StockOutNote` (raw) | Global default | Cancel stock-out note |
+| GET | `` | query `status?`, `type?(SALE\|DISPOSAL)`, `Pageable` (default `size=20, sort=createdAt DESC`) | `Page<StockOutNote>` (raw) | Global default | List stock-out notes |
+| GET | `/{id}` | path `id` | `StockOutDetailResponse{note: StockOutNote, items: List<StockOutItem>}` — raw entities | Global default | Get stock-out note with line items |
+
+## 32. Warehouse — `warehouse/controller/StocktakeController.java`
+Base path: `/api/warehouse/stocktakes` (note: **no `/v1` prefix**)
+Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `StocktakeCreateRequest{productIds: UUID[], handleBy?}` | `StocktakeDetailResponse{note: StocktakeNote(raw entity: noteId, code, stocktakeDate, handleBy, createdBy, status(DRAFT\|COMPLETED\|CANCELLED), updatedAt, createdAt), products: ProductLots[]{productId, lots: List<StocktakeItem>(raw entity)}}` (201) | Global default | Start a stocktake (DRAFT) snapshotting current lots for given products |
+| PUT | `/{noteId}/counts` | `StocktakeCountRequest{products: [{productId, lots: [{itemId, actualQuantity(≥0, 2dp), reason?, note?}]}]}` | `StocktakeDetailResponse` | Global default | Record counted quantities per lot |
+| POST | `/{noteId}/complete` | path `noteId` | `StocktakeDetailResponse` | Global default | Complete stocktake; applies quantity adjustments |
+| POST | `/{noteId}/cancel` | path `noteId` | `StocktakeNote` (raw entity) | Global default | Cancel stocktake |
+| GET | `` | query `status?(DRAFT\|COMPLETED\|CANCELLED)`, `Pageable` (default `size=20, sort=createdAt DESC`) | `Page<StocktakeNote>` (raw) | Global default | List stocktakes |
+| GET | `/{noteId}` | path `noteId` | `StocktakeDetailResponse` | Global default | Get stocktake detail |
+
+## 33. Receipt — `receipt/controller/ReceiptCategoryController.java`
+Base path: `/api/v1/receipt-categories`
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `ReceiptCategoryRequest{name, type(SALE\|SETTLEMENT\|OTHER)}` | `ReceiptCategoryResponse{id, name, type, createdAt}` | `hasRole('MANAGER')` | Create receipt category |
+| PUT | `/{id}` | `ReceiptCategoryRequest` | `ReceiptCategoryResponse` | `hasRole('MANAGER')` | Update category |
+| DELETE | `/{id}` | — | `Void` | `hasRole('MANAGER')` | Delete category |
+| GET | `/{id}` | path `id` | `ReceiptCategoryResponse` | `hasAnyRole('MANAGER','STAFF')` | Get category |
+| GET | `` | — | `List<ReceiptCategoryResponse>` (no paging) | `hasAnyRole('MANAGER','STAFF')` | List all categories |
+
+## 34. Receipt — `receipt/controller/ReceiptVoucherController.java`
+Base path: `/api/v1/receipt-vouchers`
+
+| Method | Path | Request Body / Query | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `CreateReceiptVoucherRequest{receiptCategoryId, amount(≥0.01), note?}` | `ReceiptVoucherResponse{id, code, receiptCategoryId, receiptCategoryName, receiptCategoryType(SALE\|SETTLEMENT\|OTHER), paymentId, amount, note, createdBy, createdAt}` | `hasAnyRole('MANAGER','STAFF')` | Create receipt (money-in) voucher |
+| GET | `/{id}` | path `id` | `ReceiptVoucherResponse` | `hasAnyRole('MANAGER','STAFF')` | Get voucher |
+| GET | `` | query `categoryId?`, `page=0`†, `size=10` | `Page<ReceiptVoucherResponse>` (sorted createdAt desc) | `hasAnyRole('MANAGER','STAFF')` | List vouchers, paged — †see anomaly 13, the source's `page` default literal has a leading space |
+
+## 35. Shipment — `shipment/controller/ShippingController.java`
+Base path: `/api/v1/shipping`
+Auth note: class-level `@PreAuthorize("hasAnyRole('CUSTOMER', 'MANAGER', 'STAFF')")` — note `BAKER_STAFF` and `ADMIN` are excluded.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| GET | `/cities` | — | `List<AddressOptionResponse{code, name}>` | `hasAnyRole('CUSTOMER','MANAGER','STAFF')` | List Goship cities for address pickers |
+| GET | `/cities/{cityId}/districts` | path `cityId` | `List<AddressOptionResponse>` | same | List districts in a city |
+| GET | `/districts/{districtId}/wards` | path `districtId` | `List<AddressOptionResponse>` | same | List wards in a district |
+| POST | `/rates` | `ShippingRatesRequest{paymentMethod(COD\|PAYOS), provinceCode, districtCode, wardCode, items: OrderItemRequest[]{productUnitId, quantity(1-1000)}}` | `List<ShippingRateResponse{id, carrierName, carrierLogo, service, expected, codFee, totalFee, shippingFee}>` | same | Preview shipping rate quotes for a prospective order before checkout |
+
+## 36. Shipment — `shipment/controller/ShipmentWebhookController.java`
+Base path: `/api/v1/webhooks/goship`
+Auth note: **no `@PreAuthorize` anywhere, and this path is absent from the `SecurityConfig` `permitAll()` matcher list** (only `/api/v1/payos/webhook` is listed there) — see anomaly 9.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| POST | `` | `ShipmentWebhookRequest{externalId, statusCode}` | `ApiResponse<Void>` (wrapped, unlike `PayOSWebhookController`'s raw `"OK"` string) | Global default (`anyRequest().authenticated()`) — **likely unreachable by Goship's actual server-to-server callback**, which can't supply a Bearer JWT | Goship shipment-status webhook callback |
+
+## 37. Shipment — `shipment/controller/StaffShipmentController.java`
+Base path: `/api/v1/staff/orders/{orderId}/shipment`
+Auth note: class-level `@PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")`.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| GET | `` | path `orderId` | `ShipmentResponse{id, orderId, provider, carrier, trackingCode, status(PENDING\|PICKING\|IN_TRANSIT\|DELIVERED\|FAILED\|RETURNED\|CANCELLED), shippingFee, codAmount, weightGram, shippedAt, deliveredAt, createdAt}` | `hasAnyRole('MANAGER','STAFF')` | Get the shipment record tied to an order |
+
+## 38. Customer — `customer/controller/CustomerAddressController.java`
+Base path: `/api/v1/customers/me/addresses`
+Auth note: class-level `@PreAuthorize("hasRole('CUSTOMER')")`, redundant with (but consistent with) `SecurityConfig`'s `/api/v1/customers/me/**` → `hasRole('CUSTOMER')` matcher.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| GET | `` | — | `List<CustomerAddressResponse{id, receiverName, receiverPhone, provinceCode, districtCode, wardCode, addressDetail, fullAddress, defaultAddress, createdAt}>` (no paging) | `hasRole('CUSTOMER')` | List own saved addresses |
+| POST | `` | `CustomerAddressRequest{receiverName, receiverPhone(pattern ^(0\|+84)\d{9,10}$), provinceCode, districtCode, wardCode, addressDetail, fullAddress, defaultAddress?}` | `CustomerAddressResponse` | same | Add address |
+| PUT | `/{id}` | `CustomerAddressRequest` | `CustomerAddressResponse` | same | Update address |
+| DELETE | `/{id}` | — | `Void` | same | Delete address |
+| PATCH | `/{id}/default` | path `id` | `CustomerAddressResponse` | same | Set this address as the default |
+
+## 39. Customer — `customer/controller/StaffCustomerAddressController.java`
+Base path: `/api/v1/staff/customers/{customerId}/addresses`
+Auth note: class-level `@PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")`.
+
+| Method | Path | Request Body | Response Body | Auth | Purpose |
+|---|---|---|---|---|---|
+| GET | `` | path `customerId` | `List<CustomerAddressResponse>` | `hasAnyRole('MANAGER','STAFF')` | Staff view of a given customer's saved addresses (read-only; no create/update/delete exposed to staff) |
+
 ---
 
 ## Notes / anomalies to flag for frontend planning
@@ -304,3 +464,12 @@ Base path: `/api/v1/media`
 5. **`/api/v1/notifications/**`** is `permitAll()` at the Spring Security filter-chain level, but every controller method is separately annotated `@PreAuthorize("isAuthenticated()")`, so in practice the frontend still needs a valid Bearer token to get anything but a 401/403 from the method-security layer.
 6. **Pagination**: most `recipe/*` list endpoints use a custom `PageResponse<T>{content, totalElements, totalPages, currentPage}`. Other modules (expense, notification, product) use Spring's native `Page<T>` (has more fields: `content, totalElements, totalPages, number, size, ...`). Frontend typing should distinguish these two page-wrapper shapes per endpoint.
 7. Delete endpoints across the `recipe/*` module return a bare `String` `"Deleted"` wrapped in `ApiResponse<String>`, not `Void`.
+8. **`PayOSWebhookController`'s gap appears fixed**: the current `SecurityConfig` *does* list `.requestMatchers("/api/v1/payos/webhook").permitAll()`, which contradicts anomaly 4 above (written when it was missing). Treat anomaly 4 as resolved/stale and confirm with backend before relying on either version — this also means anomaly 9 below (the Goship webhook) is the live instance of that same class of bug, not PayOS.
+9. **`ShipmentWebhookController` (`POST /api/v1/webhooks/goship`) is a PayOS-style external gap, currently unfixed**: it has no `@PreAuthorize` and is **not** in `SecurityConfig`'s `permitAll()` matcher list, so it falls under `anyRequest().authenticated()`. Goship's own server-to-server callback almost certainly cannot supply a Bearer JWT, meaning this webhook is likely unreachable in production exactly like the old `PayOSWebhookController` bug — flag for backend before building anything that depends on shipment-status push updates.
+10. **The entire `warehouse/*` module (`SupplierController`, `InventoryController`, `StockInController`, `StockOutController`, `StocktakeController`) has zero `@PreAuthorize` annotations**, class- or method-level, and none of their base paths (`/api/suppliers`, `/api/warehouse/inventory`, `/api/warehouse/stock-in`, `/api/warehouse/stock-out`, `/api/warehouse/stocktakes`) appear in `SecurityConfig`'s matcher list. Every endpoint there is reachable by **any authenticated role**, including `CUSTOMER` — unlike the analogous `expense/*` and `receipt/*` modules which restrict to `MANAGER`/`STAFF`. Confirm whether this is intentional before exposing warehouse screens to non-staff roles.
+11. **Inconsistent prefixes, part 2**: `SupplierController` (`/api/suppliers`) and all four warehouse note/inventory controllers (`/api/warehouse/**`) omit the `/v1` segment, joining `ProductController`/`CategoryController` (anomaly 1) in that inconsistency.
+12. **Warehouse responses leak raw JPA entities** instead of DTOs: `InventoryController` returns `List<StockLot>` directly; `StockInController`/`StockOutController`/`StocktakeController` return `StockInNote`/`StockOutNote`/`StocktakeNote` (and their nested `StockInItem`/`StockOutItem`/`StocktakeItem`) directly, wrapped only in `ApiResponse<T>`. These are Hibernate `@Entity` classes with JPA annotations and lazy-loaded fields — serializing them risks leaking internal column names/DB enum types and `LazyInitializationException`s depending on fetch strategy. Frontend should treat their field shapes as unstable/implementation-detail compared to the hand-written DTOs used everywhere else in this doc.
+13. **`ReceiptVoucherController.getAll` has a malformed default**: `@RequestParam(defaultValue = " 0") int page` — the default literal is the string `" 0"` (leading space), not `"0"`. Spring's `Integer` conversion via `Integer.valueOf`/`parseInt` rejects leading whitespace, so a request that omits the `page` query parameter entirely will likely throw a 400/500 instead of defaulting to page 0. Frontend should always pass `page` explicitly on this endpoint as a workaround until fixed.
+14. **No blanket `/api/v1/staff/**` rule exists in `SecurityConfig`.** Staff-role protection for `StaffOrderController` (`/api/v1/staff/orders`), `StaffShipmentController` (`/api/v1/staff/orders/{orderId}/shipment`), and `StaffCustomerAddressController` (`/api/v1/staff/customers/{customerId}/addresses`) relies entirely on each controller's own class-level `@PreAuthorize("hasAnyRole('MANAGER','STAFF')")`, not a URL-pattern matcher. Any future endpoint added under `/api/v1/staff/**` without its own `@PreAuthorize` would silently fall through to `anyRequest().authenticated()` — reachable by any authenticated role, not just staff/manager.
+15. **`PaymentController` (`POST /api/v1/payments/orders/{orderId}/payos-link`) has no `@PreAuthorize` at all** (class or method level) and its base path isn't in the `SecurityConfig` matcher list either, so it's reachable by any authenticated user regardless of role; whether the caller actually owns `orderId` is enforced (if at all) only inside `PaymentService.createPayosLink`, not at the security layer. Contrast with `CustomerOrderController`/`StaffOrderController`, which both gate by role at the controller level.
+16. **Pagination shape split, part 2**: the new `order/*` controllers (`CustomerOrderController`, `StaffOrderController`) build `PageRequest` manually from raw `page`/`size` int query params (not a bound `Pageable`) and return Spring's native `Page<T>` — consistent with the `Page<T>` family noted in existing anomaly 6, as do `warehouse/*` and `receipt/receipt-vouchers`. None of the newly documented controllers use the `recipe/*` module's custom `PageResponse<T>` shape.
