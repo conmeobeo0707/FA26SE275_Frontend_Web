@@ -1,0 +1,50 @@
+import type {
+  ApiEnvelope,
+  ApiNoteStatus,
+  ApiStockOutDetail,
+  ApiStockOutNote,
+  ApiStockOutType,
+  SpringPage,
+  StockOutCreateRequest,
+} from "@/types";
+import api from "./api";
+import { toPageParams } from "./pageParams";
+
+export interface ListStockOutParams {
+  status?: ApiNoteStatus;
+  type?: ApiStockOutType;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+// Note: backend route has no `/v1` segment (`/api/warehouse/stock-out`), like the product module.
+export const stockOutService = {
+  async create(payload: StockOutCreateRequest): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>("/api/warehouse/stock-out", payload);
+    return res.data.data;
+  },
+
+  async complete(id: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/complete`);
+    return res.data.data;
+  },
+
+  async cancel(id: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/cancel`);
+    return res.data.data;
+  },
+
+  async list(params?: ListStockOutParams): Promise<SpringPage<ApiStockOutNote>> {
+    const { status, type, ...pageParams } = params ?? {};
+    const res = await api.get<ApiEnvelope<SpringPage<ApiStockOutNote>>>("/api/warehouse/stock-out", {
+      params: { status, type, ...toPageParams(pageParams) },
+    });
+    return res.data.data;
+  },
+
+  async get(id: string): Promise<ApiStockOutDetail> {
+    const res = await api.get<ApiEnvelope<ApiStockOutDetail>>(`/api/warehouse/stock-out/${id}`);
+    return res.data.data;
+  },
+};

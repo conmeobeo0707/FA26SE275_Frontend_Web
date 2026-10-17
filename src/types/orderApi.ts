@@ -1,0 +1,139 @@
+export const ApiOrderStatus = {
+  AwaitingPayment: "AWAITING_PAYMENT",
+  Pending: "PENDING",
+  Confirmed: "CONFIRMED",
+  ReadyToShip: "READY_TO_SHIP",
+  Shipping: "SHIPPING",
+  Delivered: "DELIVERED",
+  Cancelled: "CANCELLED",
+} as const;
+
+export type ApiOrderStatus = (typeof ApiOrderStatus)[keyof typeof ApiOrderStatus];
+
+export const ApiOrderPaymentMethod = {
+  Cod: "COD",
+  Payos: "PAYOS",
+} as const;
+
+export type ApiOrderPaymentMethod = (typeof ApiOrderPaymentMethod)[keyof typeof ApiOrderPaymentMethod];
+
+export const RevenuePeriodType = {
+  Day: "DAY",
+  Week: "WEEK",
+  Month: "MONTH",
+} as const;
+
+export type RevenuePeriodType = (typeof RevenuePeriodType)[keyof typeof RevenuePeriodType];
+
+export interface ApiOrderItem {
+  id: string;
+  productId: string;
+  productUnitId: string;
+  productName: string;
+  sku: string;
+  unitName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface ApiOrder {
+  id: string;
+  code: string;
+  customerId: string;
+  createdBy: string;
+  status: ApiOrderStatus;
+  paymentMethod: ApiOrderPaymentMethod;
+  productsPrice: number;
+  shippingFee: number;
+  discountPercent: number;
+  discountAmount: number;
+  total: number;
+  revenue: number;
+  note: string | null;
+  receiverName: string;
+  receiverPhone: string;
+  provinceCode: string;
+  districtCode: string;
+  wardCode: string;
+  addressDetail: string;
+  fullAddress: string;
+  cancelReason: string | null;
+  carrierName: string | null;
+  shippingService: string | null;
+  cancelledAt: string | null;
+  deliveredAt: string | null;
+  receivedConfirmedAt: string | null;
+  createdAt: string;
+  items: ApiOrderItem[];
+}
+
+export interface ApiOrderSummary {
+  id: string;
+  code: string;
+  customerId: string;
+  status: ApiOrderStatus;
+  paymentMethod: ApiOrderPaymentMethod;
+  total: number;
+  receiverName: string;
+  createdAt: string;
+}
+
+export interface ApiOrderTracking {
+  id: string;
+  code: string;
+  status: ApiOrderStatus;
+  paymentMethod: ApiOrderPaymentMethod;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface OrderItemRequest {
+  productUnitId: string;
+  quantity: number;
+}
+
+export interface CreateOrderRequest {
+  paymentMethod: ApiOrderPaymentMethod;
+  note?: string;
+  receiverName: string;
+  receiverPhone: string;
+  provinceCode: string;
+  districtCode: string;
+  wardCode: string;
+  addressDetail: string;
+  fullAddress: string;
+  shippingRateId: string;
+  items: OrderItemRequest[];
+}
+
+export interface StaffCreateOrderRequest {
+  customerId: string;
+  discountPercent?: number;
+  order: CreateOrderRequest;
+}
+
+export interface UpdateOrderStatusRequest {
+  status: ApiOrderStatus;
+}
+
+export interface CancelOrderRequest {
+  reason?: string;
+}
+
+export interface RevenuePoint {
+  period: string;
+  revenue: number;
+  orderCount: number;
+}
+
+export interface RevenueReportResponse {
+  type: RevenuePeriodType;
+  from: string;
+  to: string;
+  totalRevenue: number;
+  totalOrders: number;
+  points: RevenuePoint[];
+}
