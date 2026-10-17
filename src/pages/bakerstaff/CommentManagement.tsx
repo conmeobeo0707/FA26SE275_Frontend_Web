@@ -4,50 +4,93 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { bakerstaffService } from "@/services/bakerstaffService";
-import type { Comment, Recipe } from "@/types";
+import { recipeApiService } from "@/services/recipeApiService";
+import { recipeCommentService } from "@/services/recipeCommentService";
+import type { ApiRecipe, ApiRecipeComment } from "@/types";
 
 export default function CommentManagement() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  // Top-level comments only; backend models a reply as a second comment
+  // with `parentId` set, not a field on the original comment.
+  const [comments, setComments] = useState<ApiRecipeComment[]>([]);
+  const [repliesByParentId, setRepliesByParentId] = useState<Record<string, ApiRecipeComment>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
-    bakerstaffService.listRecipes(user.id).then(async (ownRecipes) => {
-      setRecipes(ownRecipes);
-      const all = await Promise.all(ownRecipes.map((recipe) => bakerstaffService.listComments(recipe.id)));
-      setComments(all.flat());
-    });
+    let cancelled = false;
+
+    recipeApiService
+      .search({ userId: user.id, size: 100 })
+      .then(async ({ content: ownRecipes }) => {
+        if (cancelled) return;
+        setRecipes(ownRecipes);
+        const commentPages = await Promise.all(
+          ownRecipes.map((recipe) => recipeCommentService.listByRecipe(recipe.id, undefined, { size: 200 })),
+        );
+        if (cancelled) return;
+        const allComments = commentPages.flatMap((page) => page.content);
+        const topLevel: ApiRecipeComment[] = [];
+        const replies: Record<string, ApiRecipeComment> = {};
+        for (const comment of allComments) {
+          if (comment.parentId) {
+            replies[comment.parentId] = comment;
+          } else {
+            topLevel.push(comment);
+          }
+        }
+        setComments(topLevel);
+        setRepliesByParentId(replies);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load comments. Please try again.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
-  async function handleReply(id: string) {
-    const reply = drafts[id];
-    if (!reply) return;
-    const updated = await bakerstaffService.replyToComment(id, reply);
-    setComments((current) => current.map((comment) => (comment.id === id ? updated : comment)));
-    setDrafts((current) => ({ ...current, [id]: "" }));
+  async function handleReply(comment: ApiRecipeComment) {
+    const content = drafts[comment.id];
+    if (!content) return;
+    setIsSubmitting((current) => ({ ...current, [comment.id]: true }));
+    setError(null);
+    try {
+      const reply = await recipeCommentService.create({ recipeId: comment.recipeId, content, parentId: comment.id });
+      setRepliesByParentId((current) => ({ ...current, [comment.id]: reply }));
+      setDrafts((current) => ({ ...current, [comment.id]: "" }));
+    } catch {
+      setError("Failed to post reply. Please try again.");
+    } finally {
+      setIsSubmitting((current) => ({ ...current, [comment.id]: false }));
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Comment Management" description="View and reply to comments left on your recipes." />
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4">
+        {comments.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
         {comments.map((comment) => {
           const recipe = recipes.find((item) => item.id === comment.recipeId);
+          const reply = repliesByParentId[comment.id];
           return (
             <Card key={comment.id}>
               <CardContent className="space-y-3 p-4">
                 <div>
                   <p className="text-xs text-muted-foreground">{recipe?.title}</p>
-                  <p className="text-sm font-medium">{comment.authorName}</p>
+                  <p className="text-sm font-medium">User {comment.userId}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{comment.content}</p>
                 </div>
-                {comment.reply ? (
+                {reply ? (
                   <div className="rounded-lg bg-muted p-3 text-sm">
                     <p className="font-medium">Your reply</p>
-                    <p className="mt-1 text-muted-foreground">{comment.reply}</p>
+                    <p className="mt-1 text-muted-foreground">{reply.content}</p>
                   </div>
                 ) : (
                   <div className="flex gap-2">
@@ -56,7 +99,7 @@ export default function CommentManagement() {
                       value={drafts[comment.id] ?? ""}
                       onChange={(event) => setDrafts((current) => ({ ...current, [comment.id]: event.target.value }))}
                     />
-                    <Button size="sm" onClick={() => handleReply(comment.id)}>
+                    <Button size="sm" disabled={isSubmitting[comment.id]} onClick={() => handleReply(comment)}>
                       Reply
                     </Button>
                   </div>

@@ -19,10 +19,10 @@ export const adminService = {
   /** Non-admin accounts: manager, staff, bakerstaff. */
   async listStaff(): Promise<User[]> {
     const users = await adminService.list();
-    return users.filter((user) => user.role !== "admin");
+    return users.filter((user) => user.role !== "ADMIN");
   },
 
-  async createStaff(input: { name: string; email: string; role: Exclude<UserRole, "admin"> }): Promise<User> {
+  async createStaff(input: { name: string; email: string; role: Exclude<UserRole, "ADMIN" | "CUSTOMER"> }): Promise<User> {
     const user: User = {
       id: `user-${Date.now()}`,
       name: input.name,

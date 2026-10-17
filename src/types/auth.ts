@@ -26,6 +26,14 @@ export interface OnboardingPayload {
   interests?: string[];
 }
 
+export interface UpdateProfilePayload {
+  fullName?: string;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: string;
+}
+
 export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
@@ -38,5 +46,8 @@ export interface AuthContextValue {
   cancelRegistration: () => void;
   getPendingVerification: () => PendingVerification | null;
   completeOnboarding: (payload: OnboardingPayload) => Promise<User>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
+  uploadAvatar: (file: File) => Promise<User>;
+  removeAvatar: () => Promise<User>;
   logout: () => void;
 }

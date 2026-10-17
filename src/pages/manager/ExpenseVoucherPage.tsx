@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -48,55 +48,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { expenseCategoryService } from "@/services/expenseCategoryService"
+import { expenseVoucherService } from "@/services/expenseVoucherService"
+import type { ApiExpenseCategory, ApiExpenseVoucher } from "@/types"
 
-// ─── INTERFACES ───
-interface ExpenseCategory { id: string; name: string }
-type VoucherStatus = "draft" | "approved" | "cancelled"
-interface ExpenseVoucher {
-  id: string
-  voucherCode: string
-  category: ExpenseCategory
-  amount: number
-  description: string
-  status: VoucherStatus
-  createdBy: string
-  approvedBy: string | null
-  createdAt: string
-  month: number
-  year: number
-}
+// The backend's expense voucher has only two states — ACTIVE (every voucher
+// is recorded as active the moment it's created, there's no draft/approval
+// step) and CANCELLED. The old mock's draft→approve workflow doesn't exist
+// on the server, so it's dropped rather than faked.
+type VoucherStatus = "active" | "cancelled"
 
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
-
-// ─── MOCK DATA ───
-const MOCK_CATS: ExpenseCategory[] = [
-  { id: "1", name: "Vận chuyển" }, { id: "2", name: "Điện - Nước" }, { id: "3", name: "Nhân sự" },
-  { id: "4", name: "Marketing" }, { id: "5", name: "Khác" },
-]
-const MOCK_VOUCHERS: ExpenseVoucher[] = [
-  { id: "1", voucherCode: "PC-001", category: { id: "1", name: "Vận chuyển" }, amount: 1500000, description: "Phí giao hàng T10", status: "approved", createdBy: "Manager A", approvedBy: "Director", createdAt: "2026-10-01", month: 10, year: 2026 },
-  { id: "2", voucherCode: "PC-002", category: { id: "2", name: "Điện - Nước" }, amount: 2800000, description: "Hóa đơn điện T9", status: "approved", createdBy: "Manager A", approvedBy: "Director", createdAt: "2026-09-30", month: 9, year: 2026 },
-  { id: "3", voucherCode: "PC-003", category: { id: "3", name: "Nhân sự" }, amount: 15000000, description: "Lương NV T10", status: "draft", createdBy: "Manager A", approvedBy: null, createdAt: "2026-10-05", month: 10, year: 2026 },
-  { id: "4", voucherCode: "PC-004", category: { id: "4", name: "Marketing" }, amount: 3000000, description: "Quảng cáo Facebook", status: "approved", createdBy: "Manager A", approvedBy: "Director", createdAt: "2026-10-03", month: 10, year: 2026 },
-  { id: "5", voucherCode: "PC-005", category: { id: "5", name: "Khác" }, amount: 500000, description: "Văn phòng phẩm", status: "cancelled", createdBy: "Manager B", approvedBy: null, createdAt: "2026-10-06", month: 10, year: 2026 },
-]
-// TODO: useQuery(['expense-vouchers', { month, year, status }], ...)
+const toUiStatus = (status: ApiExpenseVoucher["status"]): VoucherStatus => (status === "CANCELLED" ? "cancelled" : "active")
 
 const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
   { value: "all", label: "Tất cả" },
-  { value: "draft", label: "Nháp" },
-  { value: "approved", label: "Đã duyệt" },
+  { value: "active", label: "Hoạt động" },
   { value: "cancelled", label: "Đã hủy" },
 ]
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
-  draft: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  approved: "bg-green-500/10 text-green-600 border border-green-500/30",
+  active: "bg-green-500/10 text-green-600 border border-green-500/30",
   cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
 }
 const STATUS_LABEL: Record<VoucherStatus, string> = {
-  draft: "Nháp",
-  approved: "Đã duyệt",
+  active: "Hoạt động",
   cancelled: "Đã hủy",
 }
 
@@ -107,69 +83,116 @@ interface VoucherFormState {
   categoryId: string
   amount: string
   description: string
-  month: number
-  year: number
 }
 
-const EMPTY_FORM: VoucherFormState = { categoryId: MOCK_CATS[0].id, amount: "", description: "", month: 10, year: 2026 }
+const EMPTY_FORM: VoucherFormState = { categoryId: "", amount: "", description: "" }
 
 export default function ExpenseVoucherPage() {
-  const isLoading = false
-
-  const [month, setMonth] = useState(10)
-  const [year, setYear] = useState(2026)
+  const [month, setMonth] = useState(new Date().getMonth() + 1)
+  const [year, setYear] = useState(new Date().getFullYear())
   const [statusTab, setStatusTab] = useState<VoucherStatus | "all">("all")
 
+  const [categories, setCategories] = useState<ApiExpenseCategory[]>([])
+  const [vouchers, setVouchers] = useState<ApiExpenseVoucher[]>([])
+  const [totalApproved, setTotalApproved] = useState(0)
+  const [totalsByCategory, setTotalsByCategory] = useState<{ name: string; total: number }[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingVoucher, setEditingVoucher] = useState<ExpenseVoucher | null>(null)
+  const [editingVoucher, setEditingVoucher] = useState<ApiExpenseVoucher | null>(null)
   const [form, setForm] = useState<VoucherFormState>(EMPTY_FORM)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const [approveTarget, setApproveTarget] = useState<ExpenseVoucher | null>(null)
-  const [cancelTarget, setCancelTarget] = useState<ExpenseVoucher | null>(null)
-  const [viewTarget, setViewTarget] = useState<ExpenseVoucher | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<ApiExpenseVoucher | null>(null)
+  const [viewTarget, setViewTarget] = useState<ApiExpenseVoucher | null>(null)
 
-  const monthVouchers = useMemo(
-    () => MOCK_VOUCHERS.filter((v) => v.month === month && v.year === year),
-    [month, year]
-  )
+  const monthKey = `${year}-${String(month).padStart(2, "0")}`
+
+  useEffect(() => {
+    expenseCategoryService.list().then(setCategories).catch(() => setCategories([]))
+  }, [])
+
+  async function loadPeriod() {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const [detailPage, report] = await Promise.all([
+        expenseVoucherService.reportDetail(monthKey, undefined, { size: 200 }),
+        expenseVoucherService.report(monthKey),
+      ])
+      setVouchers(detailPage.content)
+      setTotalApproved(report.totalAmount)
+      setTotalsByCategory(
+        report.categories.map((c) => ({ name: c.categoryName, total: c.totalAmount })).filter((row) => row.total > 0),
+      )
+    } catch {
+      setError("Failed to load expense vouchers. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadPeriod()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthKey])
 
   const filteredVouchers = useMemo(
-    () => (statusTab === "all" ? monthVouchers : monthVouchers.filter((v) => v.status === statusTab)),
-    [monthVouchers, statusTab]
+    () => (statusTab === "all" ? vouchers : vouchers.filter((v) => toUiStatus(v.status) === statusTab)),
+    [vouchers, statusTab],
   )
-
-  const totalApproved = useMemo(
-    () => monthVouchers.filter((v) => v.status === "approved").reduce((sum, v) => sum + v.amount, 0),
-    [monthVouchers]
-  )
-
-  const totalsByCategory = useMemo(() => {
-    return MOCK_CATS.map((cat) => ({
-      name: cat.name,
-      total: monthVouchers.filter((v) => v.category.id === cat.id && v.status === "approved").reduce((sum, v) => sum + v.amount, 0),
-    })).filter((row) => row.total > 0)
-  }, [monthVouchers])
 
   function openCreateDialog() {
     setEditingVoucher(null)
-    setForm({ ...EMPTY_FORM, month, year })
+    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
     setDialogOpen(true)
   }
 
-  function openEditDialog(voucher: ExpenseVoucher) {
+  function openEditDialog(voucher: ApiExpenseVoucher) {
     setEditingVoucher(voucher)
     setForm({
-      categoryId: voucher.category.id,
+      categoryId: voucher.expenseCategoryId,
       amount: String(voucher.amount),
-      description: voucher.description,
-      month: voucher.month,
-      year: voucher.year,
+      description: voucher.reason ?? "",
     })
     setDialogOpen(true)
   }
 
+  async function handleSaveVoucher() {
+    setIsSaving(true)
+    setError(null)
+    try {
+      const payload = { expenseCategoryId: form.categoryId, amount: Number(form.amount) || 0, reason: form.description }
+      if (editingVoucher) {
+        await expenseVoucherService.update(editingVoucher.id, payload)
+      } else {
+        await expenseVoucherService.create(payload)
+      }
+      setDialogOpen(false)
+      await loadPeriod()
+    } catch {
+      setError("Failed to save expense voucher. Please try again.")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleConfirmCancel() {
+    if (!cancelTarget) return
+    setError(null)
+    try {
+      await expenseVoucherService.cancel(cancelTarget.id)
+      setCancelTarget(null)
+      await loadPeriod()
+    } catch {
+      setError("Failed to cancel expense voucher. Please try again.")
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
@@ -183,7 +206,7 @@ export default function ExpenseVoucherPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-1 text-sm">
             {totalsByCategory.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Chưa có chi phí nào được duyệt</p>
+              <p className="text-xs text-muted-foreground">Chưa có chi phí nào trong kỳ</p>
             ) : (
               totalsByCategory.map((row) => (
                 <div key={row.name} className="flex justify-between">
@@ -253,32 +276,34 @@ export default function ExpenseVoucherPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredVouchers.map((voucher) => (
-                  <TableRow key={voucher.id}>
-                    <TableCell className="font-medium">{voucher.voucherCode}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{voucher.category.name}</Badge>
-                    </TableCell>
-                    <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
-                    <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.description}</TableCell>
-                    <TableCell>
-                      <Badge className={STATUS_BADGE_CLASS[voucher.status]}>{STATUS_LABEL[voucher.status]}</Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{voucher.createdBy}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
-                    <TableCell className="text-right">
-                      {voucher.status === "draft" ? (
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
-                          <Button variant="ghost" size="sm" onClick={() => setApproveTarget(voucher)}>Duyệt</Button>
-                          <Button variant="ghost" size="sm" onClick={() => setCancelTarget(voucher)}>Hủy</Button>
-                        </div>
-                      ) : (
-                        <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {filteredVouchers.map((voucher) => {
+                  const status = toUiStatus(voucher.status)
+                  return (
+                    <TableRow key={voucher.id}>
+                      <TableCell className="font-medium">{voucher.code}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{voucher.expenseCategoryName}</Badge>
+                      </TableCell>
+                      <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
+                      <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.reason}</TableCell>
+                      <TableCell>
+                        <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{voucher.createdBy}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
+                      <TableCell className="text-right">
+                        {status === "active" ? (
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
+                            <Button variant="ghost" size="sm" onClick={() => setCancelTarget(voucher)}>Hủy</Button>
+                          </div>
+                        ) : (
+                          <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           )}
@@ -289,7 +314,7 @@ export default function ExpenseVoucherPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingVoucher ? "Sửa phiếu chi" : "Tạo phiếu chi"}</DialogTitle>
-            <DialogDescription>Nhập thông tin phiếu chi.</DialogDescription>
+            <DialogDescription>Phiếu chi được ghi nhận theo thời điểm tạo trên hệ thống.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
@@ -297,7 +322,7 @@ export default function ExpenseVoucherPage() {
               <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {MOCK_CATS.map((cat) => (
+                  {categories.map((cat) => (
                     <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
@@ -311,61 +336,23 @@ export default function ExpenseVoucherPage() {
               <Label htmlFor="v-desc">Mô tả*</Label>
               <Textarea id="v-desc" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-2">
-                <Label>Tháng*</Label>
-                <Select value={String(form.month)} onValueChange={(v) => setForm((f) => ({ ...f, month: Number(v) }))}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {MONTHS.map((m) => (
-                      <SelectItem key={m} value={String(m)}>Tháng {m}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label>Năm*</Label>
-                <Select value={String(form.year)} onValueChange={(v) => setForm((f) => ({ ...f, year: Number(v) }))}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {YEARS.map((y) => (
-                      <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Hủy</Button>
-            <Button variant="secondary" onClick={() => setDialogOpen(false)}>Lưu nháp</Button>
-            <Button onClick={() => setDialogOpen(false)}>Duyệt ngay</Button>
+            <Button onClick={handleSaveVoucher} disabled={isSaving}>{isSaving ? "Đang lưu…" : "Lưu"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!approveTarget} onOpenChange={(open) => !open && setApproveTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Duyệt phiếu chi {approveTarget?.voucherCode}?</AlertDialogTitle>
-            <AlertDialogDescription>Số tiền {approveTarget && formatVND(approveTarget.amount)} sẽ được ghi nhận vào chi phí.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setApproveTarget(null)}>Duyệt</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hủy phiếu chi {cancelTarget?.voucherCode}?</AlertDialogTitle>
+            <AlertDialogTitle>Hủy phiếu chi {cancelTarget?.code}?</AlertDialogTitle>
             <AlertDialogDescription>Phiếu chi sẽ chuyển sang trạng thái đã hủy.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setCancelTarget(null)}>Xác nhận hủy</AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmCancel}>Xác nhận hủy</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -375,16 +362,15 @@ export default function ExpenseVoucherPage() {
           {viewTarget && (
             <>
               <SheetHeader>
-                <SheetTitle>{viewTarget.voucherCode}</SheetTitle>
+                <SheetTitle>{viewTarget.code}</SheetTitle>
                 <SheetDescription>{formatDate(viewTarget.createdAt)}</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-3 px-4 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Danh mục</span><Badge variant="outline">{viewTarget.category.name}</Badge></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Danh mục</span><Badge variant="outline">{viewTarget.expenseCategoryName}</Badge></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Số tiền</span><span className="font-bold">{formatVND(viewTarget.amount)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Trạng thái</span><Badge className={STATUS_BADGE_CLASS[viewTarget.status]}>{STATUS_LABEL[viewTarget.status]}</Badge></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Trạng thái</span><Badge className={STATUS_BADGE_CLASS[toUiStatus(viewTarget.status)]}>{STATUS_LABEL[toUiStatus(viewTarget.status)]}</Badge></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Người tạo</span><span>{viewTarget.createdBy}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Người duyệt</span><span>{viewTarget.approvedBy ?? "—"}</span></div>
-                <p className="text-muted-foreground">{viewTarget.description}</p>
+                <p className="text-muted-foreground">{viewTarget.reason}</p>
               </div>
             </>
           )}

@@ -22,7 +22,8 @@ function toUser(data: UserMeResponseData): User {
     id: data.id,
     name: data.fullName,
     email: data.email,
-    role: data.role.toLowerCase() as UserRole,
+    // UserRole's values match the backend's role strings exactly (see types/user.ts) — no transform needed.
+    role: data.role as UserRole,
     avatar: data.avatarUrl || undefined,
     status: data.status.toLowerCase() as UserStatus,
     phone: data.phone || undefined,
@@ -34,9 +35,38 @@ function toUser(data: UserMeResponseData): User {
   };
 }
 
+export interface UpdateUserProfileRequest {
+  fullName?: string;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: string;
+}
+
 export const userService = {
   async getMe(): Promise<User> {
     const response = await api.get<{ success: boolean; data: UserMeResponseData }>("/api/v1/users/me");
+    return toUser(response.data.data);
+  },
+
+  async updateMe(payload: UpdateUserProfileRequest): Promise<User> {
+    const response = await api.put<{ success: boolean; data: UserMeResponseData }>("/api/v1/users/me", payload);
+    return toUser(response.data.data);
+  },
+
+  async uploadAvatar(file: File): Promise<User> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await api.put<{ success: boolean; data: UserMeResponseData }>(
+      "/api/v1/users/me/avatar",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    return toUser(response.data.data);
+  },
+
+  async removeAvatar(): Promise<User> {
+    const response = await api.delete<{ success: boolean; data: UserMeResponseData }>("/api/v1/users/me/avatar");
     return toUser(response.data.data);
   },
 };

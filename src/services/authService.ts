@@ -16,6 +16,11 @@ const AUTH_STORAGE_KEY = "auth_user";
 const MOCK_DELAY_MS = 400;
 const REMEMBER_ME_DAYS = 30;
 const PENDING_STORAGE_KEY = "pending_registration";
+const PENDING_RESET_STORAGE_KEY = "pending_password_reset";
+
+export interface PendingPasswordReset {
+  email: string;
+}
 
 // The backend doesn't report OTP expiry/resend availability, so this cooldown
 // is purely a client-side UX throttle to stop repeated resend clicks.
@@ -59,6 +64,21 @@ function writePending(pending: PendingVerification): PendingVerification {
   return pending;
 }
 
+function readPendingReset(): PendingPasswordReset | null {
+  const raw = sessionStorage.getItem(PENDING_RESET_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as PendingPasswordReset;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingReset(pending: PendingPasswordReset): PendingPasswordReset {
+  sessionStorage.setItem(PENDING_RESET_STORAGE_KEY, JSON.stringify(pending));
+  return pending;
+}
+
 // Keeps the session in whichever storage already holds it (and its expiry).
 function updateStoredUser(user: User): void {
   for (const storage of [localStorage, sessionStorage]) {
@@ -71,10 +91,9 @@ function updateStoredUser(user: User): void {
 }
 
 /**
- * Auth API surface. `login`, `register`, `verifyEmail`, and
- * `resendVerificationCode` call the real backend; `loginWithGoogle`,
- * `completeOnboarding`, and `requestPasswordReset` are still mocked and
- * should be swapped for real HTTP calls once their endpoints exist.
+ * Auth API surface. Everything calls the real backend except
+ * `loginWithGoogle` and `completeOnboarding`, which have no backend
+ * endpoint yet and remain mocked.
  */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
@@ -99,7 +118,7 @@ export const authService = {
       id: "user-google-mock",
       name: "Google User",
       email: "google.user@gmail.com",
-      role: "bakerstaff",
+      role: "BAKER_STAFF",
       createdAt: new Date().toISOString(),
     };
     persistUser(user, false);
@@ -150,13 +169,57 @@ export const authService = {
     return user;
   },
 
-  async requestPasswordReset(email: string): Promise<void> {
-    await delay(MOCK_DELAY_MS);
-    // No-op mock: in a real backend this would trigger an email to `email`.
-    void email;
+  async requestPasswordReset(email: string): Promise<PendingPasswordReset> {
+    await api.post("/api/v1/auth/forgot-password", { email });
+    return writePendingReset({ email });
   },
 
-  logout(): void {
+  getPendingPasswordReset(): PendingPasswordReset | null {
+    return readPendingReset();
+  },
+
+  cancelPasswordReset(): void {
+    sessionStorage.removeItem(PENDING_RESET_STORAGE_KEY);
+  },
+
+  async verifyPasswordResetCode(email: string, code: string): Promise<void> {
+    await api.post("/api/v1/auth/forgot-password/verify", { email, code });
+  },
+
+  async resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+    await api.post("/api/v1/auth/reset-password", { email, code, newPassword });
+    sessionStorage.removeItem(PENDING_RESET_STORAGE_KEY);
+  },
+
+  async refreshToken(): Promise<void> {
+    const response = await api.post<{ success: boolean; data: LoginResponseData }>(
+      "/api/v1/auth/refresh",
+      undefined,
+      { headers: { "X-Auth-Request": "1" } },
+    );
+    const { accessToken } = response.data.data;
+    setAccessToken(accessToken, true);
+  },
+
+  /** Keeps the cached session (localStorage/sessionStorage) in sync after a
+   * profile/avatar edit, so a page reload doesn't briefly show stale data
+   * before the next `getMe()` refresh lands. */
+  updateStoredUser(user: User): void {
+    updateStoredUser(user);
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await api.post("/api/v1/auth/logout", undefined, { headers: { "X-Auth-Request": "1" } });
+    } finally {
+      authService.clearLocalSession();
+    }
+  },
+
+  /** Wipes the locally cached session without calling the backend. Used by
+   * `logout()` above and by the axios response interceptor when a silent
+   * token refresh fails and the session must be dropped client-side. */
+  clearLocalSession(): void {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
     clearAccessToken();

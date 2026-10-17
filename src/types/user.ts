@@ -1,10 +1,14 @@
 import type { PaginatedResponse } from "./common";
 
+// Values match the backend's `role` column/JWT claim exactly (see
+// com.manhnv.capstonebakerai.identity's Role enum) — do not lowercase or
+// reshape these; compare backend role strings against these directly.
 export const UserRole = {
-  Admin: "admin",
-  Manager: "manager",
-  Staff: "staff",
-  BakerStaff: "bakerstaff",
+  Admin: "ADMIN",
+  Manager: "MANAGER",
+  Staff: "STAFF",
+  BakerStaff: "BAKER_STAFF",
+  Customer: "CUSTOMER",
 } as const;
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];

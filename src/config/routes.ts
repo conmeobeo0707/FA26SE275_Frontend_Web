@@ -10,6 +10,7 @@ export const ROUTES = {
   verifyEmail: "/verify-email",
   onboarding: "/onboarding",
   forgotPassword: "/forgot-password",
+  resetPassword: "/reset-password",
   storeSetup: "/store/setup",
   unauthorized: "/unauthorized",
 

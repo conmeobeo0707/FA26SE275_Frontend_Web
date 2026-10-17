@@ -1,5 +1,9 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
+import { mediaService } from "@/services/mediaService"
+import { productApiService } from "@/services/productApiService"
+import { productCategoryService } from "@/services/productCategoryService"
+import { ApiProductStatus, type ApiProduct } from "@/types"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -58,6 +62,8 @@ interface Product {
   sku: string
   category: Category
   price: number
+  // No backend field for cost/import price on this DTO — stays local-only,
+  // see the dialog's note.
   costPrice: number
   stockQty: number
   unit: ProductUnit
@@ -71,21 +77,23 @@ const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
-// ─── MOCK DATA ───
-const MOCK_CATS: Category[] = [
-  { id: "1", name: "Bột" }, { id: "2", name: "Đường" }, { id: "3", name: "Phụ gia" },
-  { id: "4", name: "Dụng cụ" }, { id: "5", name: "Bơ & Sữa" },
-]
-const MOCK_PRODUCTS: Product[] = [
-  { id: "1", name: "Bột mì số 8", sku: "BOT-001", category: { id: "1", name: "Bột" }, price: 50000, costPrice: 38000, stockQty: 145, unit: "kg", status: "active", image: PLACEHOLDER_IMG, description: "Bột mì đa dụng cao cấp", createdAt: "2026-01-10" },
-  { id: "2", name: "Đường cát trắng", sku: "DUO-001", category: { id: "2", name: "Đường" }, price: 28000, costPrice: 20000, stockQty: 3, unit: "kg", status: "active", image: PLACEHOLDER_IMG, description: "Đường mía tinh luyện", createdAt: "2026-01-15" },
-  { id: "3", name: "Bơ Anchor 1kg", sku: "BO-001", category: { id: "5", name: "Bơ & Sữa" }, price: 180000, costPrice: 150000, stockQty: 0, unit: "hộp", status: "active", image: PLACEHOLDER_IMG, description: "Bơ Anchor nhập khẩu New Zealand", createdAt: "2026-02-01" },
-  { id: "4", name: "Vani liquid 30ml", sku: "VAN-001", category: { id: "3", name: "Phụ gia" }, price: 35000, costPrice: 25000, stockQty: 78, unit: "chai", status: "active", image: PLACEHOLDER_IMG, description: "Vani lỏng nguyên chất", createdAt: "2026-02-10" },
-  { id: "5", name: "Khuôn tròn 20cm", sku: "KHUON-001", category: { id: "4", name: "Dụng cụ" }, price: 120000, costPrice: 85000, stockQty: 25, unit: "cái", status: "active", image: PLACEHOLDER_IMG, description: "Khuôn không dính cao cấp", createdAt: "2026-02-15" },
-  { id: "6", name: "Bột hạnh nhân", sku: "BOT-002", category: { id: "1", name: "Bột" }, price: 145000, costPrice: 110000, stockQty: 32, unit: "kg", status: "active", image: PLACEHOLDER_IMG, description: "Bột hạnh nhân mịn nhập khẩu", createdAt: "2026-03-01" },
-  { id: "7", name: "Màu thực phẩm set", sku: "MAU-001", category: { id: "3", name: "Phụ gia" }, price: 65000, costPrice: 42000, stockQty: 8, unit: "bộ", status: "inactive", image: PLACEHOLDER_IMG, description: "Màu gel đậm đặc an toàn", createdAt: "2026-03-20" },
-]
-// TODO: const { data: { products = [], total = 0 } = {} } = useQuery({ queryKey: ['products', filters], queryFn: () => api.get('/manager/products', { params: filters }) })
+function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): Product {
+  const baseUnit = apiProduct.units.find((unit) => unit.base) ?? apiProduct.units[0]
+  return {
+    id: apiProduct.productId,
+    name: apiProduct.name,
+    sku: apiProduct.sku,
+    category: { id: apiProduct.categoryId ?? "", name: categoryNames.get(apiProduct.categoryId ?? "") ?? "" },
+    price: baseUnit?.sellingPrice ?? 0,
+    costPrice: 0,
+    stockQty: apiProduct.stockQuantity,
+    unit: (baseUnit?.unitName ?? "cái") as ProductUnit,
+    status: apiProduct.status === "ACTIVE" ? "active" : "inactive",
+    image: apiProduct.imgUrl || PLACEHOLDER_IMG,
+    description: apiProduct.description ?? "",
+    createdAt: apiProduct.createdAt,
+  }
+}
 
 const UNITS: ProductUnit[] = ["kg", "gói", "hộp", "cái", "lít", "chai", "bộ"]
 
@@ -105,26 +113,32 @@ interface ProductFormState {
   categoryId: string
   unit: ProductUnit
   price: string
+  // No backend field for cost price or a directly-settable stock quantity on
+  // this DTO (stock comes from inventory/goods-receipt flows elsewhere) —
+  // both stay local-only; see the dialog's note.
   costPrice: string
-  stockQty: string
   description: string
   active: boolean
+  imgUrl: string
 }
 
 const EMPTY_FORM: ProductFormState = {
   name: "",
   sku: "",
-  categoryId: MOCK_CATS[0].id,
+  categoryId: "",
   unit: "kg",
   price: "",
   costPrice: "",
-  stockQty: "",
   description: "",
   active: true,
+  imgUrl: "",
 }
 
 export default function ProductManagementPage() {
-  const isLoading = false
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("grid")
   const [search, setSearch] = useState("")
@@ -134,23 +148,48 @@ export default function ProductManagementPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
+  const [isSaving, setIsSaving] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
 
+  async function loadProducts() {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const [productPage, categoryPage] = await Promise.all([
+        productApiService.list({ size: 200 }),
+        productCategoryService.list(),
+      ])
+      const categoryList: Category[] = categoryPage.map((c) => ({ id: c.productCategoryId, name: c.categoryName }))
+      const categoryNames = new Map(categoryList.map((c) => [c.id, c.name]))
+      setCategories(categoryList)
+      setProducts(productPage.content.map((p) => toProduct(p, categoryNames)))
+    } catch {
+      setError("Failed to load products. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadProducts()
+  }, [])
+
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return MOCK_PRODUCTS.filter((product) => {
+    return products.filter((product) => {
       const matchesTerm =
         !term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term)
       const matchesCategory = categoryFilter === "all" || product.category.id === categoryFilter
       const matchesStatus = statusFilter === "all" || product.status === statusFilter
       return matchesTerm && matchesCategory && matchesStatus
     })
-  }, [search, categoryFilter, statusFilter])
+  }, [products, search, categoryFilter, statusFilter])
 
   function openCreateDialog() {
     setEditingProduct(null)
-    setForm(EMPTY_FORM)
+    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
     setDialogOpen(true)
   }
 
@@ -163,11 +202,98 @@ export default function ProductManagementPage() {
       unit: product.unit,
       price: String(product.price),
       costPrice: String(product.costPrice),
-      stockQty: String(product.stockQty),
       description: product.description,
       active: product.status === "active",
+      imgUrl: product.image === PLACEHOLDER_IMG ? "" : product.image,
     })
     setDialogOpen(true)
+  }
+
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    const media = await mediaService.uploadImage(file)
+    setForm((f) => ({ ...f, imgUrl: media.url }))
+  }
+
+  async function handleSaveProduct() {
+    setIsSaving(true)
+    setError(null)
+    try {
+      const payload = {
+        sku: form.sku,
+        name: form.name,
+        description: form.description || undefined,
+        categoryId: form.categoryId || undefined,
+        imgUrl: form.imgUrl || undefined,
+        status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
+        units: [
+          {
+            unitName: form.unit,
+            conversionFactor: 1,
+            base: true,
+            sellingPrice: Number(form.price) || 0,
+          },
+        ],
+      }
+      if (editingProduct) {
+        await productApiService.update(editingProduct.id, payload)
+      } else {
+        await productApiService.create(payload)
+      }
+      setDialogOpen(false)
+      await loadProducts()
+    } catch {
+      setError("Failed to save product. Please try again.")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleToggleActive(product: Product) {
+    setError(null)
+    try {
+      const full = await productApiService.get(product.id)
+      await productApiService.update(product.id, {
+        sku: full.sku,
+        name: full.name,
+        description: full.description,
+        categoryId: full.categoryId,
+        imgUrl: full.imgUrl,
+        discountPercent: full.discountPercent,
+        storageGuide: full.storageGuide,
+        minStock: full.minStock,
+        maxStock: full.maxStock,
+        status: full.status === "ACTIVE" ? ApiProductStatus.Inactive : ApiProductStatus.Active,
+        brand: full.brand,
+        combo: full.combo,
+        units: full.units.map((unit) => ({
+          unitId: unit.unitId,
+          unitName: unit.unitName,
+          conversionFactor: unit.conversionFactor,
+          base: unit.base,
+          sale: unit.sale,
+          sellingPrice: unit.sellingPrice,
+          status: unit.status,
+        })),
+      })
+      await loadProducts()
+    } catch {
+      setError("Failed to update product status. Please try again.")
+    }
+  }
+
+  async function handleDeleteProduct() {
+    if (!deleteTarget) return
+    setError(null)
+    try {
+      await productApiService.deactivate(deleteTarget.id)
+      setDeleteTarget(null)
+      await loadProducts()
+    } catch {
+      setError("Failed to deactivate product. Please try again.")
+    }
   }
 
   return (
@@ -201,7 +327,7 @@ export default function ProductManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả danh mục</SelectItem>
-            {MOCK_CATS.map((cat) => (
+            {categories.map((cat) => (
               <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
             ))}
           </SelectContent>
@@ -245,7 +371,6 @@ export default function ProductManagementPage() {
                 </div>
                 <div>
                   <p className="text-lg font-bold">{formatVND(product.price)}</p>
-                  <p className="text-xs text-muted-foreground">Giá nhập: {formatVND(product.costPrice)}</p>
                 </div>
                 <p className={`text-sm font-medium ${stockClass(product.stockQty)}`}>
                   Còn {product.stockQty} {product.unit}
@@ -258,7 +383,7 @@ export default function ProductManagementPage() {
                     <Button variant="ghost" size="sm">Thao tác</Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => openEditDialog(product)}>
+                    <DropdownMenuItem onClick={() => handleToggleActive(product)}>
                       {product.status === "active" ? "Ngừng bán" : "Kích hoạt"}
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(product)}>Xóa</DropdownMenuItem>
@@ -279,7 +404,6 @@ export default function ProductManagementPage() {
                   <TableHead>Tên</TableHead>
                   <TableHead>Danh mục</TableHead>
                   <TableHead>Giá bán</TableHead>
-                  <TableHead>Giá nhập</TableHead>
                   <TableHead>Tồn</TableHead>
                   <TableHead>ĐV</TableHead>
                   <TableHead>TT</TableHead>
@@ -299,7 +423,6 @@ export default function ProductManagementPage() {
                       <Badge variant="outline">{product.category.name}</Badge>
                     </TableCell>
                     <TableCell>{formatVND(product.price)}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatVND(product.costPrice)}</TableCell>
                     <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>
@@ -315,7 +438,7 @@ export default function ProductManagementPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => openEditDialog(product)}>Sửa</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => openEditDialog(product)}>
+                          <DropdownMenuItem onClick={() => handleToggleActive(product)}>
                             {product.status === "active" ? "Ngừng bán" : "Kích hoạt"}
                           </DropdownMenuItem>
                           <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(product)}>Xóa</DropdownMenuItem>
@@ -338,12 +461,14 @@ export default function ProductManagementPage() {
               {editingProduct ? "Cập nhật thông tin sản phẩm." : "Nhập thông tin để tạo sản phẩm mới."}
             </DialogDescription>
           </DialogHeader>
+          {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="grid gap-4 sm:grid-cols-[35%_1fr]">
             <div className="group relative aspect-square overflow-hidden rounded-md border">
-              <img src={PLACEHOLDER_IMG} alt="Preview" className="size-full object-cover" />
+              <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Preview" className="size-full object-cover" />
               <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                <Button type="button" size="sm" variant="secondary">Chọn ảnh</Button>
+                <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>Chọn ảnh</Button>
               </div>
+              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
             </div>
             <div className="grid gap-3">
               <div className="grid gap-2">
@@ -360,7 +485,7 @@ export default function ProductManagementPage() {
                   <Select value={form.categoryId} onValueChange={(value) => setForm((f) => ({ ...f, categoryId: value }))}>
                     <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {MOCK_CATS.map((cat) => (
+                      {categories.map((cat) => (
                         <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                       ))}
                     </SelectContent>
@@ -384,14 +509,16 @@ export default function ProductManagementPage() {
                   <Input id="p-price" type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="p-cost">Giá nhập*</Label>
+                  <Label htmlFor="p-cost">Giá nhập</Label>
                   <Input id="p-cost" type="number" value={form.costPrice} onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))} />
                 </div>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="p-stock">Tồn kho</Label>
-                <Input id="p-stock" type="number" value={form.stockQty} onChange={(e) => setForm((f) => ({ ...f, stockQty: e.target.value }))} />
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Giá nhập chưa được lưu — API sản phẩm hiện không có trường này.
+              </p>
+              {editingProduct && (
+                <p className="text-sm text-muted-foreground">Tồn kho hiện tại: {editingProduct.stockQty} {editingProduct.unit}</p>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="p-desc">Mô tả</Label>
                 <Textarea id="p-desc" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
@@ -404,7 +531,7 @@ export default function ProductManagementPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Hủy</Button>
-            <Button onClick={() => setDialogOpen(false)}>Lưu</Button>
+            <Button onClick={handleSaveProduct} disabled={isSaving}>{isSaving ? "Đang lưu…" : "Lưu"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -417,7 +544,7 @@ export default function ProductManagementPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setDeleteTarget(null)}>Xóa</AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteProduct}>Xóa</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

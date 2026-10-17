@@ -1,7 +1,15 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AUTH_FORCED_LOGOUT_EVENT } from "@/services/api";
 import { authService } from "@/services/authService";
 import { userService } from "@/services/userService";
-import type { AuthContextValue, LoginCredentials, OnboardingPayload, RegisterPayload, User } from "@/types";
+import type {
+  AuthContextValue,
+  LoginCredentials,
+  OnboardingPayload,
+  RegisterPayload,
+  UpdateProfilePayload,
+  User,
+} from "@/types";
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -32,6 +40,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
+  useEffect(() => {
+    // Fired by api.ts when a silent token refresh fails (dead refresh
+    // cookie, revoked session, etc.) — tokens are already cleared by then,
+    // this just drops the user so <ProtectedRoute> redirects to /login.
+    function handleForcedLogout() {
+      authService.clearLocalSession();
+      setUser(null);
+    }
+    window.addEventListener(AUTH_FORCED_LOGOUT_EVENT, handleForcedLogout);
+    return () => window.removeEventListener(AUTH_FORCED_LOGOUT_EVENT, handleForcedLogout);
+  }, []);
+
   const login = useCallback(async (credentials: LoginCredentials) => {
     const loggedInUser = await authService.login(credentials);
     setUser(loggedInUser);
@@ -59,6 +79,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    const updatedUser = await userService.updateMe(payload);
+    authService.updateStoredUser(updatedUser);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
+  const uploadAvatar = useCallback(async (file: File) => {
+    const updatedUser = await userService.uploadAvatar(file);
+    authService.updateStoredUser(updatedUser);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
+  const removeAvatar = useCallback(async () => {
+    const updatedUser = await userService.removeAvatar();
+    authService.updateStoredUser(updatedUser);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -72,9 +113,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelRegistration: authService.cancelRegistration,
       getPendingVerification: authService.getPendingVerification,
       completeOnboarding,
+      updateProfile,
+      uploadAvatar,
+      removeAvatar,
       logout,
     }),
-    [user, isLoading, login, loginWithGoogle, register, verifyEmail, completeOnboarding, logout],
+    [
+      user,
+      isLoading,
+      login,
+      loginWithGoogle,
+      register,
+      verifyEmail,
+      completeOnboarding,
+      updateProfile,
+      uploadAvatar,
+      removeAvatar,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

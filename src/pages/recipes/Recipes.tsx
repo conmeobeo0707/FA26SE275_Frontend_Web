@@ -1,29 +1,63 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
-import { mockRecipes } from "@/mockdata/recipes";
+import { recipeApiService } from "@/services/recipeApiService";
+import { recipeCategoryService } from "@/services/recipeCategoryService";
+import { mapApiRecipeToCard } from "@/lib/recipeAdapters";
+import { ApiRecipeStatus } from "@/types";
+import type { Recipe } from "@/types";
+
+const PAGE_SIZE = 24;
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function Recipes() {
   const [query, setQuery] = useState("");
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return mockRecipes;
-    return mockRecipes.filter(
-      (recipe) =>
-        recipe.title.toLowerCase().includes(term) ||
-        recipe.category.toLowerCase().includes(term) ||
-        recipe.ingredients.some((ingredient) => ingredient.toLowerCase().includes(term)),
-    );
+  useEffect(() => {
+    let cancelled = false;
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setIsLoading(true);
+      setError(null);
+      Promise.all([
+        recipeApiService.search({
+          search: query.trim() || undefined,
+          recipeStatus: ApiRecipeStatus.Published,
+          size: PAGE_SIZE,
+        }),
+        recipeCategoryService.list(undefined, { size: 100 }),
+      ])
+        .then(([page, categoryPage]) => {
+          if (cancelled) return;
+          const categoryNames = new Map(categoryPage.content.map((category) => [category.id, category.name]));
+          setRecipes(page.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
+        })
+        .catch(() => {
+          if (!cancelled) setError("Failed to load recipes. Please try again.");
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [query]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Recipes"
-        description="Browse recipes, or search by ingredient to find what you can bake right now."
+        description="Browse recipes, or search by name or category to find what you can bake right now."
       />
 
       <div className="relative max-w-md">
@@ -31,20 +65,28 @@ export default function Recipes() {
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search by name, category, or ingredient…"
+          placeholder="Search by name or category…"
           className="pl-9"
         />
       </div>
 
-      {filtered.length > 0 ? (
+      {error && <p className="py-4 text-center text-sm text-destructive">{error}</p>}
+
+      {!error && isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((recipe) => (
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div key={index} className="aspect-4/5 animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
+      ) : !error && recipes.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {recipes.map((recipe) => (
             <RecipeCard key={recipe.id} recipe={recipe} />
           ))}
         </div>
-      ) : (
+      ) : !error ? (
         <p className="py-12 text-center text-sm text-muted-foreground">No recipes match your search.</p>
-      )}
+      ) : null}
     </div>
   );
 }

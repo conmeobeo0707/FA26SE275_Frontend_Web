@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Search, Users } from "lucide-react"
+import { adminAccountService } from "@/services/adminAccountService"
+import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -38,7 +40,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -49,43 +50,32 @@ import {
 } from "@/components/ui/table"
 
 // ─── INTERFACES ───
-interface Staff {
-  id: string
-  fullName: string
-  email: string
-  phone: string
-  position: string
-  status: "active" | "inactive"
-  joinDate: string
-  avatar: string
-}
+// Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
+// CUSTOMER) — see UserManagementPage.tsx for the broader, still-mocked view.
+type StaffStatus = "active" | "inactive"
 
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=S"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
+const toStaffStatus = (status: StaffAccount["status"]): StaffStatus => (status === "ACTIVE" ? "active" : "inactive")
 
-const STATUS_BADGE_CLASS: Record<Staff["status"], string> = {
+const STATUS_BADGE_CLASS: Record<StaffStatus, string> = {
   active: "bg-green-500/10 text-green-600 border border-green-500/30",
   inactive: "bg-red-500/10 text-red-600 border border-red-500/30",
 }
 
-// ─── MOCK DATA ───
-const MOCK_STAFF: Staff[] = [
-  { id: "1", fullName: "Phạm Thị Dung", email: "dung@baker.vn", phone: "0934567890", position: "Kho hàng", status: "active", joinDate: "2026-01-10", avatar: PLACEHOLDER_AVATAR },
-  { id: "2", fullName: "Ngô Văn Hiếu", email: "hieu@baker.vn", phone: "0945678901", position: "Bán hàng", status: "active", joinDate: "2026-02-05", avatar: PLACEHOLDER_AVATAR },
-  { id: "3", fullName: "Đặng Thị Lan", email: "lan@baker.vn", phone: "0956789012", position: "Kho hàng", status: "inactive", joinDate: "2025-11-20", avatar: PLACEHOLDER_AVATAR },
-  { id: "4", fullName: "Bùi Văn Nam", email: "nam@baker.vn", phone: "0967890123", position: "Giao hàng", status: "active", joinDate: "2026-03-15", avatar: PLACEHOLDER_AVATAR },
-  { id: "5", fullName: "Lý Thị Oanh", email: "oanh@baker.vn", phone: "0978901234", position: "Bán hàng", status: "active", joinDate: "2026-04-01", avatar: PLACEHOLDER_AVATAR },
-]
-// TODO: const { data: MOCK_STAFF = [] } = useQuery({ queryKey: ['admin-staff'], queryFn: () => api.get('/admin/staff') })
+const ROLE_LABELS: Record<StaffRole, string> = {
+  [StaffRole.Staff]: "Nhân viên",
+  [StaffRole.Manager]: "Quản lý",
+  [StaffRole.BakerStaff]: "Thợ làm bánh",
+}
 
-type StatusFilter = Staff["status"] | "all"
+type StatusFilter = StaffStatus | "all"
 
 interface StaffFormState {
   fullName: string
   email: string
   phone: string
-  position: string
-  joinDate: string
+  role: StaffRole
   active: boolean
 }
 
@@ -93,34 +83,52 @@ const EMPTY_FORM: StaffFormState = {
   fullName: "",
   email: "",
   phone: "",
-  position: "",
-  joinDate: "",
+  role: StaffRole.Staff,
   active: true,
 }
 
 export default function StaffManagementPage() {
-  const isLoading = false
+  const [staff, setStaff] = useState<StaffAccount[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingStaff, setEditingStaff] = useState<Staff | null>(null)
+  const [editingStaff, setEditingStaff] = useState<StaffAccount | null>(null)
   const [form, setForm] = useState<StaffFormState>(EMPTY_FORM)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const [deactivateTarget, setDeactivateTarget] = useState<Staff | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
+
+  async function loadStaff() {
+    setIsLoading(true)
+    setError(null)
+    try {
+      setStaff(await adminAccountService.list())
+    } catch {
+      setError("Failed to load staff accounts. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadStaff()
+  }, [])
 
   const filteredStaff = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return MOCK_STAFF.filter((member) => {
+    return staff.filter((member) => {
       const matchesTerm =
         !term ||
         member.fullName.toLowerCase().includes(term) ||
         member.email.toLowerCase().includes(term)
-      const matchesStatus = statusFilter === "all" || member.status === statusFilter
+      const matchesStatus = statusFilter === "all" || toStaffStatus(member.status) === statusFilter
       return matchesTerm && matchesStatus
     })
-  }, [search, statusFilter])
+  }, [staff, search, statusFilter])
 
   function openCreateDialog() {
     setEditingStaff(null)
@@ -128,21 +136,62 @@ export default function StaffManagementPage() {
     setDialogOpen(true)
   }
 
-  function openEditDialog(member: Staff) {
+  function openEditDialog(member: StaffAccount) {
     setEditingStaff(member)
     setForm({
       fullName: member.fullName,
       email: member.email,
-      phone: member.phone,
-      position: member.position,
-      joinDate: member.joinDate,
-      active: member.status === "active",
+      phone: member.phone ?? "",
+      role: member.role,
+      active: member.status === "ACTIVE",
     })
     setDialogOpen(true)
   }
 
+  async function handleSaveStaff() {
+    setIsSaving(true)
+    setError(null)
+    try {
+      if (editingStaff) {
+        await adminAccountService.update(editingStaff.id, {
+          fullName: form.fullName,
+          role: form.role,
+          phone: form.phone || undefined,
+        })
+      } else {
+        await adminAccountService.create({
+          fullName: form.fullName,
+          email: form.email,
+          role: form.role,
+          phone: form.phone || undefined,
+        })
+      }
+      setDialogOpen(false)
+      await loadStaff()
+    } catch {
+      setError("Failed to save staff account. Please try again.")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleConfirmToggleStatus() {
+    if (!deactivateTarget) return
+    setError(null)
+    try {
+      await adminAccountService.setStatus(deactivateTarget.id, {
+        status: deactivateTarget.status === "ACTIVE" ? AccountStatus.Inactive : AccountStatus.Active,
+      })
+      setDeactivateTarget(null)
+      await loadStaff()
+    } catch {
+      setError("Failed to update account status. Please try again.")
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhân viên</h1>
@@ -200,26 +249,28 @@ export default function StaffManagementPage() {
                   <TableHead>SĐT</TableHead>
                   <TableHead>Vị trí</TableHead>
                   <TableHead>Trạng thái</TableHead>
-                  <TableHead>Ngày vào</TableHead>
+                  <TableHead>Ngày tạo</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStaff.map((member) => (
+                {filteredStaff.map((member) => {
+                  const status = toStaffStatus(member.status)
+                  return (
                   <TableRow key={member.id}>
                     <TableCell>
-                      <img src={member.avatar} alt={member.fullName} className="size-8 rounded-full" />
+                      <img src={member.avatarUrl || PLACEHOLDER_AVATAR} alt={member.fullName} className="size-8 rounded-full" />
                     </TableCell>
                     <TableCell className="font-medium">{member.fullName}</TableCell>
                     <TableCell className="text-muted-foreground">{member.email}</TableCell>
                     <TableCell>{member.phone}</TableCell>
-                    <TableCell>{member.position}</TableCell>
+                    <TableCell>{ROLE_LABELS[member.role]}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_BADGE_CLASS[member.status]}>
-                        {member.status === "active" ? "Đang HĐ" : "Vô hiệu"}
+                      <Badge className={STATUS_BADGE_CLASS[status]}>
+                        {status === "active" ? "Đang HĐ" : "Vô hiệu"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(member.joinDate)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(member.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -230,16 +281,17 @@ export default function StaffManagementPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => openEditDialog(member)}>Sửa</DropdownMenuItem>
                           <DropdownMenuItem
-                            variant={member.status === "active" ? "destructive" : "default"}
+                            variant={status === "active" ? "destructive" : "default"}
                             onClick={() => setDeactivateTarget(member)}
                           >
-                            {member.status === "active" ? "Vô hiệu hóa" : "Kích hoạt"}
+                            {status === "active" ? "Vô hiệu hóa" : "Kích hoạt"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
           )}
@@ -275,6 +327,7 @@ export default function StaffManagementPage() {
                 id="staff-email"
                 type="email"
                 value={form.email}
+                disabled={!!editingStaff}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               />
             </div>
@@ -287,36 +340,22 @@ export default function StaffManagementPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="staff-position">Vị trí</Label>
-              <Input
-                id="staff-position"
-                value={form.position}
-                onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="staff-joindate">Ngày vào</Label>
-              <Input
-                id="staff-joindate"
-                type="date"
-                value={form.joinDate}
-                onChange={(e) => setForm((f) => ({ ...f, joinDate: e.target.value }))}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="staff-active">Trạng thái</Label>
-              <Switch
-                id="staff-active"
-                checked={form.active}
-                onCheckedChange={(checked) => setForm((f) => ({ ...f, active: checked }))}
-              />
+              <Label>Vị trí*</Label>
+              <Select value={form.role} onValueChange={(value) => setForm((f) => ({ ...f, role: value as StaffRole }))}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.values(StaffRole).map((role) => (
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Hủy
             </Button>
-            <Button onClick={() => setDialogOpen(false)}>Lưu</Button>
+            <Button onClick={handleSaveStaff} disabled={isSaving}>{isSaving ? "Đang lưu…" : "Lưu"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -325,16 +364,16 @@ export default function StaffManagementPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deactivateTarget?.status === "active" ? "Vô hiệu hóa nhân viên" : "Kích hoạt nhân viên"}
+              {deactivateTarget?.status === "ACTIVE" ? "Vô hiệu hóa nhân viên" : "Kích hoạt nhân viên"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc muốn {deactivateTarget?.status === "active" ? "vô hiệu hóa" : "kích hoạt"} nhân viên{" "}
+              Bạn có chắc muốn {deactivateTarget?.status === "ACTIVE" ? "vô hiệu hóa" : "kích hoạt"} nhân viên{" "}
               {deactivateTarget?.fullName}?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setDeactivateTarget(null)}>Xác nhận</AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

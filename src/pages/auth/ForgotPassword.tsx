@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ const forgotPasswordSchema = z.object({
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 
 export default function ForgotPassword() {
+  const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
 
   const form = useForm<ForgotPasswordValues>({
@@ -38,10 +39,13 @@ export default function ForgotPassword() {
           <div>
             <p className="font-medium">Check your inbox</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              If an account exists for that email, a reset link has been sent (mocked — no email is actually sent).
+              If an account exists for that email, a reset code has been sent.
             </p>
           </div>
-          <Button asChild variant="outline" className="mt-2">
+          <Button className="mt-2 w-full" onClick={() => navigate(ROUTES.resetPassword)}>
+            Enter code
+          </Button>
+          <Button asChild variant="outline" className="w-full">
             <Link to={ROUTES.login}>Back to login</Link>
           </Button>
         </CardContent>

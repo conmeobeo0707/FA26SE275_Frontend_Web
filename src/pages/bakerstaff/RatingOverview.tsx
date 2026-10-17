@@ -3,28 +3,73 @@ import { Star } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { bakerstaffService } from "@/services/bakerstaffService";
-import type { Rating, Recipe } from "@/types";
+import { recipeApiService } from "@/services/recipeApiService";
+import { recipeRatingService } from "@/services/recipeRatingService";
+import type { ApiRecipe } from "@/types";
+
+interface RatingSummary {
+  average: number;
+  count: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+}
+
+// recipeRatingService only exposes raw per-user scores — this summarizes
+// whatever page comes back (default size below) rather than every score, so
+// the average/breakdown are approximate for recipes with very many ratings.
+const RATING_SAMPLE_SIZE = 200;
 
 export default function RatingOverview() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [ratings, setRatings] = useState<Record<string, Rating>>({});
+  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  const [ratings, setRatings] = useState<Record<string, RatingSummary>>({});
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
-    bakerstaffService.listRecipes(user.id).then(async (ownRecipes) => {
-      setRecipes(ownRecipes);
-      const entries = await Promise.all(
-        ownRecipes.map(async (recipe) => [recipe.id, await bakerstaffService.getRating(recipe.id)] as const),
-      );
-      setRatings(Object.fromEntries(entries.filter(([, rating]) => rating)) as Record<string, Rating>);
-    });
+    let cancelled = false;
+
+    recipeApiService
+      .search({ userId: user.id, size: 100 })
+      .then(async ({ content: ownRecipes }) => {
+        if (cancelled) return;
+        setRecipes(ownRecipes);
+        const entries = await Promise.all(
+          ownRecipes.map(async (recipe) => {
+            const page = await recipeRatingService.listByRecipe(recipe.id, undefined, { size: RATING_SAMPLE_SIZE });
+            if (page.content.length === 0) return [recipe.id, null] as const;
+            const distribution: RatingSummary["distribution"] = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            let total = 0;
+            for (const { score } of page.content) {
+              total += score;
+              const bucket = Math.min(5, Math.max(1, Math.round(score))) as 1 | 2 | 3 | 4 | 5;
+              distribution[bucket] += 1;
+            }
+            const summary: RatingSummary = {
+              average: total / page.content.length,
+              count: page.totalElements,
+              distribution,
+            };
+            return [recipe.id, summary] as const;
+          }),
+        );
+        if (cancelled) return;
+        setRatings(
+          Object.fromEntries(entries.filter(([, summary]) => summary !== null)) as Record<string, RatingSummary>,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load ratings. Please try again.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Rating Overview" description="See the average rating and rating breakdown per recipe." />
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {recipes.map((recipe) => {
           const rating = ratings[recipe.id];
@@ -36,8 +81,14 @@ export default function RatingOverview() {
               <CardContent className="space-y-2">
                 <div className="flex items-center gap-2">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  <span className="text-lg font-semibold">{(rating?.average ?? recipe.rating).toFixed(1)}</span>
-                  <span className="text-sm text-muted-foreground">({rating?.count ?? recipe.reviewCount} reviews)</span>
+                  {rating ? (
+                    <>
+                      <span className="text-lg font-semibold">{rating.average.toFixed(1)}</span>
+                      <span className="text-sm text-muted-foreground">({rating.count} ratings)</span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">No ratings yet</span>
+                  )}
                 </div>
                 {rating &&
                   ([5, 4, 3, 2, 1] as const).map((star) => (

@@ -49,7 +49,8 @@ import {
 } from "@/components/ui/table"
 
 // ─── INTERFACES (update to match schema.json) ───
-type UserRole = "admin" | "manager" | "staff" | "bakerstaff" | "customer"
+// Values match the backend's `role` column exactly (ADMIN/MANAGER/STAFF/BAKER_STAFF/CUSTOMER).
+type UserRole = "ADMIN" | "MANAGER" | "STAFF" | "BAKER_STAFF" | "CUSTOMER"
 type UserStatus = "active" | "inactive"
 
 interface User {
@@ -67,19 +68,19 @@ const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  staff: "Staff",
-  bakerstaff: "BakerStaff",
-  customer: "Khách hàng",
+  ADMIN: "Admin",
+  MANAGER: "Manager",
+  STAFF: "Staff",
+  BAKER_STAFF: "BakerStaff",
+  CUSTOMER: "Khách hàng",
 }
 
 const ROLE_BADGE_CLASS: Record<UserRole, string> = {
-  admin: "bg-red-500/10 text-red-600 border border-red-500/30",
-  manager: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
-  staff: "bg-green-500/10 text-green-600 border border-green-500/30",
-  bakerstaff: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  customer: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  ADMIN: "bg-red-500/10 text-red-600 border border-red-500/30",
+  MANAGER: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
+  STAFF: "bg-green-500/10 text-green-600 border border-green-500/30",
+  BAKER_STAFF: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
+  CUSTOMER: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
 }
 
 const STATUS_BADGE_CLASS: Record<UserStatus, string> = {
@@ -89,14 +90,14 @@ const STATUS_BADGE_CLASS: Record<UserStatus, string> = {
 
 // ─── MOCK DATA ───
 const MOCK_USERS: User[] = [
-  { id: "1", fullName: "Nguyễn Văn An", email: "an@baker.vn", phone: "0901234567", role: "manager", status: "active", createdAt: "2026-01-15", avatar: PLACEHOLDER_AVATAR },
-  { id: "2", fullName: "Trần Thị Bình", email: "binh@baker.vn", phone: "0912345678", role: "staff", status: "active", createdAt: "2026-02-20", avatar: PLACEHOLDER_AVATAR },
-  { id: "3", fullName: "Lê Minh Cường", email: "cuong@baker.vn", phone: "0923456789", role: "bakerstaff", status: "inactive", createdAt: "2026-03-10", avatar: PLACEHOLDER_AVATAR },
-  { id: "4", fullName: "Phạm Thị Dung", email: "dung@baker.vn", phone: "0934567890", role: "staff", status: "active", createdAt: "2026-04-05", avatar: PLACEHOLDER_AVATAR },
-  { id: "5", fullName: "Ngô Văn Hải", email: "hai@baker.vn", phone: "0945678901", role: "bakerstaff", status: "active", createdAt: "2026-05-12", avatar: PLACEHOLDER_AVATAR },
-  { id: "6", fullName: "Đặng Thị Lan", email: "lan@baker.vn", phone: "0956789012", role: "customer", status: "active", createdAt: "2026-06-01", avatar: PLACEHOLDER_AVATAR },
-  { id: "7", fullName: "Vũ Minh Phát", email: "phat@baker.vn", phone: "0967890123", role: "admin", status: "active", createdAt: "2026-01-01", avatar: PLACEHOLDER_AVATAR },
-  { id: "8", fullName: "Hoàng Thị Quỳnh", email: "quynh@baker.vn", phone: "0978901234", role: "manager", status: "inactive", createdAt: "2026-07-20", avatar: PLACEHOLDER_AVATAR },
+  { id: "1", fullName: "Nguyễn Văn An", email: "an@baker.vn", phone: "0901234567", role: "MANAGER", status: "active", createdAt: "2026-01-15", avatar: PLACEHOLDER_AVATAR },
+  { id: "2", fullName: "Trần Thị Bình", email: "binh@baker.vn", phone: "0912345678", role: "STAFF", status: "active", createdAt: "2026-02-20", avatar: PLACEHOLDER_AVATAR },
+  { id: "3", fullName: "Lê Minh Cường", email: "cuong@baker.vn", phone: "0923456789", role: "BAKER_STAFF", status: "inactive", createdAt: "2026-03-10", avatar: PLACEHOLDER_AVATAR },
+  { id: "4", fullName: "Phạm Thị Dung", email: "dung@baker.vn", phone: "0934567890", role: "STAFF", status: "active", createdAt: "2026-04-05", avatar: PLACEHOLDER_AVATAR },
+  { id: "5", fullName: "Ngô Văn Hải", email: "hai@baker.vn", phone: "0945678901", role: "BAKER_STAFF", status: "active", createdAt: "2026-05-12", avatar: PLACEHOLDER_AVATAR },
+  { id: "6", fullName: "Đặng Thị Lan", email: "lan@baker.vn", phone: "0956789012", role: "CUSTOMER", status: "active", createdAt: "2026-06-01", avatar: PLACEHOLDER_AVATAR },
+  { id: "7", fullName: "Vũ Minh Phát", email: "phat@baker.vn", phone: "0967890123", role: "ADMIN", status: "active", createdAt: "2026-01-01", avatar: PLACEHOLDER_AVATAR },
+  { id: "8", fullName: "Hoàng Thị Quỳnh", email: "quynh@baker.vn", phone: "0978901234", role: "MANAGER", status: "inactive", createdAt: "2026-07-20", avatar: PLACEHOLDER_AVATAR },
 ]
 // TODO: const { data: MOCK_USERS = [], isLoading, isError } = useQuery({ queryKey: ['admin-users'], queryFn: () => api.get('/admin/users') })
 
@@ -117,7 +118,7 @@ const EMPTY_FORM: UserFormState = {
   fullName: "",
   email: "",
   phone: "",
-  role: "staff",
+  role: "STAFF",
   active: true,
 }
 
@@ -205,11 +206,11 @@ export default function UserManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả vai trò</SelectItem>
-            <SelectItem value="admin">Admin</SelectItem>
-            <SelectItem value="manager">Manager</SelectItem>
-            <SelectItem value="staff">Staff</SelectItem>
-            <SelectItem value="bakerstaff">BakerStaff</SelectItem>
-            <SelectItem value="customer">Khách hàng</SelectItem>
+            <SelectItem value="ADMIN">Admin</SelectItem>
+            <SelectItem value="MANAGER">Manager</SelectItem>
+            <SelectItem value="STAFF">Staff</SelectItem>
+            <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+            <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
           </SelectContent>
         </Select>
         <Select
@@ -372,11 +373,11 @@ export default function UserManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="manager">Manager</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                  <SelectItem value="bakerstaff">BakerStaff</SelectItem>
-                  <SelectItem value="customer">Khách hàng</SelectItem>
+                  <SelectItem value="ADMIN">Admin</SelectItem>
+                  <SelectItem value="MANAGER">Manager</SelectItem>
+                  <SelectItem value="STAFF">Staff</SelectItem>
+                  <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+                  <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
                 </SelectContent>
               </Select>
             </div>
