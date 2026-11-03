@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { ArrowLeft, Heart, Users } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -276,9 +277,13 @@ export default function RecipeDetailPage() {
             return (
               <div key={comment.id}>
                 <div className="flex items-start gap-3">
+                  <Avatar size="sm">
+                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "User"} />
+                    <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <p className="font-bold">User {comment.userId}</p>
+                      <p className="font-bold">{comment.user?.full_name ?? `User ${comment.userId}`}</p>
                       <span className="text-xs text-muted-foreground">{new Date(comment.createdAt).toLocaleString("vi-VN")}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>

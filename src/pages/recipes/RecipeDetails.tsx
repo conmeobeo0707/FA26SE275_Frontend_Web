@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Clock, Flag, Heart, Star } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -181,11 +182,17 @@ export default function RecipeDetails() {
           {comments.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
           {comments.map((comment) => (
             <Card key={comment.id}>
-              <CardContent className="space-y-1 py-4">
-                {/* Backend comments carry a userId, not a display name — no
-                    user-lookup endpoint is wired up here yet. */}
-                <p className="text-xs font-medium text-muted-foreground">User {comment.userId}</p>
-                <p className="text-sm">{comment.content}</p>
+              <CardContent className="flex gap-3 py-4">
+                <Avatar size="sm">
+                  <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "User"} />
+                  <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {comment.user?.full_name ?? `User ${comment.userId}`}
+                  </p>
+                  <p className="text-sm">{comment.content}</p>
+                </div>
               </CardContent>
             </Card>
           ))}

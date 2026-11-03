@@ -126,10 +126,17 @@ export interface RecipeSearchParams {
   recipeStatus?: ApiRecipeStatus;
 }
 
+export interface ApiUserSummary {
+  id: string;
+  avatar_url?: string;
+  full_name?: string;
+}
+
 export interface ApiRecipeComment {
   id: string;
   recipeId: string;
   userId: string;
+  user?: ApiUserSummary;
   content: string;
   parentId?: string;
   createdAt: string;

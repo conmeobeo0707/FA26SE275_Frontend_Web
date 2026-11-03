@@ -84,7 +84,7 @@ export default function CommentManagement() {
               <CardContent className="space-y-3 p-4">
                 <div>
                   <p className="text-xs text-muted-foreground">{recipe?.title}</p>
-                  <p className="text-sm font-medium">User {comment.userId}</p>
+                  <p className="text-sm font-medium">{comment.user?.full_name ?? `User ${comment.userId}`}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{comment.content}</p>
                 </div>
                 {reply ? (
