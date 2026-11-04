@@ -106,6 +106,11 @@ export const authService = {
     // The login endpoint only returns identity + role; the full profile
     // (name, avatar, phone, ...) comes from GET /api/v1/users/me.
     const user = await userService.getMe();
+    // Customers use the mobile app; don't keep a web session for them.
+    if (user.role === "CUSTOMER") {
+      authService.clearLocalSession();
+      throw new Error("errors.customerNotAllowed");
+    }
     persistUser(user, rememberMe);
     return user;
   },

@@ -13,6 +13,7 @@ export const ROUTES = {
   resetPassword: "/reset-password",
   storeSetup: "/store/setup",
   unauthorized: "/unauthorized",
+  customerNotice: "/customer-notice",
 
   // Authenticated common
   dashboard: "/dashboard",

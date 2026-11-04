@@ -20,6 +20,11 @@ export function ProtectedRoute() {
     return <Navigate to={ROUTES.login} state={{ from: location }} replace />;
   }
 
+  // Customers use the mobile app; the web has nothing for them.
+  if (user?.role === "CUSTOMER") {
+    return <Navigate to={ROUTES.customerNotice} replace />;
+  }
+
   // New sign-ups must finish onboarding before reaching the rest of the app.
   if (user?.onboardingCompleted === false && location.pathname !== ROUTES.onboarding) {
     return <Navigate to={ROUTES.onboarding} replace />;

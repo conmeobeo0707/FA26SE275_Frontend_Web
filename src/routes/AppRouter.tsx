@@ -16,6 +16,7 @@ import VerifyEmail from "@/pages/auth/VerifyEmail";
 import Onboarding from "@/pages/auth/Onboarding";
 import Unauthorized from "@/pages/errors/Unauthorized";
 import NotFound from "@/pages/errors/NotFound";
+import CustomerNotice from "@/pages/errors/CustomerNotice";
 
 import Dashboard from "@/pages/dashboard/Dashboard";
 import Settings from "@/pages/dashboard/Settings";
@@ -69,6 +70,7 @@ export function AppRouter() {
         <Route path={ROUTES.recipes} element={<Recipes />} />
         <Route path={ROUTES.recipeDetailsPattern} element={<RecipeDetails />} />
         <Route path={ROUTES.unauthorized} element={<Unauthorized />} />
+        <Route path={ROUTES.customerNotice} element={<CustomerNotice />} />
       </Route>
 
       {/* Guest-only auth pages */}

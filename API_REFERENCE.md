@@ -7,8 +7,12 @@
 ```
 (`ApiResponse.success(data)` sets `success=true` with no message; `ApiResponse.error(message)` sets `success=false`.)
 
+_Last re-verified against the live BE source: 2026-11-04 (BE HEAD `6be0976`, "Merge PR #42 feat/warehouse"). 45 controllers; sections 40-45 are new since the previous revision, sections 10-12 no longer exist in the BE._
+
 **Global auth rules** (`identity/config/SecurityConfig.java`), on top of any per-endpoint `@PreAuthorize`:
-- Public (no token needed): `POST /api/v1/auth/{register,verify-email,resend-verification,login,refresh,logout,forgot-password,forgot-password/verify,reset-password}`, Swagger/OpenAPI paths.
+- Public (no token needed): `POST /api/v1/auth/{register,verify-email,resend-verification,login,refresh,logout,forgot-password,forgot-password/verify,reset-password}`, `POST /api/v1/payos/webhook`, Swagger/OpenAPI paths.
+- `/api/v1/admin/customers/**` — `hasRole('ADMIN')`.
+- `/api/v1/recommendations/**` — `hasRole('CUSTOMER')`.
 - `/api/v1/notifications/**` — `permitAll()` in the filter chain (note: controller methods still carry `@PreAuthorize("isAuthenticated()")`, so in practice a token is still required at the method level despite the URL-level permitAll).
 - `/api/v1/admin/accounts/**` — `hasRole('ADMIN')`.
 - `/api/v1/users/me/**` — any authenticated user.
@@ -42,7 +46,7 @@ Base path: `/api/v1/admin/accounts`
 | Method | Path | Request Body | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
 | POST | `` | `CreateStaffAccountRequest{fullName, email, role(STAFF\|MANAGER\|BAKER_STAFF), phone?, address?, dateOfBirth?, gender?}` | `StaffAccountResponse{id, fullName, email, role, status, phone, address, dateOfBirth, gender, avatarUrl, createdAt, updatedAt}` | `ROLE_ADMIN` (URL-level) | Create STAFF/MANAGER/BAKER_STAFF account, random password emailed via forgot-password flow |
-| GET | `` | — | `List<StaffAccountResponse>` (no paging) | `ROLE_ADMIN` | List all staff/manager/baker_staff accounts |
+| GET | `` | query `status?(ACTIVE\|BLOCKED\|INACTIVE)` | `List<StaffAccountResponse>` (no paging) | `ROLE_ADMIN` | List staff/manager/baker_staff accounts, optionally filtered by status |
 | GET | `/{id}` | path `id` | `StaffAccountResponse` | `ROLE_ADMIN` | Get one staff account |
 | PUT | `/{id}` | `UpdateStaffAccountRequest{fullName, role, phone?, address?, dateOfBirth?, gender?}` | `StaffAccountResponse` | `ROLE_ADMIN` | Update staff account; revokes refresh tokens on role/status change |
 | PATCH | `/{id}/status` | `UpdateAccountStatusRequest{status(ACTIVE\|BLOCKED\|INACTIVE)}` | `StaffAccountResponse` | `ROLE_ADMIN` | Change account status |
@@ -123,45 +127,21 @@ Base path: `/api/v1/notifications`
 
 | Method | Path | Request/Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| GET | `` | query `read?(boolean)`, `page=0`, `size=10` | `Page<NotificationResponse{id, title, content, refType(ORDER\|COMMENT\|RATING), refId, read, readAt, createdAt}>` (sorted createdAt desc) | `isAuthenticated()` (method-level; URL is permitAll at filter-chain level) | List own notifications |
+| GET | `` | query `read?(boolean)`, `page=0`, `size=10` | `Page<NotificationResponse{id, title, content, refType(ORDER\|COMMENT\|RATING\|REQUEST_QUOTE), refId, read, readAt, createdAt}>` (sorted createdAt desc) | `isAuthenticated()` (method-level; URL is permitAll at filter-chain level) | List own notifications |
 | GET | `/unread-count` | — | `UnreadCountResponse{unreadCount}` | `isAuthenticated()` | Count unread |
 | GET | `/{id}` | path `id` | `NotificationResponse` | `isAuthenticated()` | Get one notification |
 | PATCH | `/{id}/read` | path `id` | `NotificationResponse` | `isAuthenticated()` | Mark one as read |
 | PATCH | `/read-all` | — | `MarkAllReadResponse{updatedCount}` | `isAuthenticated()` | Mark all as read |
 
-## 10. Payment — `payment/controller/WalletController.java`
-Base path: `/api/v1/wallet/{storeId}`
-
-| Method | Path | Request Body | Response Body | Auth | Purpose |
-|---|---|---|---|---|---|
-| GET | `` | path `storeId` | `WalletResponse{storeWalletId, storeId, totalBalance, lockedBalance, availableBalance, createdAt}` | None configured (falls to `anyRequest().authenticated()` global default) | Get store wallet |
-| POST | `` | path `storeId` | `WalletResponse` | same (global default) | Create wallet for a store |
-
-## 11. Payment — `payment/controller/TopUpController.java`
-Base path: `/api/v1/payment/{storeId}/topup-transactions`
-
-| Method | Path | Request Body | Response Body | Auth | Purpose |
-|---|---|---|---|---|---|
-| POST | `` | path `storeId`; `TopUpRequest{amount(≥10000)}` | `TopUpResponse{topUpId, storeId, amount, status(PENDING\|SUCCESS\|FAILED\|CANCELLED), checkoutUrl, createdAt}` | Global default (authenticated) | Create PayOS top-up checkout session |
-| GET | `` | path `storeId`; `Pageable` | `Page<TopUpTransactionResponse{topupId, amount, paymentMethod(BANK_TRANSFER\|CASH), externalTransactionId, status, createdAt, updatedAt}>` | Global default | Top-up history for a store |
-| GET | `/{topUpId}` | path `storeId, topUpId` | `TopUpTransactionResponse` | Global default | Get one top-up transaction |
-
-## 12. Payment — `payment/controller/PayoutController.java`
-Base path: `/api/v1/payouts`
-Note: `@PreAuthorize("hasRole('ADMIN')")` is commented out with `// TODO` on approve/reject — currently only the global `anyRequest().authenticated()` applies.
-
-| Method | Path | Request Body | Response Body | Auth | Purpose |
-|---|---|---|---|---|---|
-| POST | `/stores/{storeId}` | path `storeId`; `PayoutRequest{amount(≥10000)}` | `PayoutResponse{payoutId, storeId, amount, status(PENDING\|APPROVED\|REJECTED\|COMPLETED\|FAILED), processedBy, createdAt, rejectReason, approvedAt, rejectedAt, completedAt, failedAt, updatedAt}` (raw, not wrapped in ApiResponse) | Global default (authenticated) | Store requests a payout |
-| PUT | `/{payoutId}/approve` | path `payoutId` | `PayoutResponse` (raw) | **TODO: should be ADMIN**, currently just authenticated | Approve payout → triggers payment |
-| PUT | `/{payoutId}/reject` | path `payoutId`; `PayoutRejectRequest{reason}` | `PayoutResponse` (raw) | **TODO: should be ADMIN**, currently just authenticated | Reject payout, refund to availableBalance |
+## 10-12. Payment — Wallet / TopUp / Payout — **REMOVED from BE**
+`WalletController`, `TopUpController` and `PayoutController` no longer exist (verified 2026-11-04). The only payment controllers left are `PaymentController` (section 27) and `PayOSWebhookController` (section 13). Do not build against `/api/v1/wallet`, `/api/v1/payment/{storeId}/topup-transactions` or `/api/v1/payouts`.
 
 ## 13. Payment — `payment/controller/PayOSWebhookController.java`
 Base path: `/api/v1/payos`
 
 | Method | Path | Request Body | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| POST | `/webhook` | PayOS SDK `Webhook` object (external payload, not a project DTO) | Raw `String` `"OK"` (NOT wrapped in ApiResponse) | Global default (authenticated) — **likely a bug/gap**: PayOS calls this server-to-server and probably cannot supply a JWT; verify with backend team whether this route needs to be added to the public matcher list | PayOS payment gateway webhook callback (updates top-up status) |
+| POST | `/webhook` | PayOS SDK `Webhook` object (external payload, not a project DTO) | Raw `String` `"OK"` (NOT wrapped in ApiResponse) | `permitAll()` (explicit matcher in `SecurityConfig`) | PayOS payment gateway webhook callback (updates order payment status) |
 
 ## 14. Product — `product/controller/CategoryController.java`
 Base path: `/api/product-categories` (note: **no `/v1` prefix**, inconsistent with the rest of the API)
@@ -178,7 +158,7 @@ Base path: `/api/products` (note: **no `/v1` prefix**)
 
 | Method | Path | Request Body / Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| POST | `` | `ProductUpsertRequest{sku, name, description?, categoryId?, imgUrl?, discountPercent?, storageGuide?, minStock?, maxStock?, status?, brand?, combo?, units: ProductUnitRequest[]}` where `ProductUnitRequest{unitId?, unitName, conversionFactor, base, sale?, sellingPrice, status?}` | `ProductResponse{productId, sku, name, description, categoryId, imgUrl, discountPercent, storageGuide, minStock, maxStock, stockQuantity, status(ACTIVE\|INACTIVE\|DISCONTINUE), brand, combo, createdAt, updatedAt, units: ProductUnitResponse[]}` (201) | Global default | Create product |
+| POST | `` | `ProductUpsertRequest{sku, name, description?, categoryId?, imgUrl?, discountPercent?, storageGuide?, minStock?, maxStock?, status?, brand?, combo?, units: ProductUnitRequest[]}` where `ProductUnitRequest{unitId?, unitName(≤100), conversionFactor(≥0.01), base, sale?, sellingPrice(≥0), status?, weightGram?(1-1,000,000)}` | `ProductResponse{productId, sku, name, description, categoryId, imgUrl, discountPercent, storageGuide, minStock, maxStock, stockQuantity, status(ACTIVE\|INACTIVE\|DISCONTINUE), brand, combo, createdAt, updatedAt, units: ProductUnitResponse[]{unitId, unitName, conversionFactor, base, sale, sellingPrice, status, weightGram}}` (201) | Global default | Create product |
 | PUT | `/{productId}` | `ProductUpsertRequest` | `ProductResponse` | Global default | Update product |
 | GET | `/{productId}` | path `productId` | `ProductResponse` | Global default | Get product |
 | GET | `` | query `categoryId?`, `brand?`, `Pageable` | `Page<ProductResponse>` | Global default | List/search products |
@@ -192,8 +172,8 @@ Base path: `/api/v1/recipes`
 
 | Method | Path | Request Body / Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| GET | `/{recipeId}` | path `recipeId` | `RecipeResponse{id, userId, categoryId, title, description, videoId, videoUrl, imageIds, imageUrls, difficulty(EASY\|MEDIUM\|HARD), prepTimeMinutes, cookTimeMinutes, servings, recipeStatus(DRAFT\|PUBLISHED\|HIDDEN), createdAt, tools: ToolResponse[], ingredients: IngredientResponse[], steps: RecipeStepResponse[]}` | Global default | Get recipe detail (with nested tools/ingredients/steps) |
-| POST | `` | `RecipeRequest{categoryId?, title, description?, videoId?, imageIds?, difficulty?, prepTimeMinutes?, cookTimeMinutes?, servings?, recipeStatus?, tools: ToolEmbeddedRequest[]{name}, ingredients: IngredientEmbeddedRequest[]{name, unit, quantity}, steps: RecipeStepEmbeddedRequest[]{stepNumber, instruction, imageIds}}` | `RecipeResponse` | Global default | Create recipe with nested tools/ingredients/steps in one call |
+| GET | `/{recipeId}` | path `recipeId` | `RecipeResponse{id, userId, categoryId, title, description, videoId, videoUrl, imageIds, imageUrls, difficulty(EASY\|MEDIUM\|HARD), prepTimeMinutes, cookTimeMinutes, servings, averageRating, recipeStatus(DRAFT\|PUBLISHED\|HIDDEN), createdAt, tools: ToolResponse[], ingredients: IngredientResponse[], steps: RecipeStepResponse[]}` | Global default | Get recipe detail (with nested tools/ingredients/steps) |
+| POST | `` | `RecipeRequest{categoryId?, title*, description?, videoId?, imageIds?, difficulty*, prepTimeMinutes*, cookTimeMinutes*, servings*, recipeStatus*, tools: ToolEmbeddedRequest[]{name}, ingredients: IngredientEmbeddedRequest[]{name, unit, quantity}, steps: RecipeStepEmbeddedRequest[]{stepNumber, instruction, imageIds}}` (`*` = `@NotNull`) | `RecipeResponse` | Global default | Create recipe with nested tools/ingredients/steps in one call |
 | PUT | `/{recipeId}` | `RecipeRequest` | `RecipeResponse` | Global default | Update recipe (full replace of nested lists) |
 | DELETE | `/{recipeId}` | — | `String` `"Deleted"` | Global default | Delete recipe |
 | GET | `/search` | query `userId?`, `categoryId?`, `search?`, `difficulty?`, `recipeStatus?`, `Pageable` (default sort createdAt desc) | `PageResponse<RecipeResponse>` where `PageResponse<T>{content, totalElements, totalPages, currentPage}` | Global default | Search/filter recipes |
@@ -230,7 +210,7 @@ Base path: `/api/v1/recipe-steps`
 | GET | `/{recipeStepId}` | path | `RecipeStepResponse` | Global default | Get step |
 | GET | `/recipe/{recipeId}` | path `recipeId`; query `search?`, `Pageable` | `PageResponse<RecipeStepResponse>` | Global default | List steps for a recipe |
 | POST | `` | `RecipeStepRequest{recipeId, stepNumber, instruction, imageIds}` | `RecipeStepResponse` | Global default | Create step |
-| PUT | `/{recipeStepId}` | `RecipeStepRequest` | `RecipeStepResponse` | Global default | Update step |
+| PUT | `/{recipeStepId}` | `RecipeStepEmbeddedRequest{stepNumber, instruction, imageIds?}` (no `recipeId` — differs from POST) | `RecipeStepResponse` | Global default | Update step |
 | DELETE | `/{recipeStepId}` | — | `String` `"Deleted"` | Global default | Delete step |
 
 ## 20. Recipe — `recipe/controller/ToolController.java`
@@ -250,7 +230,7 @@ Base path: `/api/v1/recipe-comments`
 
 | Method | Path | Request/Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| GET | `` | query `search?`, `Pageable` (default sort createdAt desc) | `PageResponse<RecipeCommentResponse{id, recipeId, userId, content, parentId, createdAt, updatedAt}>` | Global default | List all comments |
+| GET | `` | query `search?`, `Pageable` (default sort createdAt desc) | `PageResponse<RecipeCommentResponse{id, recipeId, userId, user: {id, avatar_url, full_name}, content, parentId, createdAt, updatedAt}>` (note snake_case keys inside `user`) | Global default | List all comments |
 | GET | `/{commentId}` | path | `RecipeCommentResponse` | Global default | Get comment |
 | GET | `/recipe/{recipeId}` | path `recipeId`; query `search?`, `Pageable` | `PageResponse<RecipeCommentResponse>` | Global default | Comments for a recipe |
 | GET | `/user/{userId}` | path `userId`; query `search?`, `Pageable` | `PageResponse<RecipeCommentResponse>` | Global default | Comments by a user |
@@ -285,13 +265,14 @@ Base path: `/api/v1/recipe-bookmarks`
 | PUT | `/{recipeBookmarkId}` | `RecipeBookmarkRequest{recipeId}` | `RecipeBookmarkResponse` | Global default | Update bookmark |
 | DELETE | `/{recipeBookmarkId}` | — | `String` `"Deleted"` | Global default | Remove bookmark |
 
-## 24. Recipe — `recipe/controller/MediaController.java`
+## 24. Media — `media/controller/MediaController.java` (moved out of `recipe/`)
 Base path: `/api/v1/media`
 
 | Method | Path | Request Body (multipart) | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| POST | `/images` | form field `file` (MultipartFile) | `MediaResponse{id, url, type(IMAGE\|VIDEO), status(TEMP\|ATTACHED)}` | Global default | Upload image, creates media record in TEMP status |
-| POST | `/videos` | form field `file` (MultipartFile) | `MediaResponse` | Global default | Upload video |
+| POST | `/images` | form field **`files`** (repeatable, `List<MultipartFile>`) | `List<MediaResponse{id, url, type(IMAGE\|VIDEO), status(TEMP\|ATTACHED\|DELETING)}>` | Global default | Upload one or many images (TEMP status) — **changed**: was single `file` → single `MediaResponse` |
+| POST | `/videos` | form field `file` (single) | `MediaResponse` | Global default | Upload video |
+| DELETE | `/{id}` | path `id` | `MediaResponse` | Global default | Delete an uploaded image (new) |
 
 ## 25. Order — `order/controller/CustomerOrderController.java`
 Base path: `/api/v1/orders`
@@ -325,7 +306,7 @@ Auth note: **no `@PreAuthorize` at all**, class or method level — falls straig
 
 | Method | Path | Request Body | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| POST | `/orders/{orderId}/payos-link` | path `orderId` | `PayosLinkResponse{paymentId, checkoutUrl}` | Global default (authenticated, no role restriction) | Create a PayOS checkout link for paying an order (distinct from the wallet-level `payment/WalletController`/`TopUpController`/`PayoutController` already documented in sections 10-13) |
+| POST | `/orders/{orderId}/payos-link` | path `orderId` | `PayosLinkResponse{paymentId, checkoutUrl}` | Global default (authenticated, no role restriction) | Create a PayOS checkout link for paying an order (the old wallet / top-up / payout flow no longer exists — see the note at sections 10-12) |
 
 ## 28. Warehouse — `warehouse/controller/SupplierController.java`
 Base path: `/api/suppliers` (note: **no `/v1` prefix**, and no `/api/v1/suppliers` alias either — inconsistent with the rest of the API, same pattern as `ProductController`/`CategoryController` in section 14-15)
@@ -345,6 +326,7 @@ Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
 
 | Method | Path | Request Body / Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
+| GET | `/available` | query `productId` | `AvailableInventoryResponse{productId, availableQuantity}` | Global default | Sellable quantity for a product (new; reservation logic was removed in PR #42) |
 | GET | `/lots` | query `productId` | `List<StockLot>` — **raw JPA entity** (`lotId, productId, stockInNoteId, lotCode, initialQuantity, currentQuantity, unitCost, expiryDate, status(STORAGE\|EXPIRED\|CANCELED\|EMPTY), createdAt`), not a DTO | Global default | List stock lots for a product, ordered by expiry then created date |
 | GET | `/low-stock` | — | `List<ProductResponse>` (same shape as section 15's `ProductResponse`) | Global default | List products currently below `minStock` |
 | GET | `/expiring-lots` | query `withinDays=30` (0-3650) | `List<StockLot>` — raw entity | Global default | Lots with status `STORAGE` expiring within N days |
@@ -453,23 +435,94 @@ Auth note: class-level `@PreAuthorize("hasAnyRole('MANAGER', 'STAFF')")`.
 |---|---|---|---|---|---|
 | GET | `` | path `customerId` | `List<CustomerAddressResponse>` | `hasAnyRole('MANAGER','STAFF')` | Staff view of a given customer's saved addresses (read-only; no create/update/delete exposed to staff) |
 
+## 40. Warehouse — `warehouse/controller/SupplierPaymentController.java` (new)
+Base path: `/api/suppliers/{supplierId}/payments` (no `/v1`). Auth: none beyond global default (any authenticated role).
+
+| Method | Path | Request Body / Query | Response Body | Purpose |
+|---|---|---|---|---|
+| POST | `` | `SupplierPaymentCreateRequest{amount(≥0.01, 2dp), details: [{stockInNoteId, amount(≥0.01)}]}` (`details` non-empty) | `SupplierPaymentDetailResponse{payment: SupplierPaymentResponse{id, code, supplierId, amount, createdAt, createdBy}, details: [{id, stockInNoteId, stockInNoteCode, amount}]}` (201) | Pay down supplier debt, allocating the amount across stock-in notes |
+| GET | `` | `Pageable` (default `size=20, sort=createdAt DESC`) | `Page<SupplierPaymentResponse>` | List payments to a supplier |
+| GET | `/{paymentId}` | path `supplierId, paymentId` | `SupplierPaymentDetailResponse` | One payment with its allocations |
+
+Business rules (from BE `API_DOCUMENTATION.md`): `sum(details.amount)` must equal `amount` exactly (400 otherwise); each `stockInNoteId` may appear once per request; every note must be `COMPLETED` and belong to that supplier (404 otherwise); an allocation larger than the note's remaining `debtAmount` → 409. When `debtAmount` reaches 0 the note's `paymentStatus` becomes `PAID`, otherwise `PARTIAL`. The BE team's Vietnamese `API_DOCUMENTATION.md` (Product + Warehouse + Supplier, with per-endpoint error codes) sits next to this file and stays authoritative for those modules.
+
+## 41. Quote — `quote/controller/CustomerRequestQuoteController.java` (new)
+Base path: `/api/v1/request-quotes`. Auth: class-level `hasRole('CUSTOMER')`.
+
+| Method | Path | Request Body / Query | Response Body | Purpose |
+|---|---|---|---|---|
+| POST | `` | `RequestQuoteRequest{contactPhone(≤20), contactName?(≤150), content?(≤1000), items: [{productUnitId, quantity(≥1)}]}` (items non-empty) | `RequestQuoteResponse` | Create a wholesale quote request |
+| GET | `/me` | query `status?`, `page=0`, `size=20` | `Page<RequestQuoteSummaryResponse>` (createdAt desc) | List own requests |
+| GET | `/{id}` | path `id` | `RequestQuoteResponse` | Own request detail |
+| PUT | `/{id}` | `RequestQuoteRequest` | `RequestQuoteResponse` | Edit own request (only while `PENDING`) |
+| PATCH | `/{id}/cancel` | — | `RequestQuoteResponse` | Cancel own request (from `PENDING`/`IN_PROGRESS`) |
+
+## 42. Quote — `quote/controller/StaffRequestQuoteController.java` (new)
+Base path: `/api/v1/staff/request-quotes`. Auth: class-level `hasAnyRole('STAFF','MANAGER')`.
+
+| Method | Path | Request Body / Query | Response Body | Purpose |
+|---|---|---|---|---|
+| GET | `` | query `status?`, `page=0`, `size=20` | `Page<RequestQuoteSummaryResponse>` (createdAt desc) | List all requests |
+| GET | `/{id}` | path `id` | `RequestQuoteResponse` | Detail |
+| PATCH | `/{id}/claim` | — | `RequestQuoteResponse` | `PENDING → IN_PROGRESS`, records `handledBy`; 409 if already claimed |
+| PATCH | `/{id}/ordered` | `MarkOrderedRequest{resultNote?(≤500)}` (body optional) | `RequestQuoteResponse` | `IN_PROGRESS → ORDERED`. Service receives an `isManager` flag (manager can presumably act on requests claimed by others) |
+| PATCH | `/{id}/reject` | `RejectRequestQuoteRequest{reason(required, ≤500)}` | `RequestQuoteResponse` | Reject (from `PENDING`/`IN_PROGRESS`), same `isManager` flag |
+
+Shared types:
+- `RequestQuoteStatus` = `PENDING | IN_PROGRESS | ORDERED | REJECTED | CANCELLED`. Transitions: `PENDING→{IN_PROGRESS,REJECTED,CANCELLED}`, `IN_PROGRESS→{ORDERED,REJECTED,CANCELLED}`; the rest are terminal.
+- `RequestQuoteSummaryResponse{id, customerId, contactPhone, contactName, status, itemCount, handledBy, createdAt}`
+- `RequestQuoteResponse{id, customerId, contactPhone, contactName, content, status, handledBy, handledAt, rejectReason, resultNote, createdAt, items: [{productUnitId, productId, productName, sku, unitName, quantity}]}`
+- Staff/manager get notifications with `refType=REQUEST_QUOTE` (see section 9).
+
+## 43. Customer — `customer/controller/AdminCustomerController.java` (new)
+Base path: `/api/v1/admin/customers`. Auth: `ROLE_ADMIN` (URL-level).
+
+| Method | Path | Request | Response Body | Purpose |
+|---|---|---|---|---|
+| GET | `` | — | `List<AdminCustomerResponse{customerId, userId, fullName, email, status(ACTIVE\|BLOCKED\|INACTIVE), phone, address, dateOfBirth, gender, avatarUrl, skillLevel, emailVerified, createdAt, updatedAt}>` (no paging) | List all customers — closes the old "no endpoint lists CUSTOMER accounts" gap. Still no way to list `ADMIN` accounts or to change a customer's status |
+
+## 44. Customer — `customer/controller/CustomerPublicProfileController.java` (new)
+Base path: `/api/v1/customers`. Auth: global default (any authenticated role; `/customers/me/**` is the only CUSTOMER-gated sub-path).
+
+| Method | Path | Request | Response Body | Purpose |
+|---|---|---|---|---|
+| GET | `/{userId}` | path `userId` (**user** id, not customer id) | `CustomerPublicProfileResponse{userId, customerId, fullName, avatarUrl, skillLevel, gender, dateOfBirth, hobbies: HobbyResponse[]}` | Public-facing customer profile (e.g. next to a comment/rating) |
+
+## 45. Recipe interactions & recommendations (new)
+
+`recipe/controller/RecipeInteractionController.java` — base `/api/v1/customers/me/interaction-history` (CUSTOMER via `/customers/me/**` matcher):
+
+| Method | Path | Request / Query | Response Body | Purpose |
+|---|---|---|---|---|
+| GET | `` | query `type?(VIEW\|BOOKMARK\|RATING\|SEARCH)`, `Pageable` (default `size=20, sort=occurredAt DESC`) | `PageResponse<RecipeInteractionResponse{id, type, recipeId, recipeTitle, ratingScore, recommId, searchQuery, source(DIRECT\|RECOMMENDATION\|SEARCH\|OTHER), occurredAt}>` | Own interaction history |
+| POST | `/views/{recipeId}` | query `source=DIRECT`, `recommId?(≤100)` | `String` (`"View recorded"`) | Record a recipe view (feeds Recombee) |
+
+`recommendation/controller/RecipeRecommendationController.java` — base `/api/v1/recommendations` (`hasRole('CUSTOMER')` URL-level):
+
+| Method | Path | Request / Query | Response Body | Purpose |
+|---|---|---|---|---|
+| GET | `/recipes` | query `count=10` (1-20) | `RecipeRecommendationResponse{source, recommId, recipes: RecipeResponse[]}` | Personalised recipe recommendations (Recombee). Pass `recommId` back on `POST /views/{recipeId}` |
+
 ---
 
 ## Notes / anomalies to flag for frontend planning
 
 1. **Inconsistent prefixes**: `product/controller/CategoryController` uses `/api/product-categories` and `product/controller/ProductController` uses `/api/products` — both missing the `/v1` segment that every other module uses. Confirm with backend before wiring these up, in case it's a bug that gets fixed.
-2. **PayoutController returns raw `PayoutResponse`**, not wrapped in `ApiResponse<T>` — different shape from almost everything else in the API. Same for `ProductController.comboStock` (`BigDecimal` raw) and `setComboItems` (echoes the request type, not a dedicated response DTO).
-3. **PayoutController approve/reject have `@PreAuthorize("hasRole('ADMIN')")` commented out** with a `// TODO` — currently reachable by any authenticated user. Worth confirming before building the admin payout UI around it, since behavior may change.
-4. **PayOSWebhookController** (`/api/v1/payos/webhook`) is not in the public-endpoint allowlist in `SecurityConfig`, meaning the global `anyRequest().authenticated()` rule would apply and PayOS's own server call would be rejected without a Bearer token — likely a bug, not something for FE to call directly regardless (it's a payment-gateway-to-backend callback).
+2. `ProductController.comboStock` returns a raw `BigDecimal` (inside `ApiResponse`) and `setComboItems` echoes the request type rather than a dedicated response DTO. (The old `PayoutController` raw-response note was dropped — that controller no longer exists.)
+3. **Removed**: Wallet / TopUp / Payout controllers (old sections 10-12) are gone from the BE. Any FE service built against them (`walletService`, `topUpService`, `payoutService`) has no backend.
+4. ~~PayOS webhook not public~~ — **resolved**: `/api/v1/payos/webhook` is in the `permitAll()` list. It is a gateway-to-backend callback; FE never calls it.
 5. **`/api/v1/notifications/**`** is `permitAll()` at the Spring Security filter-chain level, but every controller method is separately annotated `@PreAuthorize("isAuthenticated()")`, so in practice the frontend still needs a valid Bearer token to get anything but a 401/403 from the method-security layer.
 6. **Pagination**: most `recipe/*` list endpoints use a custom `PageResponse<T>{content, totalElements, totalPages, currentPage}`. Other modules (expense, notification, product) use Spring's native `Page<T>` (has more fields: `content, totalElements, totalPages, number, size, ...`). Frontend typing should distinguish these two page-wrapper shapes per endpoint.
 7. Delete endpoints across the `recipe/*` module return a bare `String` `"Deleted"` wrapped in `ApiResponse<String>`, not `Void`.
-8. **`PayOSWebhookController`'s gap appears fixed**: the current `SecurityConfig` *does* list `.requestMatchers("/api/v1/payos/webhook").permitAll()`, which contradicts anomaly 4 above (written when it was missing). Treat anomaly 4 as resolved/stale and confirm with backend before relying on either version — this also means anomaly 9 below (the Goship webhook) is the live instance of that same class of bug, not PayOS.
+8. Anomaly 4 is confirmed fixed (re-verified 2026-11-04). Anomaly 9 (Goship webhook) is the live instance of that same class of bug.
 9. **`ShipmentWebhookController` (`POST /api/v1/webhooks/goship`) is a PayOS-style external gap, currently unfixed**: it has no `@PreAuthorize` and is **not** in `SecurityConfig`'s `permitAll()` matcher list, so it falls under `anyRequest().authenticated()`. Goship's own server-to-server callback almost certainly cannot supply a Bearer JWT, meaning this webhook is likely unreachable in production exactly like the old `PayOSWebhookController` bug — flag for backend before building anything that depends on shipment-status push updates.
 10. **The entire `warehouse/*` module (`SupplierController`, `InventoryController`, `StockInController`, `StockOutController`, `StocktakeController`) has zero `@PreAuthorize` annotations**, class- or method-level, and none of their base paths (`/api/suppliers`, `/api/warehouse/inventory`, `/api/warehouse/stock-in`, `/api/warehouse/stock-out`, `/api/warehouse/stocktakes`) appear in `SecurityConfig`'s matcher list. Every endpoint there is reachable by **any authenticated role**, including `CUSTOMER` — unlike the analogous `expense/*` and `receipt/*` modules which restrict to `MANAGER`/`STAFF`. Confirm whether this is intentional before exposing warehouse screens to non-staff roles.
 11. **Inconsistent prefixes, part 2**: `SupplierController` (`/api/suppliers`) and all four warehouse note/inventory controllers (`/api/warehouse/**`) omit the `/v1` segment, joining `ProductController`/`CategoryController` (anomaly 1) in that inconsistency.
 12. **Warehouse responses leak raw JPA entities** instead of DTOs: `InventoryController` returns `List<StockLot>` directly; `StockInController`/`StockOutController`/`StocktakeController` return `StockInNote`/`StockOutNote`/`StocktakeNote` (and their nested `StockInItem`/`StockOutItem`/`StocktakeItem`) directly, wrapped only in `ApiResponse<T>`. These are Hibernate `@Entity` classes with JPA annotations and lazy-loaded fields — serializing them risks leaking internal column names/DB enum types and `LazyInitializationException`s depending on fetch strategy. Frontend should treat their field shapes as unstable/implementation-detail compared to the hand-written DTOs used everywhere else in this doc.
 13. **`ReceiptVoucherController.getAll` has a malformed default**: `@RequestParam(defaultValue = " 0") int page` — the default literal is the string `" 0"` (leading space), not `"0"`. Spring's `Integer` conversion via `Integer.valueOf`/`parseInt` rejects leading whitespace, so a request that omits the `page` query parameter entirely will likely throw a 400/500 instead of defaulting to page 0. Frontend should always pass `page` explicitly on this endpoint as a workaround until fixed.
-14. **No blanket `/api/v1/staff/**` rule exists in `SecurityConfig`.** Staff-role protection for `StaffOrderController` (`/api/v1/staff/orders`), `StaffShipmentController` (`/api/v1/staff/orders/{orderId}/shipment`), and `StaffCustomerAddressController` (`/api/v1/staff/customers/{customerId}/addresses`) relies entirely on each controller's own class-level `@PreAuthorize("hasAnyRole('MANAGER','STAFF')")`, not a URL-pattern matcher. Any future endpoint added under `/api/v1/staff/**` without its own `@PreAuthorize` would silently fall through to `anyRequest().authenticated()` — reachable by any authenticated role, not just staff/manager.
+14. **No blanket `/api/v1/staff/**` rule exists in `SecurityConfig`.** Staff-role protection for `StaffRequestQuoteController` (`/api/v1/staff/request-quotes`), `StaffOrderController` (`/api/v1/staff/orders`), `StaffShipmentController` (`/api/v1/staff/orders/{orderId}/shipment`), and `StaffCustomerAddressController` (`/api/v1/staff/customers/{customerId}/addresses`) relies entirely on each controller's own class-level `@PreAuthorize("hasAnyRole('MANAGER','STAFF')")`, not a URL-pattern matcher. Any future endpoint added under `/api/v1/staff/**` without its own `@PreAuthorize` would silently fall through to `anyRequest().authenticated()` — reachable by any authenticated role, not just staff/manager.
 15. **`PaymentController` (`POST /api/v1/payments/orders/{orderId}/payos-link`) has no `@PreAuthorize` at all** (class or method level) and its base path isn't in the `SecurityConfig` matcher list either, so it's reachable by any authenticated user regardless of role; whether the caller actually owns `orderId` is enforced (if at all) only inside `PaymentService.createPayosLink`, not at the security layer. Contrast with `CustomerOrderController`/`StaffOrderController`, which both gate by role at the controller level.
 16. **Pagination shape split, part 2**: the new `order/*` controllers (`CustomerOrderController`, `StaffOrderController`) build `PageRequest` manually from raw `page`/`size` int query params (not a bound `Pageable`) and return Spring's native `Page<T>` — consistent with the `Page<T>` family noted in existing anomaly 6, as do `warehouse/*` and `receipt/receipt-vouchers`. None of the newly documented controllers use the `recipe/*` module's custom `PageResponse<T>` shape.
+17. **Re-verification 2026-11-04 — what changed since the previous revision**: (a) new controllers: `SupplierPaymentController`, `CustomerRequestQuoteController`, `StaffRequestQuoteController`, `AdminCustomerController`, `CustomerPublicProfileController`, `RecipeInteractionController`, `RecipeRecommendationController` (sections 40-45); (b) removed: Wallet/TopUp/Payout (10-12); (c) changed: `POST /media/images` now takes multipart `files[]` and returns a list, `DELETE /media/{id}` added, `MediaStatus` gained `DELETING`; `RecipeResponse.averageRating`; `RecipeRequest` fields `difficulty/prepTimeMinutes/cookTimeMinutes/servings/recipeStatus` are now required; `PUT /recipe-steps/{id}` body has no `recipeId`; comments carry `user{id, avatar_url, full_name}`; `ProductUnit*` gained `weightGram`; `GET /admin/accounts` accepts `?status=`; `GET /warehouse/inventory/available`; `NotificationRefType` gained `REQUEST_QUOTE`.
+18. **Warehouse entity shapes** (raw JPA, still leaked): `StockInItem{itemId, noteId, productId, unitId, quantity, conversionFactor, unitPrice, totalPrice, expiryDate}`, `StockOutItem{itemId, noteId, productId, lotId, unitId, quantity, unitPrice, totalPrice}`, `StocktakeItem{itemId, noteId, productId, lotId, systemQuantity, actualQuantity, diffQuantity, unitCost, costAmount, reason, note, createdAt}`. `NoteStatusRequest{status}` exists as a DTO but no controller uses it.
+19. **Role-gap summary for Staff/Manager UI**: only `expense/*`, `receipt/*` (category writes are MANAGER-only), `order/staff`, `quote/staff`, `shipment/staff`, `customers/staff`, `shipping`, `carts` carry role checks. `products`, `product-categories`, `suppliers`, `suppliers/{id}/payments` and all of `warehouse/*` are open to any authenticated user (including CUSTOMER).

@@ -26,7 +26,7 @@ export default function Dashboard() {
   if (!user) return null;
 
   const RoleDashboard = DASHBOARD_BY_ROLE[user.role];
-  if (!RoleDashboard) return <Navigate to={ROUTES.login} replace />;
+  if (!RoleDashboard) return <Navigate to={ROUTES.customerNotice} replace />;
 
   return (
     <div className="flex flex-col gap-6">

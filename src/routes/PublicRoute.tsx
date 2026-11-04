@@ -8,10 +8,14 @@ import { ROUTES } from "@/config/routes";
  * seeing the auth forms again.
  */
 export function PublicRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return null;
+  }
+
+  if (isAuthenticated && user?.role === "CUSTOMER") {
+    return <Navigate to={ROUTES.customerNotice} replace />;
   }
 
   if (isAuthenticated) {
