@@ -58,12 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return loggedInUser;
   }, []);
 
-  const loginWithGoogle = useCallback(async () => {
-    const googleUser = await authService.loginWithGoogle();
-    setUser(googleUser);
-    return googleUser;
-  }, []);
-
   const register = useCallback((payload: RegisterPayload) => authService.register(payload), []);
 
   const verifyEmail = useCallback((code: string) => authService.verifyEmail(code), []);
@@ -106,7 +100,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: user !== null,
       isLoading,
       login,
-      loginWithGoogle,
       register,
       verifyEmail,
       resendVerificationCode: authService.resendVerificationCode,
@@ -122,7 +115,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       login,
-      loginWithGoogle,
       register,
       verifyEmail,
       completeOnboarding,
