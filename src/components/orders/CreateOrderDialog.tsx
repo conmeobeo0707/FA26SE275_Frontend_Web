@@ -19,10 +19,19 @@ import { formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { shippingService } from "@/services/shippingService"
 import { staffCustomerAddressService } from "@/services/staffCustomerAddressService"
+import { staffCustomerService } from "@/services/staffCustomerService"
 import { staffOrderService } from "@/services/staffOrderService"
-import type { ApiCustomerAddress, ApiOrder, ApiOrderPaymentMethod, ApiProduct, ApiShippingRate } from "@/types"
+import type {
+  ApiCustomerAddress,
+  ApiOrder,
+  ApiOrderPaymentMethod,
+  ApiProduct,
+  ApiRequestQuoteItem,
+  ApiShippingRate,
+  StaffCustomerSummaryResponse,
+} from "@/types"
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PHONE_RE = /^[+0-9][0-9\s]{6,14}$/
 const NOTE_MAX = 500
 
 interface Line {
@@ -32,22 +41,42 @@ interface Line {
   quantity: string
 }
 
+interface SelectedCustomer {
+  customerId: string
+  fullName: string
+  phone: string
+}
+
+/** Prefill source when opening the dialog from an already-claimed wholesale quote. */
+export interface CreateOrderInitialQuote {
+  customerId: string
+  contactName: string | null
+  contactPhone: string
+  items: ApiRequestQuoteItem[]
+}
+
 interface CreateOrderDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (order: ApiOrder) => void
+  initialQuote?: CreateOrderInitialQuote | null
 }
 
 let lineKey = 0
 const newLine = (): Line => ({ key: ++lineKey, productId: "", unitId: "", quantity: "1" })
+const lineFromQuoteItem = (item: ApiRequestQuoteItem): Line => ({
+  key: ++lineKey,
+  productId: item.productId,
+  unitId: item.productUnitId,
+  quantity: String(item.quantity),
+})
 
-/**
- * Staff/manager creates an order on behalf of a customer (`POST /api/v1/staff/orders`).
- * The backend has no staff-facing customer search, so the customer is identified by id.
- */
-export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrderDialogProps) {
+/** Staff/manager creates an order on behalf of a customer (`POST /api/v1/staff/orders`). */
+export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote }: CreateOrderDialogProps) {
   const [products, setProducts] = useState<ApiProduct[]>([])
-  const [customerId, setCustomerId] = useState("")
+  const [customerQuery, setCustomerQuery] = useState("")
+  const [customerResults, setCustomerResults] = useState<StaffCustomerSummaryResponse[] | null>(null)
+  const [selectedCustomer, setSelectedCustomer] = useState<SelectedCustomer | null>(null)
   const [addresses, setAddresses] = useState<ApiCustomerAddress[] | null>(null)
   const [addressId, setAddressId] = useState("")
   const [lines, setLines] = useState<Line[]>([newLine()])
@@ -57,6 +86,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
   const [rates, setRates] = useState<ApiShippingRate[]>([])
   const [rateId, setRateId] = useState("")
 
+  const [isSearchingCustomers, setIsSearchingCustomers] = useState(false)
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false)
   const [isLoadingRates, setIsLoadingRates] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -70,8 +100,22 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
       .catch(() => setError("Không tải được danh sách sản phẩm."))
   }, [open])
 
+  useEffect(() => {
+    if (!open || !initialQuote) return
+    setSelectedCustomer({
+      customerId: initialQuote.customerId,
+      fullName: initialQuote.contactName ?? "Khách đặt sỉ",
+      phone: initialQuote.contactPhone,
+    })
+    setLines(initialQuote.items.length > 0 ? initialQuote.items.map(lineFromQuoteItem) : [newLine()])
+    loadAddressesFor(initialQuote.customerId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialQuote])
+
   function reset() {
-    setCustomerId("")
+    setCustomerQuery("")
+    setCustomerResults(null)
+    setSelectedCustomer(null)
     setAddresses(null)
     setAddressId("")
     setLines([newLine()])
@@ -94,17 +138,30 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
     setRateId("")
   }
 
-  async function loadAddresses() {
-    if (!UUID_RE.test(customerId.trim())) {
-      setError("Mã khách hàng (customerId) không đúng định dạng UUID.")
-      return
-    }
+  async function searchCustomers() {
+    const q = customerQuery.trim()
+    if (!q) return setError("Nhập số điện thoại hoặc tên khách hàng để tìm.")
     setError(null)
-    setIsLoadingAddresses(true)
+    setIsSearchingCustomers(true)
+    setCustomerResults(null)
+    try {
+      const page = await staffCustomerService.search(PHONE_RE.test(q) ? { phone: q } : { keyword: q })
+      setCustomerResults(page.content)
+      if (page.content.length === 0) setError("Không tìm thấy khách hàng phù hợp.")
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không tìm được khách hàng."))
+    } finally {
+      setIsSearchingCustomers(false)
+    }
+  }
+
+  async function loadAddressesFor(customerId: string) {
+    setError(null)
     setAddressId("")
     invalidateRates()
+    setIsLoadingAddresses(true)
     try {
-      const list = await staffCustomerAddressService.list(customerId.trim())
+      const list = await staffCustomerAddressService.list(customerId)
       setAddresses(list)
       const preferred = list.find((a) => a.defaultAddress) ?? list[0]
       if (preferred) setAddressId(preferred.id)
@@ -115,6 +172,20 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
     } finally {
       setIsLoadingAddresses(false)
     }
+  }
+
+  function selectCustomer(customer: StaffCustomerSummaryResponse) {
+    setSelectedCustomer({ customerId: customer.customerId, fullName: customer.fullName, phone: customer.phone })
+    setCustomerResults(null)
+    loadAddressesFor(customer.customerId)
+  }
+
+  function changeCustomer() {
+    setSelectedCustomer(null)
+    setCustomerResults(null)
+    setAddresses(null)
+    setAddressId("")
+    invalidateRates()
   }
 
   const address = addresses?.find((a) => a.id === addressId)
@@ -194,7 +265,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
   const rate = rates.find((r) => r.id === rateId)
 
   async function handleSubmit() {
-    if (!UUID_RE.test(customerId.trim())) return setError("Mã khách hàng (customerId) không đúng định dạng UUID.")
+    if (!selectedCustomer) return setError("Hãy tìm và chọn khách hàng.")
     if (!address) return setError("Hãy chọn địa chỉ giao hàng.")
     const itemsError = validateItems()
     if (itemsError) return setError(itemsError)
@@ -209,7 +280,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
     setError(null)
     try {
       const created = await staffOrderService.create({
-        customerId: customerId.trim(),
+        customerId: selectedCustomer.customerId,
         discountPercent: discountNumber || undefined,
         order: {
           paymentMethod,
@@ -251,23 +322,49 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated }: CreateOrder
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="co-customer">Mã khách hàng (customerId)</Label>
-            <div className="flex gap-2">
-              <Input
-                id="co-customer"
-                placeholder="UUID của khách hàng"
-                value={customerId}
-                onChange={(e) => {
-                  setCustomerId(e.target.value)
-                  setAddresses(null)
-                  setAddressId("")
-                  invalidateRates()
-                }}
-              />
-              <Button type="button" variant="outline" disabled={isLoadingAddresses} onClick={loadAddresses}>
-                Tải địa chỉ
-              </Button>
-            </div>
+            <Label htmlFor="co-customer">Khách hàng</Label>
+            {selectedCustomer ? (
+              <div className="flex items-center justify-between rounded-md border p-2 text-sm">
+                <span>
+                  {selectedCustomer.fullName} · {selectedCustomer.phone}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={changeCustomer} disabled={isLoadingAddresses}>
+                  Đổi khách
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  id="co-customer"
+                  placeholder="Số điện thoại hoặc tên khách hàng"
+                  value={customerQuery}
+                  onChange={(e) => setCustomerQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      searchCustomers()
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" disabled={isSearchingCustomers} onClick={searchCustomers}>
+                  Tìm khách
+                </Button>
+              </div>
+            )}
+            {customerResults && customerResults.length > 0 && (
+              <div className="flex flex-col gap-1 rounded-md border p-1">
+                {customerResults.map((c) => (
+                  <button
+                    key={c.customerId}
+                    type="button"
+                    className="rounded-sm px-2 py-1 text-left text-sm hover:bg-muted"
+                    onClick={() => selectCustomer(c)}
+                  >
+                    {c.fullName} · {c.phone}
+                  </button>
+                ))}
+              </div>
+            )}
             {addresses && addresses.length > 0 && (
               <Select
                 value={addressId}

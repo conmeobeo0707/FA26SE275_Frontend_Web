@@ -8,18 +8,18 @@ import { ROUTES } from "@/config/routes";
 const highlights = [
   {
     icon: Search,
-    title: "Ingredient-based search",
-    description: "Find recipes you can actually make from what's already in your pantry.",
+    title: "Tìm kiếm theo nguyên liệu",
+    description: "Tìm ngay những công thức bạn có thể làm với nguyên liệu đang có sẵn trong gian bếp.",
   },
   {
     icon: Sparkles,
-    title: "AI recommendations",
-    description: "Get personalized recipe and ingredient suggestions as you bake more.",
+    title: "Gợi ý thông minh từ AI",
+    description: "Nhận gợi ý công thức và nguyên liệu phù hợp với bạn, càng vào bếp nhiều càng chính xác.",
   },
   {
     icon: Users,
-    title: "A baking community",
-    description: "Share your own recipes, get feedback, and follow fellow bakers.",
+    title: "Cộng đồng yêu làm bánh",
+    description: "Chia sẻ công thức của riêng bạn, nhận góp ý và theo dõi những người làm bánh khác.",
   },
 ];
 
@@ -33,18 +33,18 @@ export default function Home() {
           <ChefHat className="h-8 w-8" />
         </div>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          The AI-driven recipe & ingredient marketplace for bakers
+          Sàn công thức & nguyên liệu làm bánh ứng dụng AI
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-balance text-muted-foreground sm:text-lg">
-          Discover recipes tailored to your ingredients, get AI-assisted guidance while you bake, and connect with
-          stores that supply exactly what your next bake needs.
+          Khám phá những công thức phù hợp với nguyên liệu bạn có, nhận hướng dẫn hỗ trợ bởi AI trong lúc vào bếp, và
+          kết nối với các cửa hàng cung cấp đúng thứ bạn cần cho lần làm bánh tiếp theo.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button size="lg" asChild>
-            <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.register}>Create manager account</Link>
+            <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.register}>Tạo tài khoản quản lý</Link>
           </Button>
           <Button size="lg" variant="outline" asChild>
-            <Link to={ROUTES.recipes}>Browse recipes</Link>
+            <Link to={ROUTES.recipes}>Khám phá công thức</Link>
           </Button>
         </div>
       </section>

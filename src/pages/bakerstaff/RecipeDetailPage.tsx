@@ -107,7 +107,7 @@ export default function RecipeDetailPage() {
         setCategoryName(category?.name ?? null)
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load recipe. Please try again.")
+        if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.")
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -130,7 +130,7 @@ export default function RecipeDetailPage() {
       setReplyText("")
       setReplyOpenFor(null)
     } catch {
-      setError("Failed to post reply. Please try again.")
+      setError("Không thể gửi phản hồi. Vui lòng thử lại.")
     }
   }
 
@@ -164,7 +164,7 @@ export default function RecipeDetailPage() {
       })
       setRecipe(updated)
     } catch {
-      setError("Failed to update recipe status. Please try again.")
+      setError("Không thể cập nhật trạng thái công thức. Vui lòng thử lại.")
     } finally {
       setToggleStatusOpen(false)
     }
@@ -175,7 +175,7 @@ export default function RecipeDetailPage() {
   if (!recipe) {
     return (
       <div className="py-16 text-center">
-        <p className="text-sm text-muted-foreground">{error ?? "Recipe not found."}</p>
+        <p className="text-sm text-muted-foreground">{error ?? "Không tìm thấy công thức."}</p>
         <Button variant="link" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
           Công thức của tôi
         </Button>
@@ -278,12 +278,12 @@ export default function RecipeDetailPage() {
               <div key={comment.id}>
                 <div className="flex items-start gap-3">
                   <Avatar size="sm">
-                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "User"} />
+                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "Người dùng"} />
                     <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <p className="font-bold">{comment.user?.full_name ?? `User ${comment.userId}`}</p>
+                      <p className="font-bold">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
                       <span className="text-xs text-muted-foreground">{new Date(comment.createdAt).toLocaleString("vi-VN")}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>
@@ -345,7 +345,7 @@ export default function RecipeDetailPage() {
               or reviewer display name attached to them. */}
           {ratings.slice(0, reviewsShown).map((rating) => (
             <div key={rating.id} className="flex items-center justify-between text-sm">
-              <p className="font-medium">User {rating.customerId}</p>
+              <p className="font-medium">Người dùng {rating.customerId}</p>
               <Stars rating={rating.score} />
             </div>
           ))}

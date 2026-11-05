@@ -20,8 +20,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
+import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { requestQuoteService } from "@/services/requestQuoteService"
-import type { ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
+import type { ApiOrder, ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
 
 const PAGE_SIZE = 20
 const TEXT_MAX = 500
@@ -49,7 +50,7 @@ const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
   { value: "CANCELLED", label: STATUS_LABEL.CANCELLED },
 ]
 
-type TextDialog = "ordered" | "reject" | null
+type TextDialog = "reject" | null
 
 /**
  * Wholesale quote requests (`/api/v1/staff/request-quotes`). Shared by Manager and Staff.
@@ -80,6 +81,8 @@ export default function RequestQuotesPage() {
   const [textDialog, setTextDialog] = useState<TextDialog>(null)
   const [text, setText] = useState("")
   const [textError, setTextError] = useState<string | null>(null)
+
+  const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false)
 
   const loadList = useCallback(async () => {
     setIsLoading(true)
@@ -153,7 +156,7 @@ export default function RequestQuotesPage() {
   async function handleSubmitText() {
     if (!quote || !textDialog) return
     const value = text.trim()
-    if (textDialog === "reject" && !value) {
+    if (!value) {
       setTextError("Vui lòng nhập lý do từ chối.")
       return
     }
@@ -164,10 +167,7 @@ export default function RequestQuotesPage() {
     setIsActing(true)
     setTextError(null)
     try {
-      const updated =
-        textDialog === "ordered"
-          ? await requestQuoteService.markOrdered(quote.id, value ? { resultNote: value } : undefined)
-          : await requestQuoteService.reject(quote.id, { reason: value })
+      const updated = await requestQuoteService.reject(quote.id, { reason: value })
       setQuote(updated)
       setTextDialog(null)
       await loadList()
@@ -180,6 +180,19 @@ export default function RequestQuotesPage() {
       )
     } finally {
       setIsActing(false)
+    }
+  }
+
+  /** Called after `CreateOrderDialog` creates the real order; links it back to the quote. */
+  async function handleOrderCreated(order: ApiOrder) {
+    if (!quote) return
+    setIsCreateOrderOpen(false)
+    try {
+      const updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
+      setQuote(updated)
+      await loadList()
+    } catch (e) {
+      setDetailError(getApiErrorMessage(e, "Đã tạo đơn nhưng không đánh dấu được yêu cầu là đã đặt hàng."))
     }
   }
 
@@ -340,7 +353,7 @@ export default function RequestQuotesPage() {
                 </Button>
               )}
               {quote.status === "IN_PROGRESS" && (
-                <Button disabled={isActing || !canActOnInProgress} onClick={() => openTextDialog("ordered")}>
+                <Button disabled={isActing || !canActOnInProgress} onClick={() => setIsCreateOrderOpen(true)}>
                   Đã tạo đơn
                 </Button>
               )}
@@ -352,17 +365,13 @@ export default function RequestQuotesPage() {
       <Dialog open={textDialog !== null} onOpenChange={(open) => !open && setTextDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{textDialog === "reject" ? "Từ chối yêu cầu" : "Đánh dấu đã tạo đơn"}</DialogTitle>
-            <DialogDescription>
-              {textDialog === "reject"
-                ? "Lý do từ chối là bắt buộc và sẽ được gửi tới khách hàng."
-                : "Ghi chú kết quả là tùy chọn (ví dụ mã đơn đã tạo)."}
-            </DialogDescription>
+            <DialogTitle>Từ chối yêu cầu</DialogTitle>
+            <DialogDescription>Lý do từ chối là bắt buộc và sẽ được gửi tới khách hàng.</DialogDescription>
           </DialogHeader>
           {textError && <p className="text-sm text-destructive">{textError}</p>}
           <Textarea
             maxLength={TEXT_MAX}
-            placeholder={textDialog === "reject" ? "Lý do từ chối (bắt buộc, tối đa 500 ký tự)" : "Ghi chú (tối đa 500 ký tự)"}
+            placeholder="Lý do từ chối (bắt buộc, tối đa 500 ký tự)"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -373,16 +382,26 @@ export default function RequestQuotesPage() {
             <Button variant="outline" disabled={isActing} onClick={() => setTextDialog(null)}>
               Đóng
             </Button>
-            <Button
-              variant={textDialog === "reject" ? "destructive" : "default"}
-              disabled={isActing}
-              onClick={handleSubmitText}
-            >
+            <Button variant="destructive" disabled={isActing} onClick={handleSubmitText}>
               Xác nhận
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {quote && (
+        <CreateOrderDialog
+          open={isCreateOrderOpen}
+          onOpenChange={setIsCreateOrderOpen}
+          onCreated={handleOrderCreated}
+          initialQuote={{
+            customerId: quote.customerId,
+            contactName: quote.contactName,
+            contactPhone: quote.contactPhone,
+            items: quote.items,
+          }}
+        />
+      )}
     </div>
   )
 }

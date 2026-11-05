@@ -134,7 +134,7 @@ export default function MyRecipesPage() {
         if (!cancelled) setRecipes(mapped)
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load recipes. Please try again.")
+        if (!cancelled) setError("Không thể tải danh sách công thức. Vui lòng thử lại.")
       })
 
     return () => {
@@ -176,7 +176,7 @@ export default function MyRecipesPage() {
         ),
       )
     } catch {
-      setError("Failed to update recipe status. Please try again.")
+      setError("Không thể cập nhật trạng thái công thức. Vui lòng thử lại.")
     }
   }
 
@@ -187,7 +187,7 @@ export default function MyRecipesPage() {
       await recipeApiService.remove(deleteTarget.id)
       setRecipes((current) => current.filter((item) => item.id !== deleteTarget.id))
     } catch {
-      setError("Failed to delete recipe. Please try again.")
+      setError("Không thể xóa công thức. Vui lòng thử lại.")
     } finally {
       setDeleteTarget(null)
     }

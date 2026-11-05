@@ -40,7 +40,7 @@ export default function Recipes() {
           setRecipes(page.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
         })
         .catch(() => {
-          if (!cancelled) setError("Failed to load recipes. Please try again.");
+          if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.");
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -56,8 +56,8 @@ export default function Recipes() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Recipes"
-        description="Browse recipes, or search by name or category to find what you can bake right now."
+        title="Công thức"
+        description="Khám phá công thức, hoặc tìm theo tên hay danh mục để biết bạn có thể làm món gì ngay bây giờ."
       />
 
       <div className="relative max-w-md">
@@ -65,7 +65,7 @@ export default function Recipes() {
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search by name or category…"
+          placeholder="Tìm theo tên hoặc danh mục…"
           className="pl-9"
         />
       </div>
@@ -85,7 +85,7 @@ export default function Recipes() {
           ))}
         </div>
       ) : !error ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">No recipes match your search.</p>
+        <p className="py-12 text-center text-sm text-muted-foreground">Không có công thức nào khớp với tìm kiếm của bạn.</p>
       ) : null}
     </div>
   );

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/breadcrumb";
 
 function toLabel(segment: string) {
-  if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Details";
+  if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Chi tiết";
   return segment
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -27,7 +27,7 @@ export function Breadcrumbs() {
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/dashboard">Dashboard</Link>
+            <Link to="/dashboard">Bảng điều khiển</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {segments

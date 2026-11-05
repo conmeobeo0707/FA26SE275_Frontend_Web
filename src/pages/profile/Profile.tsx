@@ -19,12 +19,12 @@ export default function Profile() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="My Profile"
+        title="Hồ sơ của tôi"
         actions={
           <Button asChild variant="outline">
             <Link to={ROUTES.editProfile}>
               <Pencil className="h-4 w-4" />
-              Edit profile
+              Chỉnh sửa hồ sơ
             </Link>
           </Button>
         }

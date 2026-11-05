@@ -68,10 +68,10 @@ const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: "Admin",
-  MANAGER: "Manager",
-  STAFF: "Staff",
-  BAKER_STAFF: "BakerStaff",
+  ADMIN: "Quản trị viên",
+  MANAGER: "Quản lý",
+  STAFF: "Nhân viên",
+  BAKER_STAFF: "Thợ làm bánh",
   CUSTOMER: "Khách hàng",
 }
 
@@ -206,10 +206,10 @@ export default function UserManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả vai trò</SelectItem>
-            <SelectItem value="ADMIN">Admin</SelectItem>
-            <SelectItem value="MANAGER">Manager</SelectItem>
-            <SelectItem value="STAFF">Staff</SelectItem>
-            <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+            <SelectItem value="ADMIN">Quản trị viên</SelectItem>
+            <SelectItem value="MANAGER">Quản lý</SelectItem>
+            <SelectItem value="STAFF">Nhân viên</SelectItem>
+            <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
             <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
           </SelectContent>
         </Select>
@@ -367,10 +367,10 @@ export default function UserManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ADMIN">Admin</SelectItem>
-                  <SelectItem value="MANAGER">Manager</SelectItem>
-                  <SelectItem value="STAFF">Staff</SelectItem>
-                  <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+                  <SelectItem value="ADMIN">Quản trị viên</SelectItem>
+                  <SelectItem value="MANAGER">Quản lý</SelectItem>
+                  <SelectItem value="STAFF">Nhân viên</SelectItem>
+                  <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
                   <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
                 </SelectContent>
               </Select>

@@ -17,6 +17,14 @@ const STATUS_VARIANT: Record<RecipeVideoStatus, "default" | "secondary" | "outli
   failed: "destructive",
 };
 
+const STATUS_LABEL: Record<RecipeVideoStatus, string> = {
+  not_generated: "Chưa tạo",
+  queued: "Đang chờ",
+  processing: "Đang xử lý",
+  ready: "Đã sẵn sàng",
+  failed: "Thất bại",
+};
+
 export default function AIVideoGeneration() {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
@@ -40,16 +48,16 @@ export default function AIVideoGeneration() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="AI Video Generation" description="Trigger AI video generation from your recipe content and track status." />
+      <PageHeader title="Tạo Video AI" description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái." />
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Recipe</TableHead>
-                <TableHead>Steps</TableHead>
-                <TableHead>Video status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Công thức</TableHead>
+                <TableHead>Bước thực hiện</TableHead>
+                <TableHead>Trạng thái video</TableHead>
+                <TableHead className="text-right">Hành động</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -58,10 +66,10 @@ export default function AIVideoGeneration() {
                 return (
                   <TableRow key={recipe.id}>
                     <TableCell className="font-medium">{recipe.title}</TableCell>
-                    <TableCell className="text-muted-foreground">{recipe.steps.length} steps</TableCell>
+                    <TableCell className="text-muted-foreground">{recipe.steps.length} bước</TableCell>
                     <TableCell>
                       <Badge variant={STATUS_VARIANT[status]} className="capitalize">
-                        {status.replace("_", " ")}
+                        {STATUS_LABEL[status]}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -72,7 +80,7 @@ export default function AIVideoGeneration() {
                         onClick={() => handleGenerate(recipe.id)}
                       >
                         <Sparkles className="h-4 w-4" />
-                        Generate
+                        Tạo
                       </Button>
                     </TableCell>
                   </TableRow>

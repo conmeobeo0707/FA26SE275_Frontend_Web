@@ -127,7 +127,7 @@ export default function ExpenseVoucherPage() {
         report.categories.map((c) => ({ name: c.categoryName, total: c.totalAmount })).filter((row) => row.total > 0),
       )
     } catch {
-      setError("Failed to load expense vouchers. Please try again.")
+      setError("Không thể tải danh sách phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsLoading(false)
     }
@@ -172,7 +172,7 @@ export default function ExpenseVoucherPage() {
       setDialogOpen(false)
       await loadPeriod()
     } catch {
-      setError("Failed to save expense voucher. Please try again.")
+      setError("Không thể lưu phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -186,7 +186,7 @@ export default function ExpenseVoucherPage() {
       setCancelTarget(null)
       await loadPeriod()
     } catch {
-      setError("Failed to cancel expense voucher. Please try again.")
+      setError("Không thể hủy phiếu chi. Vui lòng thử lại.")
     }
   }
 

@@ -13,12 +13,12 @@ export default function Unauthorized() {
         <ShieldX className="h-8 w-8" />
       </span>
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Access denied</h1>
-        <p className="mt-2 text-muted-foreground">You don&apos;t have permission to view this page.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Không có quyền truy cập</h1>
+        <p className="mt-2 text-muted-foreground">Bạn không có quyền xem trang này.</p>
       </div>
       <Button asChild>
         <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.home}>
-          {isAuthenticated ? "Back to dashboard" : "Back to home"}
+          {isAuthenticated ? "Về bảng điều khiển" : "Về trang chủ"}
         </Link>
       </Button>
     </div>

@@ -184,8 +184,8 @@ export default function SupplierDebt() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Supplier Debt"
-        description={`Outstanding balances by supplier, based on completed stock-in notes and payments. Total outstanding: ${formatVND(totalOutstanding)}`}
+        title="Công nợ nhà cung cấp"
+        description={`Số dư công nợ theo nhà cung cấp, dựa trên các phiếu nhập hoàn tất và phiếu thanh toán. Tổng công nợ: ${formatVND(totalOutstanding)}`}
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {truncated && (
@@ -199,12 +199,12 @@ export default function SupplierDebt() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Supplier</TableHead>
-                  <TableHead>Total received</TableHead>
-                  <TableHead>Paid</TableHead>
-                  <TableHead>Outstanding</TableHead>
-                  <TableHead>Last receipt</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>Nhà cung cấp</TableHead>
+                  <TableHead>Tổng đã nhập</TableHead>
+                  <TableHead>Đã trả</TableHead>
+                  <TableHead>Còn nợ</TableHead>
+                  <TableHead>Lần nhập gần nhất</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

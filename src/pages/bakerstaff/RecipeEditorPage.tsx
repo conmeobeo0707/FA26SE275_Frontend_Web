@@ -242,7 +242,7 @@ export default function RecipeEditorPage() {
       setIsDirty(false)
       navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
     } catch {
-      setSaveError("Failed to save recipe. Please try again.")
+      setSaveError("Không thể lưu công thức. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -276,7 +276,7 @@ export default function RecipeEditorPage() {
         <CardHeader className="font-semibold">Thông tin cơ bản</CardHeader>
         <CardContent className="grid gap-4 xl:grid-cols-[300px_1fr]">
           <div className="group relative aspect-video overflow-hidden rounded-lg border">
-            <img src={form.coverImage} alt="Cover" className="size-full object-cover" />
+            <img src={form.coverImage} alt="Ảnh bìa" className="size-full object-cover" />
             <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
               <Button type="button" size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
                 <Camera className="size-4" /> Thay ảnh bìa
@@ -486,7 +486,7 @@ export default function RecipeEditorPage() {
             onKeyDown={addTag}
             disabled={form.tags.length >= 10}
           />
-          <p className="text-xs text-muted-foreground">Tags aren&apos;t saved yet — not supported by the backend.</p>
+          <p className="text-xs text-muted-foreground">Tags chưa được lưu — backend chưa hỗ trợ.</p>
         </CardContent>
       </Card>
     </div>

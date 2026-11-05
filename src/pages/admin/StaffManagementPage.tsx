@@ -108,7 +108,7 @@ export default function StaffManagementPage() {
     try {
       setStaff(await adminAccountService.list())
     } catch {
-      setError("Failed to load staff accounts. Please try again.")
+      setError("Không thể tải danh sách nhân viên. Vui lòng thử lại.")
     } finally {
       setIsLoading(false)
     }
@@ -169,7 +169,7 @@ export default function StaffManagementPage() {
       setDialogOpen(false)
       await loadStaff()
     } catch {
-      setError("Failed to save staff account. Please try again.")
+      setError("Không thể lưu nhân viên. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -185,7 +185,7 @@ export default function StaffManagementPage() {
       setDeactivateTarget(null)
       await loadStaff()
     } catch {
-      setError("Failed to update account status. Please try again.")
+      setError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
     }
   }
 

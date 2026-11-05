@@ -27,10 +27,10 @@ export function PlaceholderPage({ title, description, icon: Icon = Construction,
               <Icon className="h-6 w-6" />
             </span>
             <div>
-              <p className="font-medium">This module is coming soon</p>
+              <p className="font-medium">Chức năng này sẽ sớm ra mắt</p>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                The UI shell is ready and wired into routing — real data and actions will connect once the backend API is
-                available.
+                Giao diện đã sẵn sàng và được tích hợp vào hệ thống điều hướng — dữ liệu và thao tác thực tế sẽ được kết
+                nối khi API backend sẵn sàng.
               </p>
             </div>
           </CardContent>

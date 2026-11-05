@@ -24,12 +24,12 @@ export default function ShrinkageManagement() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Shrinkage Management"
-        description="Write-off notes for expired or damaged goods, and the weekly/monthly waste report."
+        title="Quản lý hao hụt"
+        description="Phiếu xuất hủy hàng hết hạn hoặc hư hỏng, và báo cáo hao hụt theo tuần/tháng."
         actions={
           <Button>
             <PlusCircle className="h-4 w-4" />
-            New write-off
+            Tạo phiếu xuất hủy
           </Button>
         }
       />
@@ -40,11 +40,11 @@ export default function ShrinkageManagement() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Waste report</CardTitle>
+          <CardTitle className="text-base">Báo cáo hao hụt</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Total written off this period: <span className="font-semibold text-foreground">{totalWasted} units</span>
+            Tổng đã xuất hủy trong kỳ: <span className="font-semibold text-foreground">{totalWasted} đơn vị</span>
           </p>
         </CardContent>
       </Card>
@@ -54,11 +54,11 @@ export default function ShrinkageManagement() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead>Note</TableHead>
-                <TableHead>Date</TableHead>
+                <TableHead>Sản phẩm</TableHead>
+                <TableHead>Số lượng</TableHead>
+                <TableHead>Lý do</TableHead>
+                <TableHead>Ghi chú</TableHead>
+                <TableHead>Ngày</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,7 +72,7 @@ export default function ShrinkageManagement() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{note.note ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{new Date(note.createdAt).toLocaleDateString()}</TableCell>
+                  <TableCell className="text-muted-foreground">{new Date(note.createdAt).toLocaleDateString("vi-VN")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

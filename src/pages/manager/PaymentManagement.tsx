@@ -37,8 +37,8 @@ export default function PaymentManagement() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Payment Management"
-        description="Revenue received (delivered orders) against expenses, by month and by day."
+        title="Quản lý thanh toán"
+        description="Doanh thu nhận được (đơn đã giao) so với chi phí, theo tháng và theo ngày."
         actions={
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
             <SelectTrigger className="w-28">
@@ -57,7 +57,7 @@ export default function PaymentManagement() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Monthly cash flow</CardTitle>
+          <CardTitle className="text-base">Dòng tiền theo tháng</CardTitle>
         </CardHeader>
         <CardContent>
           {error && <p className="mb-2 text-sm text-destructive">{error}</p>}
@@ -67,11 +67,11 @@ export default function PaymentManagement() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Month</TableHead>
-                  <TableHead>Orders</TableHead>
-                  <TableHead>Income</TableHead>
-                  <TableHead>Expense</TableHead>
-                  <TableHead>Net</TableHead>
+                  <TableHead>Tháng</TableHead>
+                  <TableHead>Đơn hàng</TableHead>
+                  <TableHead>Thu</TableHead>
+                  <TableHead>Chi</TableHead>
+                  <TableHead>Ròng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -92,21 +92,21 @@ export default function PaymentManagement() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Daily revenue — last 30 days</CardTitle>
+          <CardTitle className="text-base">Doanh thu theo ngày — 30 ngày gần nhất</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {dailyError && <p className="p-4 text-sm text-destructive">{dailyError}</p>}
           {dailyLoading ? (
             <TableRowsSkeleton columns={["text", "text", "text"]} rows={6} />
           ) : daily.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No delivered orders in the last 30 days.</p>
+            <p className="p-6 text-center text-sm text-muted-foreground">Không có đơn hàng đã giao trong 30 ngày gần nhất.</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Delivered orders</TableHead>
-                  <TableHead>Revenue</TableHead>
+                  <TableHead>Ngày</TableHead>
+                  <TableHead>Đơn đã giao</TableHead>
+                  <TableHead>Doanh thu</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

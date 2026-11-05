@@ -10,11 +10,11 @@ export default function NotFound() {
         <CookingPot className="h-8 w-8" />
       </span>
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">404 — Page not found</h1>
-        <p className="mt-2 text-muted-foreground">We couldn&apos;t find the page you were looking for.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">404 — Không tìm thấy trang</h1>
+        <p className="mt-2 text-muted-foreground">Chúng tôi không thể tìm thấy trang bạn đang tìm kiếm.</p>
       </div>
       <Button asChild>
-        <Link to={ROUTES.home}>Back to home</Link>
+        <Link to={ROUTES.home}>Về trang chủ</Link>
       </Button>
     </div>
   );

@@ -17,7 +17,7 @@ export function StoreDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-base">Campaign performance</CardTitle>
+            <CardTitle className="text-base">Hiệu suất chiến dịch</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {campaignPerformance.map((campaign) => (
@@ -25,7 +25,7 @@ export function StoreDashboard() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{campaign.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Reach {campaign.reach} · CTR {campaign.ctr}
+                    Lượt tiếp cận {campaign.reach} · CTR {campaign.ctr}
                   </p>
                 </div>
                 <Badge variant={campaign.status === "active" ? "default" : "outline"}>{campaign.status}</Badge>
@@ -36,7 +36,7 @@ export function StoreDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Popular ingredients</CardTitle>
+            <CardTitle className="text-base">Nguyên liệu phổ biến</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {popularIngredients.map((ingredient) => (
@@ -51,11 +51,11 @@ export function StoreDashboard() {
 
       <Card className="border-dashed">
         <CardHeader>
-          <CardTitle className="text-base">AI demand forecast</CardTitle>
+          <CardTitle className="text-base">Dự báo nhu cầu AI</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Forecasting charts will appear here once the AI demand-forecasting service is connected.
+            Biểu đồ dự báo sẽ hiển thị tại đây khi dịch vụ dự báo nhu cầu bằng AI được kết nối.
           </p>
         </CardContent>
       </Card>

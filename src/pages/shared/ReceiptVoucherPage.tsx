@@ -275,7 +275,7 @@ export default function ReceiptVoucherPage() {
           {categoriesError && <p className="text-sm text-destructive">{categoriesError}</p>}
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              {isManager ? "Manager có thể thêm, sửa và xóa danh mục thu." : "Chỉ Manager mới được thêm, sửa hoặc xóa danh mục thu."}
+              {isManager ? "Quản lý có thể thêm, sửa và xóa danh mục thu." : "Chỉ Quản lý mới được thêm, sửa hoặc xóa danh mục thu."}
             </p>
             {isManager && <Button onClick={() => openCategoryDialog(null)}>Thêm danh mục</Button>}
           </div>

@@ -9,28 +9,28 @@ import { PageHeader } from "@/components/common/PageHeader";
 export default function Support() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Support" description="Need help? Send us a message and our team will get back to you." />
+      <PageHeader title="Hỗ trợ" description="Bạn cần giúp đỡ? Gửi tin nhắn cho chúng tôi, đội ngũ hỗ trợ sẽ phản hồi sớm nhất." />
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <LifeBuoy className="h-4.5 w-4.5" />
-            Contact support
+            Liên hệ hỗ trợ
           </CardTitle>
-          <CardDescription>An AI chatbot assistant will also be available here soon.</CardDescription>
+          <CardDescription>Trợ lý chatbot AI cũng sẽ sớm có mặt tại đây.</CardDescription>
         </CardHeader>
         <form onSubmit={(event) => event.preventDefault()}>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="subject">Subject</Label>
-              <Input id="subject" placeholder="What do you need help with?" />
+              <Label htmlFor="subject">Chủ đề</Label>
+              <Input id="subject" placeholder="Bạn cần hỗ trợ về vấn đề gì?" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="message">Message</Label>
-              <Textarea id="message" rows={5} placeholder="Describe your issue…" />
+              <Label htmlFor="message">Nội dung</Label>
+              <Textarea id="message" rows={5} placeholder="Mô tả vấn đề bạn gặp phải…" />
             </div>
           </CardContent>
           <CardFooter className="justify-end">
-            <Button type="submit">Send message</Button>
+            <Button type="submit">Gửi tin nhắn</Button>
           </CardFooter>
         </form>
       </Card>
