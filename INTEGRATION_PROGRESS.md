@@ -1,21 +1,21 @@
 # Frontend–Backend Integration: Progress Report
 
-_Scope: `FA26SE275_Frontend` (web app) wired to the Spring Boot backend at `BE-AI-driven-recipe-and-ingredient-marketplace-for-bakers`. Last updated 2026-10-17._
+_Scope: `FA26SE275_Frontend` (web app) wired to the Spring Boot backend at `BE-AI-driven-recipe-and-ingredient-marketplace-for-bakers`. Last updated 2026-11-04 (BE HEAD `6be0976`, 45 controllers)._
 
 ## 1. Executive Summary
 
 **Correction to the 2026-10-15 version of this report**: that version undercounted the backend (claimed 24 controllers; actual count is 35) and wrongly marked Order, order-level Payment, Supplier, and Inventory as "backend doesn't exist at all." A verification pass against the live BE source on 2026-10-17 found all four modules fully implemented server-side (plus Receipt Voucher, Shipping, and Customer Address — modules the original report didn't mention). The previously claimed `walletService`/`topUpService`/`payoutService` backend controllers do not exist in the BE at all — that part of the original report had it backwards.
 
-On 2026-10-17, FE service/type layers were built for every one of these newly-confirmed modules: **Order** (customer + staff), **Payment** (PayOS link creation), **Supplier**, **Inventory** (StockIn/StockOut/Stocktake), **Receipt Voucher** (+ categories), **Shipping** (rates/address lookup), and **Customer Address** (self-service + staff read-only). These are service/type files only — **no UI page has been rewired to use them yet**; the mock pages (`OrderManagementPage.tsx`, `PaymentManagement.tsx`, `CashFlowPage.tsx`, `SupplierManagementPage.tsx`, `InventoryPage.tsx`, `DamagedGoodsPage.tsx`, and their staff equivalents) still run on inline `MOCK_*` arrays or the old mock type files (`types/order.ts`, `types/payment.ts`, `types/inventory.ts`, `types/supplier.ts`), which remain untouched and are still imported by those pages. `tsc -b` and `eslint` are clean on every new file. No backend was reachable in this environment, so none of this has been verified against live HTTP responses.
+**2026-11-04 update:** the Staff/Manager side is now wired to the real backend. The service layers built on 2026-10-17 are consumed by real pages: orders (`OrdersView` → `OrderManagementPage` + `StaffOrdersPage`), wholesale request-quotes (`RequestQuotesPage`, new BE module), receipt vouchers/categories (`ReceiptVoucherPage`), cash flow (`CashFlowPage`), payments overview (`PaymentManagement`), supplier debt + supplier payments (`SupplierDebt`, new BE endpoints), supplier CRUD (`SuppliersView` → `SupplierManagementPage` + `StaffSupplierPage`) and the manager `DashboardPage`. Still mocked: `ShrinkageManagement`, the dashboard's top-products table and low-stock count, `PaymentManagement`'s per-payment list (no BE endpoint), the warehouse pages (`InventoryPage`, `DamagedGoodsPage`, staff inventory/batch/check/purchase pages) and the admin pages listed in §4. Also since 2026-10-17 the BE **removed** the Wallet/TopUp/Payout controllers and **added** `request-quotes`, `suppliers/{id}/payments`, `admin/customers`, customer public profile, recipe interactions and recommendations — see `API_REFERENCE.md` (sections 40-45, anomalies 17-19). `tsc -b` shows only the 4 pre-existing `StoreDashboard.tsx` errors; `eslint` is clean on every new/touched file. No backend was reachable in this environment, so nothing below has been verified against live HTTP responses.
 
 Genuinely still absent from the backend (confirmed against the live controller inventory, not just the old report's guess): a dedicated **Reports** controller, **AI-moderation-log** controller, and **Store-management** controller. The **admin-accounts gap is also confirmed real**: `AdminAccountController` only accepts/lists `STAFF|MANAGER|BAKER_STAFF`; no endpoint lists `ADMIN` or `CUSTOMER` accounts.
 
-Also still true from the prior session: three recipe sub-resource services (`ingredientService`, `toolService`, `recipeStepService`) are built but unused — the recipe editor manages ingredients/steps/tools as embedded fields on the recipe payload, not via standalone CRUD. Several other built services still have no consuming page: `cartService`, `hobbyService`/`adminHobbyService`, `customerProfileService` — plus, as of this session, every one of the 14 newly-built Order/Payment/Inventory/Supplier/Receipt/Shipping/Address service files (listed in §5).
+Also still true: three recipe sub-resource services (`ingredientService`, `toolService`, `recipeStepService`) are built but unused — the recipe editor manages ingredients/steps/tools as embedded fields on the recipe payload. Other built services with no consuming page: `cartService`, `hobbyService`/`adminHobbyService`, `customerProfileService`, `orderService` (customer-side), `paymentService`, `customerAddressApiService`, and the warehouse services other than the read-only `stockInService.list` used by `SupplierDebt` (see §5).
 
-**Cross-reference**: `API_REFERENCE.md` now documents all 15 of these newly-confirmed controllers in full (sections 25-39, bringing the doc's total to 39 documented controllers) plus 9 new anomaly bullets (8-16). Two are worth calling out here because they directly affect the services this session built but hasn't exercised against a live server yet:
-- **`receiptVoucherService.ts`'s `list()` should always pass `page` explicitly** — the backend's `ReceiptVoucherController.getAll` has a malformed `@RequestParam(defaultValue = " 0")` (leading space), which will likely reject an omitted `page` param with a 400/500 instead of defaulting to 0 (API_REFERENCE.md anomaly 13).
-- **The entire `warehouse/*` module has no role gating at all** (no `@PreAuthorize`, no matching `SecurityConfig` matcher) — any authenticated role, including a hypothetical CUSTOMER session, can call `inventoryService`/`stockInService`/`stockOutService`/`stocktakeService`/`supplierApiService` endpoints. Worth confirming with backend before this UI ships to non-staff builds (API_REFERENCE.md anomaly 10).
-- A **`ShipmentWebhookController` (`/api/v1/webhooks/goship`) gap** mirrors the old PayOS webhook bug: no `@PreAuthorize` and not in the `permitAll()` matcher list, so Goship's server-to-server status callback likely can't authenticate. Not consumed by any service built this session, but relevant once shipment-status push updates are wired into `staffShipmentService`/`OrderManagementPage.tsx` (API_REFERENCE.md anomaly 9).
+**Cross-reference**: `API_REFERENCE.md` (re-verified 2026-11-04) documents all 45 controllers. Points that affect the wired pages:
+- **`receiptVoucherService.ts`'s `list()` always passes `page` explicitly** — the backend's `ReceiptVoucherController.getAll` has a malformed `@RequestParam(defaultValue = " 0")` (leading space); the service now enforces `page`/`size` so callers cannot omit it (API_REFERENCE.md anomaly 13).
+- **The entire `warehouse/*` module and `/api/suppliers/**` have no role gating** (no `@PreAuthorize`) — any authenticated role, including CUSTOMER, can call them. The FE hides write actions by role (supplier delete = Manager only, receipt-category writes = Manager only) but that is UI-level only (API_REFERENCE.md anomalies 10, 19).
+- A **`ShipmentWebhookController` (`/api/v1/webhooks/goship`) gap** is still open: no `@PreAuthorize` and not in the `permitAll()` list, so Goship's server-to-server callback likely cannot authenticate; shipment status in the order detail may therefore lag (API_REFERENCE.md anomaly 9).
 
 ## 2. Integration Status by Functional Group
 
@@ -31,16 +31,20 @@ Also still true from the prior session: three recipe sub-resource services (`ing
 | **Product/catalog** | ✅ Integrated | `ProductManagementPage.tsx` via `productApiService`/`productCategoryService`/`mediaService`. Cost price and manual stock-qty inputs kept local-only (no backend field for either). |
 | **Expense vouchers** | ✅ Integrated | `ExpenseVoucherPage.tsx` via `expenseVoucherService`/`expenseCategoryService`. Draft/approve workflow dropped (backend has only ACTIVE/CANCELLED). |
 | **Wallet/top-up/payout** | ❌ Does not exist | Backend has no Wallet/TopUp/Payout controller at all — the prior report's claim that these were built-but-unused was wrong; nothing to build against. |
-| **Orders** | 🟡 Service layer built, UI not wired | `orderService.ts` (customer `/api/v1/orders`) + `staffOrderService.ts` (staff `/api/v1/staff/orders`, incl. `revenueReport`) built 2026-10-17. `OrderManagementPage.tsx` + staff equivalent still on `MOCK_*` data. |
-| **Order payments** | 🟡 Service layer built, UI not wired | `paymentService.ts` (`POST /api/v1/payments/orders/{orderId}/payos-link`) built 2026-10-17. `PaymentManagement.tsx` still mocked. Note: BE exposes no payment *listing/history* endpoint, only PayOS link creation — a payment-history UI would need an Order-side payment status instead. |
-| **Cash flow (receipt vouchers)** | 🟡 Service layer built, UI not wired | `receiptVoucherService.ts` + `receiptCategoryService.ts` (`/api/v1/receipt-vouchers`, `/api/v1/receipt-categories`) built 2026-10-17 — the income-side mirror of expense vouchers. `CashFlowPage.tsx` still mocked; a real cash-flow view would combine this with `expenseVoucherService`. |
-| **Suppliers** | 🟡 Service layer built, UI not wired | `supplierApiService.ts` (`/api/suppliers`) built 2026-10-17. `SupplierManagementPage.tsx` + staff equivalent still mocked. Real `ApiSupplier` has no `isActive`/`contactName` fields, unlike the mock type. |
+| **Orders** | ✅ Integrated | `OrdersView` (shared by `OrderManagementPage` + `StaffOrdersPage`) via `staffOrderService`: server-side status/payment filters + paging, detail sheet with shipment (`staffShipmentService`), status advance, cancel with reason, and "create order for customer" (`CreateOrderDialog`: saved addresses via `staffCustomerAddressService`, products via `productApiService`, shipping quote via `shippingService`). Customer id is still typed by hand — see `BE_REQUESTS.md` §1. Customer-side `orderService` unused (no CUSTOMER UI). |
+| **Order payments** | 🟡 Partial | `PaymentManagement.tsx` now shows monthly revenue vs expense and last-30-day daily revenue (`staffOrderService.revenueReport` + `expenseVoucherService.report`). The per-payment list stays unavailable: BE has only `POST /payments/orders/{id}/payos-link`, no listing endpoint. `paymentService` unused. |
+| **Request quotes (wholesale)** | ✅ Integrated | New BE module. `RequestQuotesPage` (Manager + Staff routes) via new `requestQuoteService`: list/detail, claim (409 → "already handled"), mark ordered, reject (reason required, ≤500). Verified BE rule: while `IN_PROGRESS` only the handler or a MANAGER may act (403); `reject` from `PENDING` is open to any staff. |
+| **Cash flow / receipt vouchers** | ✅ Integrated | `ReceiptVoucherPage` (vouchers + categories; category writes MANAGER-only in the UI, `page` always explicit) via `receiptVoucherService`/`receiptCategoryService`. `CashFlowPage` = yearly chart (order revenue vs expense report, `useYearCashFlow`) + month transaction list (receipt + expense vouchers; receipt vouchers have no month filter so the newest 100 are filtered client-side). |
+| **Suppliers** | ✅ Integrated | `SuppliersView` (shared by `SupplierManagementPage` + `StaffSupplierPage`) via `supplierApiService`: keyword search, paging, create/edit; delete is Manager-only in the UI (BE answers 409 when stock-in notes reference the supplier). Mock-only fields with no BE counterpart (code, contact person, tax code, active flag, debt/import-history sheets) were dropped. |
+| **Supplier debt / payments** | ✅ Integrated | `SupplierDebt.tsx` via new `supplierPaymentService` (`POST/GET /api/suppliers/{id}/payments`). Debt per supplier is derived from COMPLETED stock-in notes (`stockInService.list`, read-only, up to 2,000 notes) because the BE has no debt-summary endpoint; payment dialog allocates per note (BE: sum must equal amount, ≤ remaining debt → 409). |
 | **Inventory (stock in/out/stocktake)** | 🟡 Service layer built, UI not wired | `inventoryService.ts`, `stockInService.ts`, `stockOutService.ts`, `stocktakeService.ts` (`/api/warehouse/*`) built 2026-10-17. `InventoryPage.tsx`, `DamagedGoodsPage.tsx` + staff equivalents still mocked. None of these 5 warehouse controllers have `@PreAuthorize` — no role gating server-side. |
-| **Shipping / Customer address** | 🟡 Service layer built, no page at all | `shippingService.ts`, `staffShipmentService.ts`, `customerAddressApiService.ts`, `staffCustomerAddressService.ts` built 2026-10-17. No FE page references shipping rates or customer addresses yet (this app has no CUSTOMER-role UI) — built ahead of a page because they're needed once `OrderManagementPage.tsx`/checkout work starts (order creation requires a `shippingRateId`). |
+| **Shipping / Customer address** | ✅ Used by orders | `staffShipmentService` (order detail), `staffCustomerAddressService` + `shippingService` (create-order dialog). `customerAddressApiService` unused (no CUSTOMER UI). |
 | **Admin accounts (staff)** | ✅ Integrated | `StaffManagementPage.tsx` via `adminAccountService` (STAFF/MANAGER/BAKER_STAFF only). |
 | **Admin accounts (all roles)** | 🚫 Blocked | `UserManagementPage.tsx` left mocked — backend's admin-accounts endpoint excludes ADMIN and CUSTOMER entirely; no endpoint lists either. Confirmed still true (`AdminAccountServiceImpl.MANAGED_ROLES`). |
 | **Notifications** | ✅ Integrated | `NotificationButton.tsx`, `dashboard/Notifications.tsx` via `notificationService`, including working mark-read/mark-all-read (previously inert). |
-| **Reports** | 🚫 Blocked | `ReportsManagement.tsx` still uses `reportService`/`mockAdminDashboard` — no dedicated Reports controller exists. (BE does have `RevenueReportResponse` via `staffOrderService.revenueReport` and expense/receipt-voucher report endpoints — a reports page could be assembled from those, just not from one unified endpoint.) |
+| **Manager dashboard** | 🟡 Partial | `DashboardPage.tsx`: revenue/orders (+ % vs previous window), pending-order count, yearly chart and 5 recent orders are real. **Top products table and low-stock count remain mock** (no sales-by-product report; low-stock endpoint exists but belongs to the warehouse scope). |
+| **Shrinkage** | 🟡 Mock (intentional) | `ShrinkageManagement.tsx` kept on mock with an on-screen notice: no BE write-off report; closest sources are `DISPOSAL` stock-out notes + stocktake diffs (warehouse scope). |
+| **Reports** | 🚫 Blocked | `ReportsManagement.tsx` still uses `reportService`/`mockAdminDashboard` — no dedicated Reports controller exists. (A reports page could now be assembled from `staffOrderService.revenueReport` + the expense report, as `CashFlowPage` already does.) |
 | **AI Moderation logs / Store management** | 🚫 Blocked | Confirmed no moderation-log or store-management controller anywhere in the backend. |
 
 ## 3. Files Created and Modified, Grouped by Area
@@ -72,53 +76,64 @@ Also still true from the prior session: three recipe sub-resource services (`ing
 
 **Old mock type files left untouched (still consumed by mock pages):** `types/order.ts`, `types/payment.ts`, `types/inventory.ts`, `types/supplier.ts`.
 
+### 2026-11-04 session
+**New type files:** `quoteApi.ts`; supplier-payment types appended to `supplierApi.ts`. Existing types fixed: `ApiShipment.shippedAt/deliveredAt` nullable, `ProductUnit.weightGram`, `ApiReceiptVoucher.paymentId/note` nullable.
+
+**New services:** `requestQuoteService.ts`, `supplierPaymentService.ts`. Changed: `receiptVoucherService.list()` always sends `page`/`size`.
+
+**New shared code:** `lib/apiError.ts` (`getApiErrorMessage`, `getApiErrorStatus`), `lib/format.ts`, `hooks/useYearCashFlow.ts`, `components/orders/{OrdersView,CreateOrderDialog,orderUi}`, `components/suppliers/SuppliersView.tsx`, `pages/shared/{RequestQuotesPage,ReceiptVoucherPage}`.
+
+**Pages moved from mock to real data:** `OrderManagementPage`, `StaffOrdersPage`, `CashFlowPage`, `PaymentManagement` (partial), `SupplierDebt`, `SupplierManagementPage`, `StaffSupplierPage`, manager `DashboardPage` (partial). **New pages/routes:** request quotes and receipt vouchers for both MANAGER and STAFF (`ROUTES.*.requestQuotes`, `ROUTES.*.receiptVouchers`, sidebar entries in `config/navigation.ts`).
+
+**Docs added:** `BE_REQUESTS.md` (proposal for a staff customer-search endpoint).
+
 ## 4. Remaining Mock Pages and Reasons
 
 | Page | Reason |
 |---|---|
-| `UserManagementPage.tsx` | Backend admin-accounts endpoint can't list ADMIN or CUSTOMER — confirmed, no change |
-| `PaymentManagement.tsx` | Service layer now exists (`paymentService.ts`); UI not yet rewired. BE only offers PayOS link creation, no payment history/listing endpoint |
-| `CashFlowPage.tsx` | Service layer now exists (`receiptVoucherService.ts` + `expenseVoucherService.ts`); UI not yet rewired, and no single BE aggregate endpoint — would need to combine both client-side |
-| `ReportsManagement.tsx` | No dedicated Reports endpoint; partial data available via `staffOrderService.revenueReport` + voucher report endpoints, not wired |
-| `AIModerationLogs.tsx`, `StoreManagement.tsx` | No moderation-log or store-management endpoint — confirmed absent |
-| `SupplierManagementPage.tsx` + staff equivalent | Service layer now exists (`supplierApiService.ts`); UI not yet rewired |
-| `InventoryPage.tsx`, `DamagedGoodsPage.tsx` + staff equivalents | Service layer now exists (`inventoryService.ts`, `stockInService.ts`, `stockOutService.ts`, `stocktakeService.ts`); UI not yet rewired |
-| `OrderManagementPage.tsx` + staff equivalent | Service layer now exists (`orderService.ts`, `staffOrderService.ts`); UI not yet rewired |
-| `AdminDashboard.tsx`, `StaffDashboard.tsx`, `StoreDashboard.tsx` | Depend on the same aggregates above; still mocked |
+| `UserManagementPage.tsx` | Backend admin-accounts endpoint can't list ADMIN accounts or change a customer's status. (`GET /admin/customers` now lists customers — could back a customers-only view.) |
+| `ShrinkageManagement.tsx` | No write-off/shrinkage endpoint; would be built from `DISPOSAL` stock-out + stocktake diffs (warehouse scope). Has an on-screen notice. |
+| `DashboardPage.tsx` (manager) — top products, low-stock count | No sales-by-product report; low-stock needs the warehouse integration. |
+| `PaymentManagement.tsx` — per-payment list | No payment listing endpoint (only PayOS link creation). |
+| `InventoryPage.tsx`, `DamagedGoodsPage.tsx`, `StaffInventoryPage.tsx`, `StaffDamagedGoodsPage.tsx`, `BatchManagementPage.tsx`, `InventoryCheckPage.tsx`, `PurchaseReceiptPage.tsx` | Warehouse (B3) not wired yet. Services exist (`inventoryService`, `stockInService`, `stockOutService`, `stocktakeService`). `PurchaseReceiptPage`: the supplier dropdown is now real (`supplierApiService.list`, `MOCK_SUPPLIERS` removed); the receipt list, line items and save button are still mock until stock-in is wired. |
+| `ReportsManagement.tsx` | No Reports controller; partially assemblable from revenue + expense reports. |
+| `AIModerationLogs.tsx`, `StoreManagement.tsx` | No moderation-log or store-management endpoint. |
+| `AdminDashboard.tsx`, `StaffDashboard.tsx`, `StoreDashboard.tsx` | Still mocked; `StoreDashboard.tsx` also has pre-existing type errors (missing `mockStoreDashboard`). |
 
 ## 5. Unused Services and Why
 
-- `customerProfileService.ts` — no `CUSTOMER` role in this web app's UI
-- `hobbyService.ts` / `adminHobbyService` (same file) — no hobby-management page built
-- `cartService.ts` — no cart/checkout page built
-- `ingredientService.ts`, `toolService.ts`, `recipeStepService.ts` — recipe editor sends these embedded in the recipe payload instead of via standalone CRUD
-- **New as of 2026-10-17 — built but not yet wired to any page:** `orderService.ts`, `staffOrderService.ts`, `paymentService.ts`, `inventoryService.ts`, `stockInService.ts`, `stockOutService.ts`, `stocktakeService.ts`, `supplierApiService.ts`, `receiptCategoryService.ts`, `receiptVoucherService.ts`, `shippingService.ts`, `staffShipmentService.ts`, `customerAddressApiService.ts`, `staffCustomerAddressService.ts` — all target real, confirmed-existing BE endpoints; the corresponding pages (§4) just haven't been rewired yet.
-
-**Correction:** `walletService.ts`/`topUpService.ts`/`payoutService.ts` were previously listed here as "built, no consumer." They remain unconsumed, but it's now confirmed the backend has **no matching controller at all** — these three services call endpoints that don't exist server-side. They should probably be deleted rather than left waiting for a consumer, unless the wallet/top-up/payout feature is actually planned.
+- `customerProfileService.ts`, `hobbyService.ts`/`adminHobbyService`, `cartService.ts` — no CUSTOMER role / hobby / cart UI in this web app.
+- `ingredientService.ts`, `toolService.ts`, `recipeStepService.ts` — recipe editor sends these embedded in the recipe payload.
+- `orderService.ts`, `paymentService.ts`, `customerAddressApiService.ts` — customer-side endpoints; no CUSTOMER UI.
+- `inventoryService.ts`, `stockOutService.ts`, `stocktakeService.ts`, and the write methods of `stockInService` — warehouse pages not wired yet (only `stockInService.list` is used, by `SupplierDebt`).
+- `walletService.ts` / `topUpService.ts` / `payoutService.ts` — **delete candidates**: the backend controllers no longer exist.
 
 ## 6. Backend Gaps and Prioritized Recommendations
 
-| Priority | Gap | Affected page(s) | Evidence | Status |
-|---|---|---|---|---|
-| High | Admin accounts endpoint excludes ADMIN/CUSTOMER | `UserManagementPage.tsx` | `AdminAccountServiceImpl.MANAGED_ROLES = {STAFF, MANAGER, BAKER_STAFF}` | Still open — backend scope |
-| Medium | No reports/moderation-log/store-management controller | `ReportsManagement.tsx`, `AIModerationLogs.tsx`, `StoreManagement.tsx` | No matching controller in 35-controller inventory | Still open — backend scope. Note a reports page could partially assemble from `staffOrderService.revenueReport` + voucher reports without a new endpoint |
-| Medium | No order-payment history/listing endpoint | `PaymentManagement.tsx` | `PaymentController` only has `POST .../payos-link`; no GET for payment records | Still open — would need a new BE endpoint, or derive history from `OrderResponse`/webhook-driven status |
-| ~~High~~ Resolved | ~~No Order entity/endpoint~~ | `OrderManagementPage.tsx` | `CustomerOrderController`/`StaffOrderController` exist | FE service layer built 2026-10-17 (`orderService.ts`/`staffOrderService.ts`); UI rewiring pending |
-| ~~High~~ Resolved | ~~No cash-flow aggregate~~ | `CashFlowPage.tsx` | `ReceiptVoucherController` (income) pairs with `ExpenseVoucherController` (outflow) | FE service layer built 2026-10-17 (`receiptVoucherService.ts`); UI rewiring pending, still needs client-side combination of both |
-| ~~Medium~~ Resolved | ~~No Supplier/Inventory controllers~~ | `SupplierManagementPage.tsx`, `InventoryPage.tsx`, `DamagedGoodsPage.tsx` | `SupplierController` + full `warehouse/*` module (Inventory/StockIn/StockOut/Stocktake) exist | FE service layer built 2026-10-17; UI rewiring pending |
-| Low | Dashboard aggregates | `AdminDashboard.tsx`, `StaffDashboard.tsx`, `StoreDashboard.tsx` | Depend on Order/Payment/Reports wiring | Downstream — revisit once the pages above are rewired |
+| Priority | Gap | Affected page(s) | Evidence / status |
+|---|---|---|---|
+| High | **No staff-facing customer search** — Staff must type a customer UUID to create an order | `CreateOrderDialog` | Proposal in `BE_REQUESTS.md` §1 (`GET /api/v1/staff/customers?phone=&keyword=`). Open — backend scope |
+| High | Admin accounts endpoint excludes ADMIN accounts | `UserManagementPage.tsx` | `AdminAccountServiceImpl.MANAGED_ROLES`. Open |
+| Medium | No payment listing/history endpoint | `PaymentManagement.tsx` | Open |
+| Medium | No supplier-debt summary endpoint (FE derives it from stock-in notes, max 2,000) | `SupplierDebt.tsx` | Open — an aggregate endpoint would remove the client-side loop |
+| Medium | No month filter / report on receipt vouchers | `CashFlowPage.tsx` | FE fetches the newest 100 and filters client-side |
+| Medium | No reports / moderation-log / store-management controllers; no sales-by-product report | Reports, moderation, store pages, dashboard top products | Open |
+| Medium | No role gating on `/api/suppliers/**`, `/api/warehouse/**`, `/api/products/**` | Staff/Manager UIs | UI-level hiding only; API_REFERENCE.md anomalies 10, 19 |
+| Low | Goship webhook not public; no per-status order counts (order tabs show no counts) | Order list/detail | Open |
+| Resolved | Orders, cash-flow aggregate, supplier/inventory controllers | — | Services built 2026-10-17; UI wired 2026-11-04 (warehouse UI still pending) |
 
 ## 7. Validation and Testing Results
 
-- **TypeScript (`npx tsc -b --noEmit`)**: only the pre-existing `StoreDashboard.tsx` errors remain (predate all integration work, unrelated). Every file touched in both the 2026-10-15 and 2026-10-17 sessions compiles clean.
-- **ESLint**: clean on every new/touched file in both sessions.
+- **TypeScript (`npx tsc -b`)**: only the 4 pre-existing `StoreDashboard.tsx` errors (missing `mockStoreDashboard` export, unrelated). Every file touched in the 2026-10-15, 10-17 and 11-04 sessions compiles clean.
+- **ESLint**: clean on every new/touched file in all sessions.
 - **Automated tests**: none configured (`package.json` has no `test` script).
-- **Live backend**: still not available in this environment. Nothing in §2 marked 🟡 has been called against a real server — field names/shapes were derived by reading the BE controller and DTO source directly, not from a live response. Priority items to verify once a backend is reachable: `SpringPage` vs plain-array response shape per endpoint (mixed across the new modules — see each service file's comments), the `LocalDateTime`/`LocalDate` string format actually returned by Jackson, and the no-`@PreAuthorize` warehouse endpoints (confirm there isn't gateway-level auth not visible in the controller source).
+- **Live backend**: still not available in this environment. All field names/shapes come from reading BE controllers/DTOs/services, not live responses. To verify once a backend is reachable: order create (shipping rate id round trip), request-quote claim 409 / handler 403, supplier-payment allocation rules, receipt-voucher paging, `LocalDateTime` formats, and whether the warehouse/supplier endpoints are really open to all roles.
 
 ## 8. Recommended Next Steps
 
-1. **Wire the 14 new services into their mock pages**, group by group (Order+Payment → Inventory+Supplier → Receipt/cash-flow), replacing `MOCK_*` arrays and the old `types/order.ts`/`payment.ts`/`inventory.ts`/`supplier.ts` imports.
-2. **Run against a live backend** once available, to confirm response shapes assumed from source reading (see §7) — especially the mixed `SpringPage`/plain-array pagination across the new warehouse/order/receipt endpoints.
-3. **Decide the fate of `walletService`/`topUpService`/`payoutService`** — delete, since no backend controller backs them, unless the feature is still planned.
-4. **Decide the fate of `UserManagementPage.tsx`** — either narrow it to match `StaffManagementPage.tsx`'s real scope or wait for a broader admin-accounts endpoint.
-5. Resolve the pre-existing uncommitted role-casing change in `navigation.ts`/`mockdata/*`/`Dashboard.tsx`/`adminService.ts` separately — unrelated to this integration.
+1. **Send `BE_REQUESTS.md` to the backend team**, then replace the UUID input in `CreateOrderDialog` with a phone/name search.
+2. **Wire the warehouse pages** (stock-in/out/stocktake, shrinkage, staff inventory pages) to the existing services; wire `PurchaseReceiptPage`'s receipt list, line items and save (its supplier dropdown is already real).
+3. **Run against a live backend** and walk through the §7 checklist.
+4. **Delete `walletService`/`topUpService`/`payoutService`** and `types/wallet.ts` (backend removed the controllers).
+5. Decide the fate of `UserManagementPage.tsx` (narrow to the real scope, possibly using `GET /admin/customers`).
+6. Fix or remove `StoreDashboard.tsx` (pre-existing type errors) and resolve the uncommitted role-casing change in `navigation.ts`/`mockdata/*`/`Dashboard.tsx`/`adminService.ts` separately.

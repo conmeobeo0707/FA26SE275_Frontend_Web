@@ -21,6 +21,9 @@ import {
   MessageSquare,
   Star,
   Settings,
+  FileText,
+  PackagePlus,
+  Banknote,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -49,6 +52,8 @@ export const navigationItems: NavigationItem[] = [
   // Manager
   { label: "Products", path: ROUTES.MANAGER.products, icon: Package, roles: ["MANAGER"] },
   { label: "Orders", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["MANAGER"] },
+  { label: "Request Quotes", path: ROUTES.MANAGER.requestQuotes, icon: FileText, roles: ["MANAGER"] },
+  { label: "Receipt Vouchers", path: ROUTES.MANAGER.receiptVouchers, icon: Banknote, roles: ["MANAGER"] },
   { label: "Payments", path: ROUTES.MANAGER.payments, icon: Wallet, roles: ["MANAGER"] },
   { label: "Expense Vouchers", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["MANAGER"] },
   { label: "Cash Flow", path: ROUTES.MANAGER.cashFlow, icon: Wallet, roles: ["MANAGER"] },
@@ -60,8 +65,10 @@ export const navigationItems: NavigationItem[] = [
 
   // Staff
   { label: "Orders", path: ROUTES.STAFF.orders, icon: ShoppingCart, roles: ["STAFF"] },
-  { label: "Purchase Receipts", path: ROUTES.STAFF.purchaseReceipts, icon: Truck, roles: ["STAFF"] },
-  { label: "Suppliers", path: ROUTES.STAFF.suppliers, icon: Store, roles: ["STAFF"] },
+  { label: "Request Quotes", path: ROUTES.STAFF.requestQuotes, icon: FileText, roles: ["STAFF"] },
+  { label: "Receipt Vouchers", path: ROUTES.STAFF.receiptVouchers, icon: Banknote, roles: ["STAFF"] },
+  { label: "Purchase Receipts", path: ROUTES.STAFF.purchaseReceipts, icon: PackagePlus, roles: ["STAFF"] },
+  { label: "Suppliers", path: ROUTES.STAFF.suppliers, icon: Truck, roles: ["STAFF"] },
   { label: "Inventory Check", path: ROUTES.STAFF.inventoryCheck, icon: ClipboardList, roles: ["STAFF"] },
   { label: "Batches", path: ROUTES.STAFF.batches, icon: Layers, roles: ["STAFF"] },
   { label: "Inventory", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"] },

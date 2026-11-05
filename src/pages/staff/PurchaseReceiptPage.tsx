@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
+import { getApiErrorMessage } from "@/lib/apiError"
+import { supplierApiService } from "@/services/supplierApiService"
+import type { ApiSupplier } from "@/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -79,11 +82,8 @@ const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 // ─── MOCK DATA ───
-const MOCK_SUPPLIERS = [
-  { id: "1", name: "Cty TNHH Predma" },
-  { id: "2", name: "Cty CP Anchor VN" },
-  { id: "3", name: "Đại lý Bơ Tươi Ngon" },
-]
+// Receipts below are still mock (stock-in wiring is out of scope); their supplierId/supplierName are
+// placeholders. The supplier picker itself uses real suppliers from `/api/suppliers`.
 const MOCK_RECEIPTS: PurchaseReceipt[] = [
   {
     id: "1", receiptCode: "PN-001", supplierId: "1", supplierName: "Cty TNHH Predma",
@@ -122,7 +122,17 @@ export default function PurchaseReceiptPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingReceipt, setEditingReceipt] = useState<PurchaseReceipt | null>(null)
-  const [supplierId, setSupplierId] = useState(MOCK_SUPPLIERS[0].id)
+  const [suppliers, setSuppliers] = useState<ApiSupplier[]>([])
+  const [suppliersError, setSuppliersError] = useState<string | null>(null)
+  const [supplierId, setSupplierId] = useState("")
+
+  useEffect(() => {
+    // Backend page size is unbounded for this lookup in practice; 200 covers a dropdown.
+    supplierApiService
+      .list({ page: 0, size: 200, sort: "supplierName,asc" })
+      .then((page) => setSuppliers(page.content))
+      .catch((e) => setSuppliersError(getApiErrorMessage(e, "Không tải được danh sách nhà cung cấp.")))
+  }, [])
   const [note, setNote] = useState("")
   const [rows, setRows] = useState<DraftRow[]>([EMPTY_ROW])
 
@@ -145,7 +155,7 @@ export default function PurchaseReceiptPage() {
 
   function openCreateDialog() {
     setEditingReceipt(null)
-    setSupplierId(MOCK_SUPPLIERS[0].id)
+    setSupplierId(suppliers[0]?.supplierId ?? "")
     setNote("")
     setRows([EMPTY_ROW])
     setDialogOpen(true)
@@ -153,7 +163,11 @@ export default function PurchaseReceiptPage() {
 
   function openEditDialog(receipt: PurchaseReceipt) {
     setEditingReceipt(receipt)
-    setSupplierId(receipt.supplierId)
+    // Mock receipts carry placeholder ids, so fall back to matching the supplier by name.
+    const match =
+      suppliers.find((s) => s.supplierId === receipt.supplierId) ??
+      suppliers.find((s) => s.supplierName === receipt.supplierName)
+    setSupplierId(match?.supplierId ?? "")
     setNote(receipt.note)
     setRows(
       receipt.items.map((item) => ({
@@ -311,13 +325,14 @@ export default function PurchaseReceiptPage() {
               <div className="grid gap-2">
                 <Label>Nhà cung cấp*</Label>
                 <Select value={supplierId} onValueChange={setSupplierId}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Chọn nhà cung cấp" /></SelectTrigger>
                   <SelectContent>
-                    {MOCK_SUPPLIERS.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    {suppliers.map((s) => (
+                      <SelectItem key={s.supplierId} value={s.supplierId}>{s.supplierName}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {suppliersError && <p className="text-xs text-destructive">{suppliersError}</p>}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="pr-note">Ghi chú</Label>

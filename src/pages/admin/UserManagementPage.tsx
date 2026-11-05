@@ -37,7 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -234,15 +234,9 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, row) => (
-                <div key={row} className="flex gap-4">
-                  {Array.from({ length: 8 }).map((__, col) => (
-                    <Skeleton key={col} className="h-8 flex-1" />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <TableRowsSkeleton
+              columns={["avatar", "text", "text", "text", "badge", "badge", "text", "actions"]}
+            />
           ) : isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />

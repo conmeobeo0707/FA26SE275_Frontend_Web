@@ -8,6 +8,10 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { managerService } from "@/services/managerService";
 import type { WriteOffNote } from "@/types";
 
+// MOCK (intentionally kept): the backend has no write-off / shrinkage report endpoint. The closest
+// real data is stock-out notes with type DISPOSAL (`GET /api/warehouse/stock-out?type=DISPOSAL`) and
+// stocktake adjustments, but those belong to the warehouse (B3) integration, which is out of scope here.
+// TODO(BE/B3): build this page from DISPOSAL stock-out notes + stocktake diffs.
 export default function ShrinkageManagement() {
   const [notes, setNotes] = useState<WriteOffNote[]>([]);
 
@@ -29,6 +33,10 @@ export default function ShrinkageManagement() {
           </Button>
         }
       />
+
+      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
+        Dữ liệu mẫu — chưa có API hao hụt từ backend. Trang này sẽ được nối khi phần kho (stock-out DISPOSAL / kiểm kê) được tích hợp.
+      </p>
 
       <Card>
         <CardHeader>

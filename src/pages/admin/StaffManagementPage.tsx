@@ -39,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Table,
   TableBody,
@@ -225,15 +225,9 @@ export default function StaffManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, row) => (
-                <div key={row} className="flex gap-4">
-                  {Array.from({ length: 7 }).map((__, col) => (
-                    <Skeleton key={col} className="h-8 flex-1" />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <TableRowsSkeleton
+              columns={["avatar", "text", "text", "text", "text", "badge", "text", "actions"]}
+            />
           ) : filteredStaff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Users className="size-8 text-muted-foreground" />

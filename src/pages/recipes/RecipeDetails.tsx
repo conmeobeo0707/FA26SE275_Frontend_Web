@@ -74,10 +74,26 @@ export default function RecipeDetails() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-8 w-1/2" />
-        <Skeleton className="h-24 w-full" />
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-64 w-full rounded-xl sm:h-80" />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-7 w-64" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+            <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+            <Skeleton className="mt-2 h-4 w-2/3 max-w-2xl" />
+            <div className="mt-3 flex items-center gap-4">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Skeleton className="h-9 w-24" />
+            <Skeleton className="h-9 w-24" />
+          </div>
+        </div>
       </div>
     );
   }

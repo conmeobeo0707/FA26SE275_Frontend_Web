@@ -1,80 +1,127 @@
-import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PageHeader } from "@/components/common/PageHeader";
-import { managerService } from "@/services/managerService";
-import type { CashFlow, Payment } from "@/types";
+import { useEffect, useState } from "react"
 
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { PageHeader } from "@/components/common/PageHeader"
+import { useYearCashFlow } from "@/hooks/useYearCashFlow"
+import { getApiErrorMessage } from "@/lib/apiError"
+import { formatVND } from "@/lib/format"
+import { staffOrderService } from "@/services/staffOrderService"
+import type { RevenuePoint } from "@/types"
+
+const YEARS = [2025, 2026, 2027]
+
+// The backend has no payment-history / payment-listing endpoint (only `POST /payments/orders/{id}/payos-link`),
+// so the old per-payment table cannot be rebuilt. This page shows what the backend CAN report:
+// monthly revenue vs expense, and daily revenue for the last 30 days.
+// TODO(BE): replace the daily table with a real payments list once a listing endpoint exists.
 export default function PaymentManagement() {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [cashFlow, setCashFlow] = useState<CashFlow[]>([]);
+  const [year, setYear] = useState(new Date().getFullYear())
+  const { data: monthly, isLoading, error } = useYearCashFlow(year)
+
+  const [daily, setDaily] = useState<RevenuePoint[]>([])
+  const [dailyError, setDailyError] = useState<string | null>(null)
+  const [dailyLoading, setDailyLoading] = useState(true)
 
   useEffect(() => {
-    managerService.listPayments().then(setPayments);
-    managerService.getCashFlow().then(setCashFlow);
-  }, []);
+    // Defaults to the last 30 days ending today when `from`/`to` are omitted.
+    staffOrderService
+      .revenueReport({ type: "DAY" })
+      .then((report) => setDaily([...report.points].sort((a, b) => b.period.localeCompare(a.period))))
+      .catch((e) => setDailyError(getApiErrorMessage(e, "Không tải được doanh thu theo ngày.")))
+      .finally(() => setDailyLoading(false))
+  }, [])
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Payment Management" description="Payments received and the monthly cash flow report." />
+      <PageHeader
+        title="Payment Management"
+        description="Revenue received (delivered orders) against expenses, by month and by day."
+        actions={
+          <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+            <SelectTrigger className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {YEARS.map((y) => (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Monthly cash flow</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Month</TableHead>
-                <TableHead>Income</TableHead>
-                <TableHead>Expense</TableHead>
-                <TableHead>Net</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {cashFlow.map((row) => (
-                <TableRow key={row.month}>
-                  <TableCell className="font-medium">{row.month}</TableCell>
-                  <TableCell className="text-emerald-600">{row.income.toLocaleString()} ₫</TableCell>
-                  <TableCell className="text-red-600">{row.expense.toLocaleString()} ₫</TableCell>
-                  <TableCell className="font-medium">{row.net.toLocaleString()} ₫</TableCell>
+          {error && <p className="mb-2 text-sm text-destructive">{error}</p>}
+          {isLoading ? (
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} rows={6} />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Month</TableHead>
+                  <TableHead>Orders</TableHead>
+                  <TableHead>Income</TableHead>
+                  <TableHead>Expense</TableHead>
+                  <TableHead>Net</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {monthly.map((row) => (
+                  <TableRow key={row.month}>
+                    <TableCell className="font-medium">{row.label}</TableCell>
+                    <TableCell>{row.orders}</TableCell>
+                    <TableCell className="text-emerald-600">{formatVND(row.revenue)}</TableCell>
+                    <TableCell className="text-red-600">{formatVND(row.expense)}</TableCell>
+                    <TableCell className="font-medium">{formatVND(row.net)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
       <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Daily revenue — last 30 days</CardTitle>
+        </CardHeader>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Paid at</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {payments.map((payment) => (
-                <TableRow key={payment.id}>
-                  <TableCell className="font-medium">{payment.orderId}</TableCell>
-                  <TableCell>{payment.amount.toLocaleString()} ₫</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="capitalize">
-                      {payment.method.replace("_", " ")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{new Date(payment.paidAt).toLocaleString()}</TableCell>
+          {dailyError && <p className="p-4 text-sm text-destructive">{dailyError}</p>}
+          {dailyLoading ? (
+            <TableRowsSkeleton columns={["text", "text", "text"]} rows={6} />
+          ) : daily.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">No delivered orders in the last 30 days.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Delivered orders</TableHead>
+                  <TableHead>Revenue</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {daily.map((p) => (
+                  <TableRow key={p.period}>
+                    <TableCell className="font-medium">{new Date(p.period).toLocaleDateString("vi-VN")}</TableCell>
+                    <TableCell>{p.orderCount}</TableCell>
+                    <TableCell>{formatVND(p.revenue)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
-  );
+  )
 }

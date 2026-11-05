@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useState } from "react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Separator } from "@/components/ui/separator"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/hooks/useAuth"
+import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
+import { formatDateTime } from "@/lib/format"
+import { requestQuoteService } from "@/services/requestQuoteService"
+import type { ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
+
+const PAGE_SIZE = 20
+const TEXT_MAX = 500
+
+const STATUS_LABEL: Record<ApiRequestQuoteStatus, string> = {
+  PENDING: "Chờ nhận",
+  IN_PROGRESS: "Đang xử lý",
+  ORDERED: "Đã tạo đơn",
+  REJECTED: "Đã từ chối",
+  CANCELLED: "Khách đã hủy",
+}
+const STATUS_BADGE_CLASS: Record<ApiRequestQuoteStatus, string> = {
+  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
+  IN_PROGRESS: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  ORDERED: "bg-green-500/10 text-green-600 border border-green-500/30",
+  REJECTED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  CANCELLED: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
+}
+const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "PENDING", label: STATUS_LABEL.PENDING },
+  { value: "IN_PROGRESS", label: STATUS_LABEL.IN_PROGRESS },
+  { value: "ORDERED", label: STATUS_LABEL.ORDERED },
+  { value: "REJECTED", label: STATUS_LABEL.REJECTED },
+  { value: "CANCELLED", label: STATUS_LABEL.CANCELLED },
+]
+
+type TextDialog = "ordered" | "reject" | null
+
+/**
+ * Wholesale quote requests (`/api/v1/staff/request-quotes`). Shared by Manager and Staff.
+ *
+ * Permission model, as implemented by the backend (`RequestQuoteServiceImpl.assertHandler`):
+ * - claim: anyone, but only while PENDING (409 if another staff member got there first).
+ * - reject while PENDING: anyone (the rejecter becomes `handledBy`).
+ * - ordered / reject while IN_PROGRESS: only the staff member who claimed it, or any MANAGER (403 otherwise).
+ */
+export default function RequestQuotesPage() {
+  const { user } = useAuth()
+  const isManager = user?.role === "MANAGER"
+
+  const [statusTab, setStatusTab] = useState<ApiRequestQuoteStatus | "all">("all")
+  const [page, setPage] = useState(0)
+  const [rows, setRows] = useState<ApiRequestQuoteSummary[]>([])
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [quote, setQuote] = useState<ApiRequestQuote | null>(null)
+  const [isDetailLoading, setIsDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const [isActing, setIsActing] = useState(false)
+
+  const [textDialog, setTextDialog] = useState<TextDialog>(null)
+  const [text, setText] = useState("")
+  const [textError, setTextError] = useState<string | null>(null)
+
+  const loadList = useCallback(async () => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const result = await requestQuoteService.list({
+        status: statusTab === "all" ? undefined : statusTab,
+        page,
+        size: PAGE_SIZE,
+      })
+      setRows(result.content)
+      setTotalPages(result.totalPages)
+      setTotalElements(result.totalElements)
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không tải được danh sách yêu cầu đặt sỉ."))
+    } finally {
+      setIsLoading(false)
+    }
+  }, [statusTab, page])
+
+  useEffect(() => {
+    loadList()
+  }, [loadList])
+
+  const loadDetail = useCallback(async (id: string) => {
+    setIsDetailLoading(true)
+    setDetailError(null)
+    try {
+      setQuote(await requestQuoteService.get(id))
+    } catch (e) {
+      setDetailError(getApiErrorMessage(e, "Không tải được chi tiết yêu cầu.", { 404: "Không tìm thấy yêu cầu này." }))
+    } finally {
+      setIsDetailLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (selectedId) loadDetail(selectedId)
+    else setQuote(null)
+  }, [selectedId, loadDetail])
+
+  const isHandler = !!quote && !!user && quote.handledBy === user.id
+  /** Mirrors the backend rule so the button is disabled instead of producing a 403. */
+  const canActOnInProgress = isManager || isHandler
+
+  async function handleClaim() {
+    if (!quote) return
+    setIsActing(true)
+    setDetailError(null)
+    try {
+      setQuote(await requestQuoteService.claim(quote.id))
+      await loadList()
+    } catch (e) {
+      if (getApiErrorStatus(e) === 409) {
+        setDetailError("Yêu cầu này đã có người nhận xử lý. Danh sách đã được làm mới.")
+        await Promise.all([loadDetail(quote.id), loadList()])
+      } else {
+        setDetailError(getApiErrorMessage(e, "Không nhận được yêu cầu.", { 404: "Không tìm thấy yêu cầu này." }))
+      }
+    } finally {
+      setIsActing(false)
+    }
+  }
+
+  function openTextDialog(kind: Exclude<TextDialog, null>) {
+    setText("")
+    setTextError(null)
+    setTextDialog(kind)
+  }
+
+  async function handleSubmitText() {
+    if (!quote || !textDialog) return
+    const value = text.trim()
+    if (textDialog === "reject" && !value) {
+      setTextError("Vui lòng nhập lý do từ chối.")
+      return
+    }
+    if (value.length > TEXT_MAX) {
+      setTextError(`Tối đa ${TEXT_MAX} ký tự.`)
+      return
+    }
+    setIsActing(true)
+    setTextError(null)
+    try {
+      const updated =
+        textDialog === "ordered"
+          ? await requestQuoteService.markOrdered(quote.id, value ? { resultNote: value } : undefined)
+          : await requestQuoteService.reject(quote.id, { reason: value })
+      setQuote(updated)
+      setTextDialog(null)
+      await loadList()
+    } catch (e) {
+      setTextError(
+        getApiErrorMessage(e, "Thao tác thất bại. Vui lòng thử lại.", {
+          400: "Trạng thái hiện tại của yêu cầu không cho phép thao tác này.",
+          403: "Chỉ người đã nhận xử lý hoặc Manager mới được thao tác trên yêu cầu đang xử lý.",
+        }),
+      )
+    } finally {
+      setIsActing(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Yêu cầu đặt sỉ</h1>
+        <Badge variant="secondary">{totalElements}</Badge>
+      </div>
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
+      <Tabs
+        value={statusTab}
+        onValueChange={(value) => {
+          setStatusTab(value as ApiRequestQuoteStatus | "all")
+          setPage(0)
+        }}
+      >
+        <TabsList className="h-auto flex-wrap">
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <TableRowsSkeleton columns={["text", "text", "badge", "text", "text", "actions"]} />
+          ) : rows.length === 0 ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">Chưa có yêu cầu nào</div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Liên hệ</TableHead>
+                  <TableHead>Số dòng hàng</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>Người xử lý</TableHead>
+                  <TableHead>Ngày gửi</TableHead>
+                  <TableHead className="text-right">Xem</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>
+                      <p className="font-medium">{r.contactName ?? "—"}</p>
+                      <p className="text-xs text-muted-foreground">{r.contactPhone}</p>
+                    </TableCell>
+                    <TableCell>{r.itemCount}</TableCell>
+                    <TableCell>
+                      <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {r.handledBy ? (r.handledBy === user?.id ? "Bạn" : "Nhân viên khác") : "—"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setSelectedId(r.id)}>
+                        Xem
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-3 text-sm">
+          <span className="text-muted-foreground">
+            Trang {page + 1} / {totalPages}
+          </span>
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            Trước
+          </Button>
+          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            Sau
+          </Button>
+        </div>
+      )}
+
+      <Sheet open={!!selectedId} onOpenChange={(open) => !open && setSelectedId(null)}>
+        <SheetContent className="w-full gap-0 sm:max-w-[520px]">
+          <SheetHeader>
+            <SheetTitle>Yêu cầu đặt sỉ</SheetTitle>
+            <SheetDescription>{quote ? formatDateTime(quote.createdAt) : ""}</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
+            {detailError && <p className="text-sm text-destructive">{detailError}</p>}
+            {isDetailLoading && !quote && <DetailPaneSkeleton />}
+            {quote && (
+              <>
+                <Badge className={`w-fit ${STATUS_BADGE_CLASS[quote.status]}`}>{STATUS_LABEL[quote.status]}</Badge>
+
+                <div className="rounded-lg border p-3 text-sm">
+                  <p className="font-medium">{quote.contactName ?? "Chưa có tên liên hệ"}</p>
+                  <p className="text-muted-foreground">{quote.contactPhone}</p>
+                  <p className="text-xs text-muted-foreground">Mã khách hàng: {quote.customerId}</p>
+                </div>
+
+                {quote.content && (
+                  <div className="text-sm">
+                    <p className="font-medium">Nội dung</p>
+                    <p className="whitespace-pre-wrap text-muted-foreground">{quote.content}</p>
+                  </div>
+                )}
+
+                <Separator />
+                <div className="flex flex-col gap-3">
+                  {quote.items.map((item) => (
+                    <div key={item.productUnitId} className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{item.productName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.sku} · {item.unitName}
+                        </p>
+                      </div>
+                      <p className="text-sm font-medium">× {item.quantity}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {quote.handledAt && (
+                  <p className="text-sm text-muted-foreground">
+                    {quote.handledBy === user?.id ? "Bạn" : "Nhân viên khác"} nhận lúc {formatDateTime(quote.handledAt)}
+                  </p>
+                )}
+                {quote.resultNote && <p className="text-sm text-muted-foreground italic">Ghi chú: {quote.resultNote}</p>}
+                {quote.rejectReason && <p className="text-sm text-destructive">Lý do từ chối: {quote.rejectReason}</p>}
+                {quote.status === "IN_PROGRESS" && !canActOnInProgress && (
+                  <p className="text-sm text-amber-600">
+                    Yêu cầu đang do nhân viên khác xử lý. Chỉ người đã nhận hoặc Manager mới được hoàn tất / từ chối.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+          {quote && (quote.status === "PENDING" || quote.status === "IN_PROGRESS") && (
+            <SheetFooter className="flex-row justify-end gap-2">
+              <Button
+                variant="outline"
+                className="border-destructive text-destructive hover:bg-destructive/10"
+                disabled={isActing || (quote.status === "IN_PROGRESS" && !canActOnInProgress)}
+                onClick={() => openTextDialog("reject")}
+              >
+                Từ chối
+              </Button>
+              {quote.status === "PENDING" && (
+                <Button disabled={isActing} onClick={handleClaim}>
+                  Nhận xử lý
+                </Button>
+              )}
+              {quote.status === "IN_PROGRESS" && (
+                <Button disabled={isActing || !canActOnInProgress} onClick={() => openTextDialog("ordered")}>
+                  Đã tạo đơn
+                </Button>
+              )}
+            </SheetFooter>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <Dialog open={textDialog !== null} onOpenChange={(open) => !open && setTextDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{textDialog === "reject" ? "Từ chối yêu cầu" : "Đánh dấu đã tạo đơn"}</DialogTitle>
+            <DialogDescription>
+              {textDialog === "reject"
+                ? "Lý do từ chối là bắt buộc và sẽ được gửi tới khách hàng."
+                : "Ghi chú kết quả là tùy chọn (ví dụ mã đơn đã tạo)."}
+            </DialogDescription>
+          </DialogHeader>
+          {textError && <p className="text-sm text-destructive">{textError}</p>}
+          <Textarea
+            maxLength={TEXT_MAX}
+            placeholder={textDialog === "reject" ? "Lý do từ chối (bắt buộc, tối đa 500 ký tự)" : "Ghi chú (tối đa 500 ký tự)"}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p className="text-right text-xs text-muted-foreground">
+            {text.length}/{TEXT_MAX}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" disabled={isActing} onClick={() => setTextDialog(null)}>
+              Đóng
+            </Button>
+            <Button
+              variant={textDialog === "reject" ? "destructive" : "default"}
+              disabled={isActing}
+              onClick={handleSubmitText}
+            >
+              Xác nhận
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

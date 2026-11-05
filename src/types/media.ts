@@ -8,6 +8,7 @@ export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 export const MediaStatus = {
   Temp: "TEMP",
   Attached: "ATTACHED",
+  Deleting: "DELETING",
 } as const;
 
 export type MediaStatus = (typeof MediaStatus)[keyof typeof MediaStatus];

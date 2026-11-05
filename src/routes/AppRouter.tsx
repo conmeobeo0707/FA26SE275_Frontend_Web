@@ -47,6 +47,8 @@ import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
+import RequestQuotes from "@/pages/shared/RequestQuotesPage";
+import ReceiptVouchers from "@/pages/shared/ReceiptVoucherPage";
 import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
 import InventoryCheck from "@/pages/staff/InventoryCheckPage";
@@ -125,6 +127,8 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
             <Route path={ROUTES.MANAGER.shrinkage} element={<ManagerShrinkageManagement />} />
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
+            <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
+            <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
           </Route>
 
           {/* Staff only */}
@@ -136,6 +140,8 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
+            <Route path={ROUTES.STAFF.requestQuotes} element={<RequestQuotes />} />
+            <Route path={ROUTES.STAFF.receiptVouchers} element={<ReceiptVouchers />} />
           </Route>
 
           {/* Bakerstaff only */}

@@ -24,9 +24,9 @@ export interface ApiReceiptVoucher {
   receiptCategoryId: string;
   receiptCategoryName: string;
   receiptCategoryType: ApiReceiptCategoryType;
-  paymentId: string;
+  paymentId: string | null;
   amount: number;
-  note: string;
+  note: string | null;
   createdBy: string;
   createdAt: string;
 }

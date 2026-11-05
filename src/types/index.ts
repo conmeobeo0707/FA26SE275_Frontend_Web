@@ -28,6 +28,7 @@ export * from "./supplierApi";
 export * from "./receiptApi";
 export * from "./shippingApi";
 export * from "./addressApi";
+export * from "./quoteApi";
 
 export interface NavigationItem {
   label: string;

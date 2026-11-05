@@ -50,6 +50,8 @@ export const ROUTES = {
     inventory: "/manager/inventory",
     shrinkage: "/manager/shrinkage",
     damagedGoods: "/manager/damaged-goods",
+    requestQuotes: "/manager/request-quotes",
+    receiptVouchers: "/manager/receipt-vouchers",
   },
 
   // Staff (was QA Staff + Staff Helper)
@@ -61,6 +63,8 @@ export const ROUTES = {
     batches: "/staff/batches",
     inventory: "/staff/inventory",
     damagedGoods: "/staff/damaged-goods",
+    requestQuotes: "/staff/request-quotes",
+    receiptVouchers: "/staff/receipt-vouchers",
   },
 
   // Bakerstaff (was Baker)

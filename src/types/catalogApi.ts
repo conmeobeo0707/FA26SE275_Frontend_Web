@@ -24,6 +24,7 @@ export interface ProductUnit {
   sale?: boolean;
   sellingPrice: number;
   status?: ApiProductStatus;
+  weightGram?: number;
 }
 
 export interface ProductUnitRequest {
@@ -34,6 +35,7 @@ export interface ProductUnitRequest {
   sale?: boolean;
   sellingPrice: number;
   status?: ApiProductStatus;
+  weightGram?: number;
 }
 
 export interface ApiProduct {
