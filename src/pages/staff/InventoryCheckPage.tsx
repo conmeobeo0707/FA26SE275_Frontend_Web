@@ -39,6 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES ───
 interface CheckItem {
@@ -87,9 +88,9 @@ const MOCK_ALL_PRODUCTS = [
 
 const STATUS_LABEL: Record<SessionStatus, string> = { in_progress: "Đang kiểm", completed: "Hoàn thành", cancelled: "Đã hủy" }
 const STATUS_BADGE_CLASS: Record<SessionStatus, string> = {
-  in_progress: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
-  completed: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  in_progress: STATUS_TONE_CLASS.info,
+  completed: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 
 function diffClass(diff: number) {
@@ -187,7 +188,7 @@ export default function InventoryCheckPage() {
       </Card>
 
       <Sheet open={!!detailSession} onOpenChange={(open) => !open && setDetailSession(null)}>
-        <SheetContent className="sm:max-w-xl">
+        <SheetContent className="sm:max-w-[520px]">
           {detailSession && (
             <>
               <SheetHeader>

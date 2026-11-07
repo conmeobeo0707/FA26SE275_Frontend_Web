@@ -9,6 +9,7 @@ import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatVND } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
+import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { RevenuePoint } from "@/types"
 
 const YEARS = [2025, 2026, 2027]
@@ -79,7 +80,7 @@ export default function PaymentManagement() {
                   <TableRow key={row.month}>
                     <TableCell className="font-medium">{row.label}</TableCell>
                     <TableCell>{row.orders}</TableCell>
-                    <TableCell className="text-emerald-600">{formatVND(row.revenue)}</TableCell>
+                    <TableCell className={TREND_TONE_CLASS.up}>{formatVND(row.revenue)}</TableCell>
                     <TableCell className="text-red-600">{formatVND(row.expense)}</TableCell>
                     <TableCell className="font-medium">{formatVND(row.net)}</TableCell>
                   </TableRow>

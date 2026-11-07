@@ -11,6 +11,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
+import { CHART_HEX, STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 interface Transaction {
   id: string
@@ -156,8 +157,8 @@ export default function CashFlowPage() {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="revenue" name="Doanh thu" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Chi phí" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenue" name="Doanh thu" fill={CHART_HEX.success} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" name="Chi phí" fill={CHART_HEX.danger} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -207,8 +208,8 @@ export default function CashFlowPage() {
                       <Badge
                         className={
                           t.type === "income"
-                            ? "bg-green-500/10 text-green-600 border border-green-500/30"
-                            : "bg-red-500/10 text-red-600 border border-red-500/30"
+                            ? STATUS_TONE_CLASS.success
+                            : STATUS_TONE_CLASS.danger
                         }
                       >
                         {t.type === "income" ? "Thu" : "Chi"}

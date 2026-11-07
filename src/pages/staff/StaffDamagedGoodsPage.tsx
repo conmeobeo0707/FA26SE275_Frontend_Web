@@ -36,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES (same as Manager DamagedGoodsPage) ───
 interface DamagedItem { productName: string; productImage: string; qty: number; unit: string; reason: string; estimatedValue: number }
@@ -68,15 +69,15 @@ const MOCK_DAMAGED: DamagedVoucher[] = [
 
 const TYPE_LABEL: Record<VoucherType, string> = { expired: "Hết hạn", damaged: "Hàng hỏng", lost: "Thất thoát" }
 const TYPE_BADGE_CLASS: Record<VoucherType, string> = {
-  expired: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  damaged: "bg-red-500/10 text-red-600 border border-red-500/30",
-  lost: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
+  expired: STATUS_TONE_CLASS.warning,
+  damaged: STATUS_TONE_CLASS.danger,
+  lost: STATUS_TONE_CLASS.active,
 }
 const STATUS_LABEL: Record<VoucherStatus, string> = { pending: "Chờ duyệt", approved: "Đã duyệt", cancelled: "Đã từ chối" }
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
-  pending: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  approved: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  pending: STATUS_TONE_CLASS.warning,
+  approved: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 
 type TypeFilter = VoucherType | "all"

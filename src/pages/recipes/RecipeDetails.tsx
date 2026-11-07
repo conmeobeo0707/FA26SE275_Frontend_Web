@@ -12,6 +12,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { recipeCommentService } from "@/services/recipeCommentService";
 import { recipeRatingService } from "@/services/recipeRatingService";
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters";
+import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import { ROUTES } from "@/config/routes";
 import type { ApiRecipe, ApiRecipeComment } from "@/types";
 
@@ -140,7 +141,7 @@ export default function RecipeDetails() {
               </span>
             )}
             <span className="flex items-center gap-1">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+              <Star className={`h-4 w-4 ${RATING_STAR_CLASS}`} />
               {rating ? `${rating.average.toFixed(1)} (${rating.count} lượt đánh giá)` : "Chưa có đánh giá"}
             </span>
           </div>

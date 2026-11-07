@@ -9,7 +9,7 @@ export default function Unauthorized() {
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+      <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
         <ShieldX className="h-8 w-8" />
       </span>
       <div>

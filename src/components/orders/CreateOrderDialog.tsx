@@ -312,7 +312,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Tạo đơn hộ khách</DialogTitle>
           <DialogDescription>Dùng cho khách đặt sỉ / qua điện thoại. Có thể áp dụng giảm giá thủ công.</DialogDescription>

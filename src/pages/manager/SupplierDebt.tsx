@@ -14,6 +14,7 @@ import { formatDate, formatDateTime, formatVND } from "@/lib/format"
 import { stockInService } from "@/services/stockInService"
 import { supplierApiService } from "@/services/supplierApiService"
 import { supplierPaymentService } from "@/services/supplierPaymentService"
+import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { ApiStockInNote, ApiSupplier, ApiSupplierPayment, ApiSupplierPaymentDetail } from "@/types"
 
 const FETCH_SIZE = 200
@@ -212,7 +213,7 @@ export default function SupplierDebt() {
                   <TableRow key={row.supplier.supplierId}>
                     <TableCell className="font-medium">{row.supplier.supplierName}</TableCell>
                     <TableCell>{formatVND(row.total)}</TableCell>
-                    <TableCell className="text-emerald-600">{formatVND(row.paid)}</TableCell>
+                    <TableCell className={TREND_TONE_CLASS.up}>{formatVND(row.paid)}</TableCell>
                     <TableCell className={row.outstanding > 0 ? "font-medium text-red-600" : "text-muted-foreground"}>
                       {formatVND(row.outstanding)}
                     </TableCell>
@@ -234,7 +235,7 @@ export default function SupplierDebt() {
       </Card>
 
       <Dialog open={!!payTarget} onOpenChange={(open) => !open && setPayTarget(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Thanh toán công nợ — {payTarget?.supplier.supplierName}</DialogTitle>
             <DialogDescription>

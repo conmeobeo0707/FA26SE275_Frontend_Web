@@ -23,6 +23,7 @@ import { formatDateTime } from "@/lib/format"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { requestQuoteService } from "@/services/requestQuoteService"
 import type { ApiOrder, ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 const PAGE_SIZE = 20
 const TEXT_MAX = 500
@@ -35,11 +36,11 @@ const STATUS_LABEL: Record<ApiRequestQuoteStatus, string> = {
   CANCELLED: "Khách đã hủy",
 }
 const STATUS_BADGE_CLASS: Record<ApiRequestQuoteStatus, string> = {
-  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  IN_PROGRESS: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
-  ORDERED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  REJECTED: "bg-red-500/10 text-red-600 border border-red-500/30",
-  CANCELLED: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
+  PENDING: STATUS_TONE_CLASS.warning,
+  IN_PROGRESS: STATUS_TONE_CLASS.info,
+  ORDERED: STATUS_TONE_CLASS.success,
+  REJECTED: STATUS_TONE_CLASS.danger,
+  CANCELLED: STATUS_TONE_CLASS.neutral,
 }
 const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
   { value: "all", label: "Tất cả" },

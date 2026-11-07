@@ -51,6 +51,7 @@ import {
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import type { ApiExpenseCategory, ApiExpenseVoucher } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // The backend's expense voucher has only two states — ACTIVE (every voucher
 // is recorded as active the moment it's created, there's no draft/approval
@@ -68,8 +69,8 @@ const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
   { value: "cancelled", label: "Đã hủy" },
 ]
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   active: "Hoạt động",

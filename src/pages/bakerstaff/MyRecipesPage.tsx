@@ -31,6 +31,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus } from "@/types"
 
 // ─── INTERFACES ───
@@ -72,9 +73,9 @@ const STATUS_TABS: { value: RecipeStatus | "all"; label: string }[] = [
   { value: "hidden", label: "Ẩn" },
 ]
 const STATUS_BADGE_CLASS: Record<RecipeStatus, string> = {
-  published: "bg-green-500/10 text-green-600 border border-green-500/30",
-  draft: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  hidden: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
+  published: STATUS_TONE_CLASS.success,
+  draft: STATUS_TONE_CLASS.neutral,
+  hidden: STATUS_TONE_CLASS.warning,
 }
 const STATUS_LABEL: Record<RecipeStatus, string> = { published: "Đã đăng", draft: "Nháp", hidden: "Ẩn" }
 

@@ -32,7 +32,7 @@ export function SidebarNav({ role, onNavigate }: SidebarNavProps) {
             )
           }
         >
-          <item.icon className="h-4.5 w-4.5 shrink-0" />
+          <item.icon className="h-4 w-4 shrink-0" />
           {item.label}
         </NavLink>
       ))}

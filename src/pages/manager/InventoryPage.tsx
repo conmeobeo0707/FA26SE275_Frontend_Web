@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES ───
 type StockStatus = "normal" | "low" | "out"
@@ -51,9 +52,9 @@ const MOCK_INVENTORY: InventoryItem[] = [
 const CATEGORIES = Array.from(new Set(MOCK_INVENTORY.map((item) => item.category)))
 
 const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
-  normal: "bg-green-500/10 text-green-600 border border-green-500/30",
-  low: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  out: "bg-red-500/10 text-red-600 border border-red-500/30",
+  normal: STATUS_TONE_CLASS.success,
+  low: STATUS_TONE_CLASS.warning,
+  out: STATUS_TONE_CLASS.danger,
 }
 const STOCK_LABEL: Record<StockStatus, string> = {
   normal: "Bình thường",

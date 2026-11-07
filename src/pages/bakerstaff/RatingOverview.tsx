@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
+import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import type { ApiRecipe } from "@/types";
 
 interface RatingSummary {
@@ -80,7 +81,7 @@ export default function RatingOverview() {
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  <Star className={`h-4 w-4 ${RATING_STAR_CLASS}`} />
                   {rating ? (
                     <>
                       <span className="text-lg font-semibold">{rating.average.toFixed(1)}</span>

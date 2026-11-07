@@ -3,6 +3,7 @@ import { Bell, CheckCheck, MessageCircle, Package, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
 import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
@@ -88,14 +89,12 @@ export default function Notifications() {
                   !notification.read && "bg-primary/5",
                 )}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
+                <IconCircle icon={Icon} size="sm" tone="muted" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{notification.title}</p>
                     {!notification.read && (
-                      <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                      <Badge variant="secondary" className="h-4 px-1.5 text-xs">
                         Mới
                       </Badge>
                     )}

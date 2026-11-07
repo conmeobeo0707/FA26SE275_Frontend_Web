@@ -5,6 +5,7 @@ import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -427,7 +428,7 @@ export default function ProductManagementPage() {
                 <p className="text-xs text-muted-foreground">{product.sku}</p>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{product.category.name}</Badge>
-                  <Badge className={product.status === "active" ? "bg-green-500/10 text-green-600 border border-green-500/30" : "bg-red-500/10 text-red-600 border border-red-500/30"}>
+                  <Badge className={product.status === "active" ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.danger}>
                     {product.status === "active" ? "Đang bán" : "Ngừng bán"}
                   </Badge>
                 </div>
@@ -488,7 +489,7 @@ export default function ProductManagementPage() {
                     <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>
-                      <Badge className={product.status === "active" ? "bg-green-500/10 text-green-600 border border-green-500/30" : "bg-red-500/10 text-red-600 border border-red-500/30"}>
+                      <Badge className={product.status === "active" ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.danger}>
                         {product.status === "active" ? "Đang bán" : "Ngừng bán"}
                       </Badge>
                     </TableCell>

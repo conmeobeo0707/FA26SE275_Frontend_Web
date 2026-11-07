@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { IconCircle } from "@/components/common/IconCircle";
 import { OtpInput } from "@/components/common/OtpInput";
 import { authService } from "@/services/authService";
 import { ROUTES } from "@/config/routes";
@@ -79,9 +80,7 @@ export default function ResetPassword() {
   return (
     <Card>
       <CardHeader>
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <KeyRound className="h-5 w-5" />
-        </div>
+        <IconCircle icon={KeyRound} size="md" tone="primary" className="mb-1" />
         <CardTitle>Đặt lại mật khẩu của bạn</CardTitle>
         <CardDescription>Nhập mã chúng tôi đã gửi tới {pending.email} và chọn mật khẩu mới.</CardDescription>
       </CardHeader>

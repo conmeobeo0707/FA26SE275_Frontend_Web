@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { Construction } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconCircle } from "./IconCircle";
 import { PageHeader } from "./PageHeader";
 
 interface PlaceholderPageProps {
@@ -23,9 +24,7 @@ export function PlaceholderPage({ title, description, icon: Icon = Construction,
       {children ?? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Icon className="h-6 w-6" />
-            </span>
+            <IconCircle icon={Icon} size="lg" tone="muted" />
             <div>
               <p className="font-medium">Chức năng này sẽ sớm ra mắt</p>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">

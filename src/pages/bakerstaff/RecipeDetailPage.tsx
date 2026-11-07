@@ -25,6 +25,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // recipeRatingService only exposes raw per-user scores — sampling a page
@@ -37,9 +38,9 @@ const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } a
 type UiStatus = "draft" | "published" | "hidden"
 const STATUS_LABEL: Record<UiStatus, string> = { draft: "Nháp", published: "Đã đăng", hidden: "Ẩn" }
 const STATUS_BADGE_CLASS: Record<UiStatus, string> = {
-  draft: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  published: "bg-green-500/10 text-green-600 border border-green-500/30",
-  hidden: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
+  draft: STATUS_TONE_CLASS.neutral,
+  published: STATUS_TONE_CLASS.success,
+  hidden: STATUS_TONE_CLASS.warning,
 }
 const API_TO_UI_STATUS: Record<string, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden" }
 
@@ -212,7 +213,7 @@ export default function RecipeDetailPage() {
       <div className="flex flex-col gap-4">
         <img src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE} alt={recipe.title} className="max-h-80 w-full rounded-lg object-cover" />
         <div>
-          <h1 className="text-2xl font-semibold">{recipe.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{recipe.title}</h1>
           <p className="mt-1 text-muted-foreground">{recipe.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

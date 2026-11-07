@@ -29,7 +29,7 @@ export default function Home() {
   return (
     <div>
       <section className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <ChefHat className="h-8 w-8" />
         </div>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">

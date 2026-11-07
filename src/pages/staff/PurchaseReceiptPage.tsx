@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
 import { getApiErrorMessage } from "@/lib/apiError"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier } from "@/types"
 import { Badge } from "@/components/ui/badge"
@@ -105,9 +106,9 @@ const STATUS_TABS: { value: ReceiptStatus | "all"; label: string }[] = [
   { value: "cancelled", label: "Đã hủy" },
 ]
 const STATUS_BADGE_CLASS: Record<ReceiptStatus, string> = {
-  draft: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  received: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  draft: STATUS_TONE_CLASS.warning,
+  received: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 const STATUS_LABEL: Record<ReceiptStatus, string> = { draft: "Nháp", received: "Đã nhận", cancelled: "Đã hủy" }
 
@@ -243,7 +244,7 @@ export default function PurchaseReceiptPage() {
       </Card>
 
       <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
-        <SheetContent className="sm:max-w-xl">
+        <SheetContent className="sm:max-w-[520px]">
           {viewTarget && (
             <>
               <SheetHeader>

@@ -21,6 +21,7 @@ import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderStatus, ApiOrderSummary } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES ───
 interface TopProduct { id: string; name: string; image: string; category: string; soldQty: number; revenue: number }
@@ -42,13 +43,13 @@ const MOCK_TOP: TopProduct[] = [
 const MOCK_LOW_STOCK_COUNT = 5
 
 const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
-  READY_TO_SHIP: "bg-indigo-500/10 text-indigo-600 border border-indigo-500/30",
-  SHIPPING: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
-  DELIVERED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  AWAITING_PAYMENT: STATUS_TONE_CLASS.neutral,
+  PENDING: STATUS_TONE_CLASS.warning,
+  CONFIRMED: STATUS_TONE_CLASS.info,
+  READY_TO_SHIP: STATUS_TONE_CLASS.progress,
+  SHIPPING: STATUS_TONE_CLASS.active,
+  DELIVERED: STATUS_TONE_CLASS.success,
+  CANCELLED: STATUS_TONE_CLASS.danger,
 }
 const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
   AWAITING_PAYMENT: "Chờ thanh toán",

@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES ───
 type BatchStatus = "normal" | "expiring_soon" | "expired"
@@ -53,9 +54,9 @@ const MOCK_BATCHES: Batch[] = [
 
 const STATUS_LABEL: Record<BatchStatus, string> = { normal: "Bình thường", expiring_soon: "Sắp hết hạn", expired: "Hết hạn" }
 const STATUS_BADGE_CLASS: Record<BatchStatus, string> = {
-  normal: "bg-green-500/10 text-green-600 border border-green-500/30",
-  expiring_soon: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  expired: "bg-red-500/10 text-red-600 border border-red-500/30",
+  normal: STATUS_TONE_CLASS.success,
+  expiring_soon: STATUS_TONE_CLASS.warning,
+  expired: STATUS_TONE_CLASS.danger,
 }
 
 function remainingClass(status: BatchStatus) {

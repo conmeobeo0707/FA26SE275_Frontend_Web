@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -76,16 +77,16 @@ const ROLE_LABELS: Record<UserRole, string> = {
 }
 
 const ROLE_BADGE_CLASS: Record<UserRole, string> = {
-  ADMIN: "bg-red-500/10 text-red-600 border border-red-500/30",
-  MANAGER: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
-  STAFF: "bg-green-500/10 text-green-600 border border-green-500/30",
-  BAKER_STAFF: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  CUSTOMER: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  ADMIN: STATUS_TONE_CLASS.danger,
+  MANAGER: STATUS_TONE_CLASS.active,
+  STAFF: STATUS_TONE_CLASS.success,
+  BAKER_STAFF: STATUS_TONE_CLASS.warning,
+  CUSTOMER: STATUS_TONE_CLASS.info,
 }
 
 const STATUS_BADGE_CLASS: Record<UserStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  inactive: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  inactive: STATUS_TONE_CLASS.danger,
 }
 
 // ─── MOCK DATA ───

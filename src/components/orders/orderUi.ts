@@ -1,4 +1,5 @@
 import { ApiOrderPaymentMethod, ApiOrderStatus } from "@/types";
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 
 export const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
   AWAITING_PAYMENT: "Chờ thanh toán",
@@ -11,13 +12,13 @@ export const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
 };
 
 export const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
-  READY_TO_SHIP: "bg-indigo-500/10 text-indigo-600 border border-indigo-500/30",
-  SHIPPING: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
-  DELIVERED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  AWAITING_PAYMENT: STATUS_TONE_CLASS.neutral,
+  PENDING: STATUS_TONE_CLASS.warning,
+  CONFIRMED: STATUS_TONE_CLASS.info,
+  READY_TO_SHIP: STATUS_TONE_CLASS.progress,
+  SHIPPING: STATUS_TONE_CLASS.active,
+  DELIVERED: STATUS_TONE_CLASS.success,
+  CANCELLED: STATUS_TONE_CLASS.danger,
 };
 
 export const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
@@ -26,8 +27,8 @@ export const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
 };
 
 export const PAYMENT_METHOD_BADGE_CLASS: Record<ApiOrderPaymentMethod, string> = {
-  COD: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  PAYOS: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  COD: STATUS_TONE_CLASS.neutral,
+  PAYOS: STATUS_TONE_CLASS.info,
 };
 
 /** The only forward transition `PATCH /status` accepts from each status (CANCELLED goes through `/cancel`). */

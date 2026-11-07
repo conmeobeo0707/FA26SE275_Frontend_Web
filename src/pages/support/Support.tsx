@@ -13,7 +13,7 @@ export default function Support() {
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <LifeBuoy className="h-4.5 w-4.5" />
+            <LifeBuoy className="h-4 w-4" />
             Liên hệ hỗ trợ
           </CardTitle>
           <CardDescription>Trợ lý chatbot AI cũng sẽ sớm có mặt tại đây.</CardDescription>
