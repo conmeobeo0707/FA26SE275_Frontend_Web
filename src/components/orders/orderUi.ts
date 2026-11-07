@@ -23,7 +23,7 @@ export const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
 
 export const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
   COD: "COD",
-  PAYOS: "PayOS",
+  PAYOS: "Chuyển khoản",
 };
 
 export const PAYMENT_METHOD_BADGE_CLASS: Record<ApiOrderPaymentMethod, string> = {

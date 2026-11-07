@@ -246,7 +246,7 @@ export function OrdersView() {
           <SelectContent>
             <SelectItem value="all">Tất cả PTTT</SelectItem>
             <SelectItem value="COD">COD</SelectItem>
-            <SelectItem value="PAYOS">PayOS</SelectItem>
+            <SelectItem value="PAYOS">Chuyển khoản</SelectItem>
           </SelectContent>
         </Select>
         <DatePicker
