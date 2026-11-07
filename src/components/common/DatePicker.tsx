@@ -18,12 +18,29 @@ interface DatePickerProps {
   className?: string
   disabled?: boolean
   id?: string
+  /** Earliest selectable date (inclusive) — e.g. pass the paired "from" date on a "to" picker. */
+  minDate?: Date
+  /** Latest selectable date (inclusive) — e.g. pass the paired "to" date on a "from" picker. */
+  maxDate?: Date
 }
 
 /** Popover + Calendar date picker that reads/writes the same "yyyy-MM-dd" string a native date input would, so it drops into existing form state without changing it. */
-export function DatePicker({ value, onChange, placeholder = "Chọn ngày", className, disabled, id }: DatePickerProps) {
+export function DatePicker({
+  value,
+  onChange,
+  placeholder = "Chọn ngày",
+  className,
+  disabled,
+  id,
+  minDate,
+  maxDate,
+}: DatePickerProps) {
   const parsed = value ? parse(value, VALUE_FORMAT, new Date()) : undefined
   const selected = parsed && isValid(parsed) ? parsed : undefined
+  const disabledMatchers = [
+    ...(minDate ? [{ before: minDate }] : []),
+    ...(maxDate ? [{ after: maxDate }] : []),
+  ]
 
   return (
     <Popover>
@@ -43,12 +60,13 @@ export function DatePicker({ value, onChange, placeholder = "Chọn ngày", clas
           <span className="truncate">{selected ? format(selected, DISPLAY_FORMAT) : placeholder}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent className="w-auto p-2" align="start">
         <Calendar
           mode="single"
           locale={vi}
           selected={selected}
           defaultMonth={selected}
+          disabled={disabledMatchers.length > 0 ? disabledMatchers : undefined}
           onSelect={(date) => onChange(date ? format(date, VALUE_FORMAT) : "")}
         />
       </PopoverContent>

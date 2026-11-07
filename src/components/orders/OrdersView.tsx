@@ -59,8 +59,21 @@ export function OrdersView() {
   // Search / date range only narrow the page that was already fetched — the backend list
   // endpoint filters by status + payment method only.
   const [search, setSearch] = useState("")
-  const [fromDate, setFromDate] = useState("")
-  const [toDate, setToDate] = useState("")
+  const [fromDate, setFromDateRaw] = useState("")
+  const [toDate, setToDateRaw] = useState("")
+
+  const today = new Date()
+
+  // Keep the range valid: moving "from" past the current "to" (or vice versa) clears the
+  // other side instead of leaving a silently-invalid from > to combination.
+  function setFromDate(next: string) {
+    setFromDateRaw(next)
+    if (next && toDate && next > toDate) setToDateRaw("")
+  }
+  function setToDate(next: string) {
+    setToDateRaw(next)
+    if (next && fromDate && next < fromDate) setFromDateRaw("")
+  }
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [order, setOrder] = useState<ApiOrder | null>(null)
@@ -236,8 +249,21 @@ export function OrdersView() {
             <SelectItem value="PAYOS">PayOS</SelectItem>
           </SelectContent>
         </Select>
-        <DatePicker value={fromDate} onChange={setFromDate} placeholder="Từ ngày" className="sm:w-40" />
-        <DatePicker value={toDate} onChange={setToDate} placeholder="Đến ngày" className="sm:w-40" />
+        <DatePicker
+          value={fromDate}
+          onChange={setFromDate}
+          placeholder="Từ ngày"
+          className="sm:w-40"
+          maxDate={toDate ? new Date(toDate) : today}
+        />
+        <DatePicker
+          value={toDate}
+          onChange={setToDate}
+          placeholder="Đến ngày"
+          className="sm:w-40"
+          minDate={fromDate ? new Date(fromDate) : undefined}
+          maxDate={today}
+        />
       </div>
 
       <Card>
