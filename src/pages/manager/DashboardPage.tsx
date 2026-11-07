@@ -137,7 +137,7 @@ export default function DashboardPage() {
             {stats.revenueChangePct === null ? (
               <p className="mt-1 text-xs text-muted-foreground">chưa có kỳ trước để so sánh</p>
             ) : (
-              <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${stats.revenueChangePct >= 0 ? "text-green-600" : "text-red-600"}`}>
+              <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${stats.revenueChangePct >= 0 ? "text-success" : "text-destructive"}`}>
                 {stats.revenueChangePct >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
                 {Math.abs(stats.revenueChangePct)}%
               </p>
@@ -155,7 +155,7 @@ export default function DashboardPage() {
             {stats.ordersChangePct === null ? (
               <p className="mt-1 text-xs text-muted-foreground">chưa có kỳ trước để so sánh</p>
             ) : (
-              <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${stats.ordersChangePct >= 0 ? "text-green-600" : "text-red-600"}`}>
+              <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${stats.ordersChangePct >= 0 ? "text-success" : "text-destructive"}`}>
                 {stats.ordersChangePct >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
                 {Math.abs(stats.ordersChangePct)}%
               </p>
@@ -166,7 +166,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Đơn mới</CardTitle>
-            <Package className="size-5 text-blue-600" />
+            <Package className="size-5 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-semibold">{pendingCount}</div>
@@ -177,7 +177,7 @@ export default function DashboardPage() {
         <Card className="cursor-pointer" onClick={() => navigate(ROUTES.MANAGER.inventory)}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Cảnh báo kho</CardTitle>
-            <AlertTriangle className="size-5 text-amber-600" />
+            <AlertTriangle className="size-5 text-warning" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-semibold">{MOCK_LOW_STOCK_COUNT}</div>

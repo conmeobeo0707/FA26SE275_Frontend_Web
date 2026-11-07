@@ -36,6 +36,8 @@ export interface NavigationItem {
   icon: ComponentType<{ className?: string }>;
   roles: UserRole[];
   end?: boolean;
+  /** Group heading this item renders under in roles that use a grouped sidebar. */
+  section?: string;
 }
 
 export interface DashboardStat {

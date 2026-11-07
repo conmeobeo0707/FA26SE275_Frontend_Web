@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CheckCheck, MessageCircle, Package, Star } from "lucide-react";
+import { Bell, CheckCheck, FileText, MessageCircle, Package, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,6 +13,7 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   ORDER: Package,
   COMMENT: MessageCircle,
   RATING: Star,
+  REQUEST_QUOTE: FileText,
 };
 
 const PAGE_SIZE = 50;
@@ -78,7 +79,7 @@ export default function Notifications() {
             <p className="p-4 text-sm text-muted-foreground">Chưa có thông báo nào.</p>
           )}
           {notifications.map((notification) => {
-            const Icon = ICONS[notification.refType];
+            const Icon = ICONS[notification.refType] ?? Bell;
             return (
               <button
                 key={notification.id}

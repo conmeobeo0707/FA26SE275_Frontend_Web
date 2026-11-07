@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 /**
  * Wraps guest-only routes (login/register/forgot-password). Already
@@ -18,8 +18,8 @@ export function PublicRoute() {
     return <Navigate to={ROUTES.customerNotice} replace />;
   }
 
-  if (isAuthenticated) {
-    return <Navigate to={ROUTES.dashboard} replace />;
+  if (isAuthenticated && user) {
+    return <Navigate to={dashboardPathForRole(user.role)} replace />;
   }
 
   return <Outlet />;

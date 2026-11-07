@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DatePicker } from "@/components/common/DatePicker";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 
@@ -164,7 +165,7 @@ export default function EditProfile() {
                     <FormItem>
                       <FormLabel>Ngày sinh</FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} />
+                        <DatePicker value={field.value ?? ""} onChange={field.onChange} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

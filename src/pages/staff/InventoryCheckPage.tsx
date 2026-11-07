@@ -94,8 +94,8 @@ const STATUS_BADGE_CLASS: Record<SessionStatus, string> = {
 }
 
 function diffClass(diff: number) {
-  if (diff < 0) return "text-red-600 font-medium"
-  if (diff > 0) return "text-green-600 font-medium"
+  if (diff < 0) return "text-destructive font-medium"
+  if (diff > 0) return "text-success font-medium"
   return "text-muted-foreground"
 }
 
@@ -270,12 +270,12 @@ export default function InventoryCheckPage() {
       </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[85vh] flex-col">
           <DialogHeader>
             <DialogTitle>Tạo phiên kiểm kê</DialogTitle>
             <DialogDescription>Chọn sản phẩm cần kiểm kê.</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
             <label className="flex items-center gap-2 border-b pb-2 text-sm font-medium">
               <Checkbox
                 checked={selectedProducts.size === MOCK_ALL_PRODUCTS.length}

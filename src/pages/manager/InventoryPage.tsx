@@ -63,9 +63,9 @@ const STOCK_LABEL: Record<StockStatus, string> = {
 }
 
 function stockTextClass(item: InventoryItem) {
-  if (item.currentStock === 0) return "text-red-600 font-medium"
-  if (item.currentStock <= item.minStock) return "text-amber-600 font-medium"
-  return "text-green-600 font-medium"
+  if (item.currentStock === 0) return "text-destructive font-medium"
+  if (item.currentStock <= item.minStock) return "text-warning font-medium"
+  return "text-success font-medium"
 }
 
 type CategoryFilter = string | "all"
@@ -99,7 +99,7 @@ export default function InventoryPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("out")}
-          className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-left text-sm text-red-700"
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
         >
           <AlertTriangle className="size-4" />
           {outCount} sản phẩm đã hết hàng
@@ -109,7 +109,7 @@ export default function InventoryPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("low")}
-          className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-left text-sm text-amber-700"
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
         >
           <AlertTriangle className="size-4" />
           {lowCount} sản phẩm sắp hết
@@ -142,9 +142,9 @@ export default function InventoryPage() {
       </div>
 
       <div className="flex items-center gap-4 text-sm">
-        <span className="text-green-600">{normalCount} bình thường</span>
-        <span className="text-amber-600">{lowCount} sắp hết</span>
-        <span className="text-red-600">{outCount} hết hàng</span>
+        <span className="text-success">{normalCount} bình thường</span>
+        <span className="text-warning">{lowCount} sắp hết</span>
+        <span className="text-destructive">{outCount} hết hàng</span>
       </div>
 
       <Card>

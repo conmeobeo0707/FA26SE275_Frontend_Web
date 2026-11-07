@@ -331,7 +331,7 @@ export default function RequestQuotesPage() {
                 {quote.resultNote && <p className="text-sm text-muted-foreground italic">Ghi chú: {quote.resultNote}</p>}
                 {quote.rejectReason && <p className="text-sm text-destructive">Lý do từ chối: {quote.rejectReason}</p>}
                 {quote.status === "IN_PROGRESS" && !canActOnInProgress && (
-                  <p className="text-sm text-amber-600">
+                  <p className="text-sm text-warning">
                     Yêu cầu đang do nhân viên khác xử lý. Chỉ người đã nhận hoặc Manager mới được hoàn tất / từ chối.
                   </p>
                 )}

@@ -81,7 +81,7 @@ export default function PaymentManagement() {
                     <TableCell className="font-medium">{row.label}</TableCell>
                     <TableCell>{row.orders}</TableCell>
                     <TableCell className={TREND_TONE_CLASS.up}>{formatVND(row.revenue)}</TableCell>
-                    <TableCell className="text-red-600">{formatVND(row.expense)}</TableCell>
+                    <TableCell className={TREND_TONE_CLASS.down}>{formatVND(row.expense)}</TableCell>
                     <TableCell className="font-medium">{formatVND(row.net)}</TableCell>
                   </TableRow>
                 ))}

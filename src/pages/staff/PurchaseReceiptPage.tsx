@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier } from "@/types"
+import { DatePicker } from "@/components/common/DatePicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -316,12 +317,12 @@ export default function PurchaseReceiptPage() {
       </AlertDialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="flex max-h-[85vh] w-auto max-w-[95vw] flex-col sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{editingReceipt ? "Sửa phiếu nhập" : "Tạo phiếu nhập"}</DialogTitle>
             <DialogDescription>Nhập thông tin phiếu nhập hàng từ nhà cung cấp.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label>Nhà cung cấp*</Label>
@@ -342,38 +343,40 @@ export default function PurchaseReceiptPage() {
             </div>
 
             <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tên SP*</TableHead>
-                    <TableHead>SL*</TableHead>
-                    <TableHead>ĐV*</TableHead>
-                    <TableHead>Đơn giá*</TableHead>
-                    <TableHead>Ngày HSD</TableHead>
-                    <TableHead>Số lô</TableHead>
-                    <TableHead>Thành tiền</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell><Input value={row.productName} onChange={(e) => updateRow(index, { productName: e.target.value })} /></TableCell>
-                      <TableCell><Input type="number" className="w-20" value={row.qty} onChange={(e) => updateRow(index, { qty: e.target.value })} /></TableCell>
-                      <TableCell><Input className="w-20" value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} /></TableCell>
-                      <TableCell><Input type="number" className="w-28" value={row.unitPrice} onChange={(e) => updateRow(index, { unitPrice: e.target.value })} /></TableCell>
-                      <TableCell><Input type="date" className="w-36" value={row.expiryDate} onChange={(e) => updateRow(index, { expiryDate: e.target.value })} /></TableCell>
-                      <TableCell><Input className="w-28" value={row.batchNumber} onChange={(e) => updateRow(index, { batchNumber: e.target.value })} /></TableCell>
-                      <TableCell className="text-muted-foreground">{formatVND((Number(row.qty) || 0) * (Number(row.unitPrice) || 0))}</TableCell>
-                      <TableCell>
-                        <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeRow(index)} disabled={rows.length === 1}>
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[160px]">Tên SP*</TableHead>
+                      <TableHead className="min-w-[90px]">SL*</TableHead>
+                      <TableHead className="min-w-[90px]">ĐV*</TableHead>
+                      <TableHead className="min-w-[120px]">Đơn giá*</TableHead>
+                      <TableHead className="min-w-[150px]">Ngày HSD</TableHead>
+                      <TableHead className="min-w-[120px]">Số lô</TableHead>
+                      <TableHead className="min-w-[120px]">Thành tiền</TableHead>
+                      <TableHead />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row, index) => (
+                      <TableRow key={index}>
+                        <TableCell><Input value={row.productName} onChange={(e) => updateRow(index, { productName: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-20" value={row.qty} onChange={(e) => updateRow(index, { qty: e.target.value })} /></TableCell>
+                        <TableCell><Input className="w-20" value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-28" value={row.unitPrice} onChange={(e) => updateRow(index, { unitPrice: e.target.value })} /></TableCell>
+                        <TableCell><DatePicker className="w-36" value={row.expiryDate} onChange={(v) => updateRow(index, { expiryDate: v })} /></TableCell>
+                        <TableCell><Input className="w-28" value={row.batchNumber} onChange={(e) => updateRow(index, { batchNumber: e.target.value })} /></TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatVND((Number(row.qty) || 0) * (Number(row.unitPrice) || 0))}</TableCell>
+                        <TableCell>
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeRow(index)} disabled={rows.length === 1}>
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
               <div className="flex items-center justify-between border-t p-3">
                 <Button type="button" variant="outline" size="sm" onClick={addRow}>
                   <Plus className="size-4" /> Thêm dòng

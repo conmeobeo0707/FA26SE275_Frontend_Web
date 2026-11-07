@@ -51,9 +51,9 @@ const INGREDIENT_UNITS = ["g", "kg", "ml", "lít", "muỗng canh", "muỗng cà 
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
 const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; dot: string }[] = [
-  { value: "easy", label: "Dễ", dot: "bg-green-500" },
-  { value: "medium", label: "Trung bình", dot: "bg-amber-500" },
-  { value: "hard", label: "Khó", dot: "bg-red-500" },
+  { value: "easy", label: "Dễ", dot: "bg-success" },
+  { value: "medium", label: "Trung bình", dot: "bg-warning" },
+  { value: "hard", label: "Khó", dot: "bg-destructive" },
 ]
 
 const DIFFICULTY_TO_API: Record<RecipeDifficulty, ApiRecipeDifficulty> = {
@@ -263,7 +263,7 @@ export default function RecipeEditorPage() {
             placeholder="Tên công thức..."
             className="h-auto border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0"
           />
-          {isDirty && <span className="size-2 shrink-0 rounded-full bg-orange-500" title="Chưa lưu" />}
+          {isDirty && <span className="size-2 shrink-0 rounded-full bg-warning" title="Chưa lưu" />}
         </div>
         <Button variant="outline" disabled={isSaving} onClick={() => handleSave("draft")}>Lưu nháp</Button>
         <Button disabled={isSaving} onClick={() => handleSave("published")}>Đăng công thức</Button>

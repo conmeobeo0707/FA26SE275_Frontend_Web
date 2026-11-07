@@ -306,12 +306,12 @@ export default function DamagedGoodsPage() {
       </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="flex max-h-[85vh] w-auto max-w-[95vw] flex-col sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Tạo phiếu xuất hủy</DialogTitle>
             <DialogDescription>Khai báo hàng hết hạn, hư hỏng hoặc thất thoát.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label>Loại*</Label>
@@ -331,34 +331,36 @@ export default function DamagedGoodsPage() {
             </div>
 
             <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tên SP*</TableHead>
-                    <TableHead>SL*</TableHead>
-                    <TableHead>ĐV*</TableHead>
-                    <TableHead>Lý do*</TableHead>
-                    <TableHead>Giá trị ước tính</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell><Input value={row.productName} onChange={(e) => updateRow(index, { productName: e.target.value })} /></TableCell>
-                      <TableCell><Input type="number" className="w-20" value={row.qty} onChange={(e) => updateRow(index, { qty: e.target.value })} /></TableCell>
-                      <TableCell><Input className="w-20" value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} /></TableCell>
-                      <TableCell><Input value={row.reason} onChange={(e) => updateRow(index, { reason: e.target.value })} /></TableCell>
-                      <TableCell><Input type="number" className="w-32" value={row.estimatedValue} onChange={(e) => updateRow(index, { estimatedValue: e.target.value })} /></TableCell>
-                      <TableCell>
-                        <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeRow(index)} disabled={rows.length === 1}>
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[160px]">Tên SP*</TableHead>
+                      <TableHead className="min-w-[90px]">SL*</TableHead>
+                      <TableHead className="min-w-[90px]">ĐV*</TableHead>
+                      <TableHead className="min-w-[160px]">Lý do*</TableHead>
+                      <TableHead className="min-w-[140px]">Giá trị ước tính</TableHead>
+                      <TableHead />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row, index) => (
+                      <TableRow key={index}>
+                        <TableCell><Input value={row.productName} onChange={(e) => updateRow(index, { productName: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-20" value={row.qty} onChange={(e) => updateRow(index, { qty: e.target.value })} /></TableCell>
+                        <TableCell><Input className="w-20" value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} /></TableCell>
+                        <TableCell><Input value={row.reason} onChange={(e) => updateRow(index, { reason: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-32" value={row.estimatedValue} onChange={(e) => updateRow(index, { estimatedValue: e.target.value })} /></TableCell>
+                        <TableCell>
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeRow(index)} disabled={rows.length === 1}>
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
               <div className="flex items-center justify-between border-t p-3">
                 <Button type="button" variant="outline" size="sm" onClick={addRow}>
                   <Plus className="size-4" /> Thêm dòng

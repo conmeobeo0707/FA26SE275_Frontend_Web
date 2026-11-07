@@ -48,7 +48,7 @@ const PAGE_SIZE = 5
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span className="text-amber-500">
+    <span className="text-warning">
       {"★".repeat(Math.round(rating))}
       {"☆".repeat(5 - Math.round(rating))}
     </span>
@@ -333,7 +333,7 @@ export default function RecipeDetailPage() {
                   <div key={row.star} className="flex items-center gap-2 text-sm">
                     <span className="w-8">⭐{row.star}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full bg-amber-500" style={{ width: `${row.percentage}%` }} />
+                      <div className="h-full bg-warning" style={{ width: `${row.percentage}%` }} />
                     </div>
                     <span className="w-8 text-right text-muted-foreground">{row.count}</span>
                   </div>

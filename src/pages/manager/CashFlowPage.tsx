@@ -118,7 +118,7 @@ export default function CashFlowPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Doanh thu (đơn đã giao)</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold text-green-600">{formatVND(totals.revenue)}</p>
+            <p className="text-2xl font-semibold text-success">{formatVND(totals.revenue)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -126,7 +126,7 @@ export default function CashFlowPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Tổng chi</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold text-red-600">{formatVND(totals.expense)}</p>
+            <p className="text-2xl font-semibold text-destructive">{formatVND(totals.expense)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -134,7 +134,7 @@ export default function CashFlowPage() {
             <CardTitle className="text-sm font-medium text-muted-foreground">Dòng tiền ròng</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className={`text-2xl font-semibold ${totals.net >= 0 ? "text-green-600" : "text-red-600"}`}>{formatVND(totals.net)}</p>
+            <p className={`text-2xl font-semibold ${totals.net >= 0 ? "text-success" : "text-destructive"}`}>{formatVND(totals.net)}</p>
           </CardContent>
         </Card>
       </div>
@@ -217,7 +217,7 @@ export default function CashFlowPage() {
                     </TableCell>
                     <TableCell>{t.category}</TableCell>
                     <TableCell className="text-muted-foreground">{t.description}</TableCell>
-                    <TableCell className={`text-right font-medium ${t.type === "income" ? "text-green-600" : "text-red-600"}`}>
+                    <TableCell className={`text-right font-medium ${t.type === "income" ? "text-success" : "text-destructive"}`}>
                       {t.type === "income" ? "+" : "-"}
                       {formatVND(t.amount)}
                     </TableCell>

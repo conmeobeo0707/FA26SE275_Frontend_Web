@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const createLoginSchema = (t: TFunction<"auth">) =>
@@ -60,14 +60,14 @@ export default function Login() {
     })(),
   });
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? ROUTES.dashboard;
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
 
   async function onSubmit(values: LoginFormValues) {
     setFormError(null);
     try {
-      await login(values);
+      const loggedInUser = await login(values);
       writeRememberedEmail(values.rememberMe ? values.email : null);
-      navigate(from ?? ROUTES.dashboard, { replace: true });
+      navigate(from ?? dashboardPathForRole(loggedInUser.role), { replace: true });
     } catch (error) {
       setFormError(getAuthErrorMessage(error, t, "errors.loginFailed"));
     }

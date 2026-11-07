@@ -103,9 +103,9 @@ function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): 
 const UNITS: ProductUnit[] = ["kg", "gói", "hộp", "cái", "lít", "chai", "bộ"]
 
 function stockClass(qty: number) {
-  if (qty === 0) return "text-red-600"
-  if (qty < 10) return "text-amber-600"
-  return "text-green-600"
+  if (qty === 0) return "text-destructive"
+  if (qty < 10) return "text-warning"
+  return "text-success"
 }
 
 type CategoryFilter = string | "all"
@@ -517,7 +517,7 @@ export default function ProductManagementPage() {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingProduct ? "Sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
             <DialogDescription>
@@ -525,7 +525,7 @@ export default function ProductManagementPage() {
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="grid gap-4 sm:grid-cols-[35%_1fr]">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-[35%_1fr]">
             <div className="group relative aspect-square overflow-hidden rounded-md border">
               <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Preview" className="size-full object-cover" />
               <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">

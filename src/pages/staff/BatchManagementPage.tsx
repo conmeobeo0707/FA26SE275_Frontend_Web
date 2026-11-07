@@ -60,9 +60,9 @@ const STATUS_BADGE_CLASS: Record<BatchStatus, string> = {
 }
 
 function remainingClass(status: BatchStatus) {
-  if (status === "expired") return "text-red-600 font-medium"
-  if (status === "expiring_soon") return "text-amber-600 font-medium"
-  return "text-green-600 font-medium"
+  if (status === "expired") return "text-destructive font-medium"
+  if (status === "expiring_soon") return "text-warning font-medium"
+  return "text-success font-medium"
 }
 
 type FilterTab = "all" | "expiring_soon" | "expired"
@@ -88,7 +88,7 @@ export default function BatchManagementPage() {
         <button
           type="button"
           onClick={() => setTab("expired")}
-          className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-left text-sm text-red-700"
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
         >
           <AlertTriangle className="size-4" />
           {expiredCount} lô hàng đã hết hạn
@@ -98,7 +98,7 @@ export default function BatchManagementPage() {
         <button
           type="button"
           onClick={() => setTab("expiring_soon")}
-          className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-left text-sm text-amber-700"
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
         >
           <AlertTriangle className="size-4" />
           {expiringCount} lô hàng sắp hết hạn

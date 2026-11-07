@@ -247,7 +247,7 @@ export default function ReceiptVoucherPage() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
                         <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
-                        <TableCell className="text-right font-medium text-green-600">+{formatVND(v.amount)}</TableCell>
+                        <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

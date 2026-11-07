@@ -21,6 +21,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -47,6 +49,10 @@
 
   /* Skeleton loading shimmer — see src/components/ui/skeleton.tsx */
   --animate-shimmer: shimmer 1.6s infinite;
+
+  /* Typography — Inter for UI (Lab precision), Calistoga for marketing display (Atelier warmth) */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Calistoga", ui-serif, serif;
 }
 
 @keyframes shimmer {
@@ -99,6 +105,11 @@
   /* Destructive #ba1a1a */
   --destructive:            oklch(0.506 0.1926 27.7);
   --destructive-foreground: oklch(1.000 0.0001 263.3);
+
+  /* Success — sage family, darkened for AA text contrast on white */
+  --success:                oklch(0.455 0.1050 152.0);
+  /* Warning — amber family, darkened for AA text contrast on white */
+  --warning:                oklch(0.470 0.1400 65.0);
 
   /* Borders / inputs */
   --border:                 oklch(0.915 0.0137 78.2);   /* #e8e2d9 — Natural Grain */
@@ -154,6 +165,11 @@
   --destructive:            oklch(0.838 0.0890 26.7);   /* #ffb4ab */
   --destructive-foreground: oklch(0.328 0.1336 27.3);   /* #690005 */
 
+  /* Success — lightened for AA text contrast on dark surfaces */
+  --success:                oklch(0.780 0.1100 152.0);
+  /* Warning — lightened for AA text contrast on dark surfaces */
+  --warning:                oklch(0.800 0.1300 65.0);
+
   /* Borders / inputs */
   --border:                 oklch(0.400 0.0269 39.2);   /* #55433d */
   --input:                  oklch(0.378 0.0161 35.6);   /* #4a3f3c */
@@ -182,6 +198,6 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
   }
 }

@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { DatePicker } from "@/components/common/DatePicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -235,8 +236,8 @@ export function OrdersView() {
             <SelectItem value="PAYOS">PayOS</SelectItem>
           </SelectContent>
         </Select>
-        <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-full sm:w-40" />
-        <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-full sm:w-40" />
+        <DatePicker value={fromDate} onChange={setFromDate} placeholder="Từ ngày" className="sm:w-40" />
+        <DatePicker value={toDate} onChange={setToDate} placeholder="Đến ngày" className="sm:w-40" />
       </div>
 
       <Card>

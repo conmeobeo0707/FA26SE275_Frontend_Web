@@ -61,9 +61,9 @@ interface Recipe {
 
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
 const DIFFICULTY_CLASS = {
-  easy: "bg-green-500/10 text-green-600 border-green-500/30",
-  medium: "bg-amber-500/10 text-amber-600 border-amber-500/30",
-  hard: "bg-red-500/10 text-red-600 border-red-500/30",
+  easy: "bg-success/10 text-success border-success/30",
+  medium: "bg-warning/10 text-warning border-warning/30",
+  hard: "bg-destructive/10 text-destructive border-destructive/30",
 } as const
 
 const STATUS_TABS: { value: RecipeStatus | "all"; label: string }[] = [

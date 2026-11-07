@@ -34,7 +34,7 @@ export default function ShrinkageManagement() {
         }
       />
 
-      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
+      <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
         Dữ liệu mẫu — chưa có API hao hụt từ backend. Trang này sẽ được nối khi phần kho (stock-out DISPOSAL / kiểm kê) được tích hợp.
       </p>
 

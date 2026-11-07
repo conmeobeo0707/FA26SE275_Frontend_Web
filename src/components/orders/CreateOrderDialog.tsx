@@ -312,13 +312,13 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Tạo đơn hộ khách</DialogTitle>
           <DialogDescription>Dùng cho khách đặt sỉ / qua điện thoại. Có thể áp dụng giảm giá thủ công.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div className="flex flex-col gap-2">

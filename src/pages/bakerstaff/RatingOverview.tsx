@@ -97,7 +97,7 @@ export default function RatingOverview() {
                       <span className="w-3">{star}</span>
                       <div className="h-1.5 flex-1 rounded-full bg-muted">
                         <div
-                          className="h-1.5 rounded-full bg-amber-400"
+                          className="h-1.5 rounded-full bg-warning"
                           style={{ width: `${(rating.distribution[star] / rating.count) * 100}%` }}
                         />
                       </div>

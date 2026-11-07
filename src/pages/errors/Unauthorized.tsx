@@ -2,10 +2,10 @@ import { Link } from "react-router-dom";
 import { ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 export default function Unauthorized() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
@@ -17,7 +17,7 @@ export default function Unauthorized() {
         <p className="mt-2 text-muted-foreground">Bạn không có quyền xem trang này.</p>
       </div>
       <Button asChild>
-        <Link to={isAuthenticated ? ROUTES.dashboard : ROUTES.home}>
+        <Link to={isAuthenticated && user ? dashboardPathForRole(user.role) : ROUTES.home}>
           {isAuthenticated ? "Về bảng điều khiển" : "Về trang chủ"}
         </Link>
       </Button>
