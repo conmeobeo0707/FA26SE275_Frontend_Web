@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react"
+import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
+import { ROUTES } from "@/config/routes"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -71,6 +73,7 @@ interface Product {
   image: string
   description: string
   createdAt: string
+  units: ApiProduct["units"]
 }
 
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
@@ -92,10 +95,19 @@ function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): 
     image: apiProduct.imgUrl || PLACEHOLDER_IMG,
     description: apiProduct.description ?? "",
     createdAt: apiProduct.createdAt,
+    units: apiProduct.units,
   }
 }
 
-const UNITS: ProductUnit[] = ["kg", "gói", "hộp", "cái", "lít", "chai", "bộ"]
+interface ProductUnitDraft {
+  unitId?: string
+  unitName: string
+  conversionFactor: string
+  base: boolean
+  sellingPrice: string
+  sale: boolean
+  status?: ApiProduct["units"][number]["status"]
+}
 
 function stockClass(qty: number) {
   if (qty === 0) return "text-red-600"
@@ -111,8 +123,7 @@ interface ProductFormState {
   name: string
   sku: string
   categoryId: string
-  unit: ProductUnit
-  price: string
+  units: ProductUnitDraft[]
   // No backend field for cost price or a directly-settable stock quantity on
   // this DTO (stock comes from inventory/goods-receipt flows elsewhere) —
   // both stay local-only; see the dialog's note.
@@ -126,8 +137,7 @@ const EMPTY_FORM: ProductFormState = {
   name: "",
   sku: "",
   categoryId: "",
-  unit: "kg",
-  price: "",
+  units: [{ unitName: "kg", conversionFactor: "1", base: true, sellingPrice: "", sale: true, status: "ACTIVE" }],
   costPrice: "",
   description: "",
   active: true,
@@ -144,6 +154,9 @@ export default function ProductManagementPage() {
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -153,39 +166,40 @@ export default function ProductManagementPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
 
-  async function loadProducts() {
+  const loadProducts = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
       const [productPage, categoryPage] = await Promise.all([
-        productApiService.list({ size: 200 }),
+        productApiService.list({
+          name: search.trim() || undefined,
+          categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+          status: statusFilter === "all" ? undefined : statusFilter === "active" ? ApiProductStatus.Active : ApiProductStatus.Inactive,
+          page,
+          size: 12,
+          sort: "createdAt,desc",
+        }),
         productCategoryService.list(),
       ])
       const categoryList: Category[] = categoryPage.map((c) => ({ id: c.productCategoryId, name: c.categoryName }))
       const categoryNames = new Map(categoryList.map((c) => [c.id, c.name]))
       setCategories(categoryList)
       setProducts(productPage.content.map((p) => toProduct(p, categoryNames)))
+      setTotalPages(productPage.totalPages)
+      setTotalElements(productPage.totalElements)
     } catch {
       setError("Failed to load products. Please try again.")
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [categoryFilter, page, search, statusFilter])
 
   useEffect(() => {
-    loadProducts()
-  }, [])
+    const timeoutId = window.setTimeout(() => void loadProducts(), search.trim() ? 300 : 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [loadProducts, search])
 
-  const filteredProducts = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return products.filter((product) => {
-      const matchesTerm =
-        !term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term)
-      const matchesCategory = categoryFilter === "all" || product.category.id === categoryFilter
-      const matchesStatus = statusFilter === "all" || product.status === statusFilter
-      return matchesTerm && matchesCategory && matchesStatus
-    })
-  }, [products, search, categoryFilter, statusFilter])
+  const filteredProducts = products
 
   function openCreateDialog() {
     setEditingProduct(null)
@@ -199,8 +213,15 @@ export default function ProductManagementPage() {
       name: product.name,
       sku: product.sku,
       categoryId: product.category.id,
-      unit: product.unit,
-      price: String(product.price),
+      units: product.units.map((unit) => ({
+        unitId: unit.unitId,
+        unitName: unit.unitName,
+        conversionFactor: String(unit.conversionFactor),
+        base: unit.base,
+        sellingPrice: String(unit.sellingPrice),
+        sale: unit.sale ?? true,
+        status: unit.status,
+      })),
       costPrice: String(product.costPrice),
       description: product.description,
       active: product.status === "active",
@@ -221,6 +242,10 @@ export default function ProductManagementPage() {
     setIsSaving(true)
     setError(null)
     try {
+      if (form.units.length === 0 || form.units.filter((unit) => unit.base).length !== 1 || form.units.some((unit) => !unit.unitName.trim() || !Number.isFinite(Number(unit.conversionFactor)) || Number(unit.conversionFactor) <= 0 || !Number.isFinite(Number(unit.sellingPrice)) || Number(unit.sellingPrice) < 0)) {
+        setError("Cần có ít nhất một đơn vị, đúng một đơn vị cơ sở, hệ số quy đổi dương và giá bán hợp lệ.")
+        return
+      }
       const payload = {
         sku: form.sku,
         name: form.name,
@@ -228,14 +253,15 @@ export default function ProductManagementPage() {
         categoryId: form.categoryId || undefined,
         imgUrl: form.imgUrl || undefined,
         status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-        units: [
-          {
-            unitName: form.unit,
-            conversionFactor: 1,
-            base: true,
-            sellingPrice: Number(form.price) || 0,
-          },
-        ],
+        units: form.units.map((unit) => ({
+          unitId: unit.unitId,
+          unitName: unit.unitName.trim(),
+          conversionFactor: Number(unit.conversionFactor),
+          base: unit.base,
+          sale: unit.sale,
+          sellingPrice: Number(unit.sellingPrice),
+          status: unit.status,
+        })),
       }
       if (editingProduct) {
         await productApiService.update(editingProduct.id, payload)
@@ -301,7 +327,7 @@ export default function ProductManagementPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Quản lý sản phẩm</h1>
-          <Badge variant="secondary">{filteredProducts.length}</Badge>
+          <Badge variant="secondary">{totalElements}</Badge>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-md border p-1">
@@ -312,6 +338,7 @@ export default function ProductManagementPage() {
               <List className="size-4" />
             </Button>
           </div>
+          <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>
           <Button onClick={openCreateDialog}>Thêm sản phẩm</Button>
         </div>
       </div>
@@ -319,9 +346,9 @@ export default function ProductManagementPage() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Tìm theo tên..." className="pl-9" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
         </div>
-        <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value)}>
+        <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
           <SelectTrigger className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả danh mục" />
           </SelectTrigger>
@@ -453,6 +480,14 @@ export default function ProductManagementPage() {
         </Card>
       )}
 
+      {!isLoading && totalPages > 1 && (
+        <div className="flex items-center justify-end gap-3">
+          <span className="text-sm text-muted-foreground">Trang {page + 1}/{totalPages}</span>
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((currentPage) => currentPage - 1)}>Trước</Button>
+          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((currentPage) => currentPage + 1)}>Sau</Button>
+        </div>
+      )}
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
@@ -491,27 +526,27 @@ export default function ProductManagementPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid gap-2">
-                  <Label>Đơn vị*</Label>
-                  <Select value={form.unit} onValueChange={(value) => setForm((f) => ({ ...f, unit: value as ProductUnit }))}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {UNITS.map((unit) => (
-                        <SelectItem key={unit} value={unit}>{unit}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label htmlFor="p-price">Giá bán*</Label>
-                  <Input id="p-price" type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
+              <div className="grid gap-2">
+                <div className="flex items-center justify-between">
+                  <Label>Đơn vị bán*</Label>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setForm((current) => ({ ...current, units: [...current.units, { unitName: "", conversionFactor: "1", base: current.units.length === 0, sellingPrice: "", sale: true, status: "ACTIVE" }] }))}>Thêm đơn vị</Button>
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="p-cost">Giá nhập</Label>
-                  <Input id="p-cost" type="number" value={form.costPrice} onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))} />
-                </div>
+                {form.units.map((unit, index) => <div key={unit.unitId ?? `unit-${index}`} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_120px_140px_auto]">
+                  <div className="grid gap-1"><Label>Tên đơn vị</Label><Input value={unit.unitName} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, unitName: event.target.value } : item) }))} /></div>
+                  <div className="grid gap-1"><Label>Quy đổi cơ sở</Label><Input type="number" min="0.01" step="0.01" value={unit.conversionFactor} disabled={unit.base} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, conversionFactor: event.target.value } : item) }))} /></div>
+                  <div className="grid gap-1"><Label>Giá bán</Label><Input type="number" min="0" step="0.01" value={unit.sellingPrice} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, sellingPrice: event.target.value } : item) }))} /></div>
+                  <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="product-base-unit" checked={unit.base} onChange={() => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => ({ ...item, base: unitIndex === index, conversionFactor: unitIndex === index ? "1" : item.conversionFactor })) }))} /> Cơ sở</label>
+                    <label className="flex items-center gap-2 text-sm"><Switch checked={unit.sale} onCheckedChange={(checked) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, sale: checked } : item) }))} /> Bán</label>
+                    <Button type="button" size="sm" variant="ghost" disabled={form.units.length === 1} onClick={() => setForm((current) => ({ ...current, units: current.units.filter((_, unitIndex) => unitIndex !== index) }))}>Xóa</Button>
+                  </div>
+                </div>)}
+                <p className="text-xs text-muted-foreground">Hệ số quy đổi tính theo đơn vị cơ sở. Khi cập nhật, đơn vị bỏ khỏi danh sách sẽ được chuyển sang INACTIVE.</p>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="p-cost">Giá nhập</Label>
+                <Input id="p-cost" type="number" value={form.costPrice} onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))} />
               </div>
               <p className="text-xs text-muted-foreground">
                 Giá nhập chưa được lưu — API sản phẩm hiện không có trường này.

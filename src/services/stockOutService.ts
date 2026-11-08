@@ -35,6 +35,11 @@ export const stockOutService = {
     return res.data.data;
   },
 
+  async disposeExpiredLot(lotId: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/expired-lots/${lotId}/dispose`);
+    return res.data.data;
+  },
+
   async list(params?: ListStockOutParams): Promise<SpringPage<ApiStockOutNote>> {
     const { status, type, ...pageParams } = params ?? {};
     const res = await api.get<ApiEnvelope<SpringPage<ApiStockOutNote>>>("/api/warehouse/stock-out", {

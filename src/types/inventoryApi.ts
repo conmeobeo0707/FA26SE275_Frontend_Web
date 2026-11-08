@@ -52,6 +52,39 @@ export interface ApiStockLot {
   createdAt: string;
 }
 
+// --- Supplier payments ---
+
+export interface SupplierPaymentAllocationRequest {
+  stockInNoteId: string;
+  amount: number;
+}
+
+export interface SupplierPaymentCreateRequest {
+  amount: number;
+  details: SupplierPaymentAllocationRequest[];
+}
+
+export interface ApiSupplierPayment {
+  id: string;
+  code: string;
+  supplierId: string;
+  amount: number;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+export interface ApiSupplierPaymentAllocation {
+  id: string;
+  stockInNoteId: string;
+  stockInNoteCode: string | null;
+  amount: number;
+}
+
+export interface ApiSupplierPaymentDetail {
+  payment: ApiSupplierPayment;
+  details: ApiSupplierPaymentAllocation[];
+}
+
 // --- Stock in ---
 
 export interface StockInItemRequest {
@@ -69,6 +102,8 @@ export interface StockInCreateRequest {
   note?: string;
   items: StockInItemRequest[];
 }
+
+export type StockInUpdateRequest = StockInCreateRequest;
 
 export interface ApiStockInNote {
   noteId: string;
