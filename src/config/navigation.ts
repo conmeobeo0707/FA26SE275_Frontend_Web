@@ -6,6 +6,7 @@ import {
   ShieldAlert,
   FileWarning,
   Package,
+  Tags,
   ShoppingCart,
   Wallet,
   Receipt,
@@ -48,6 +49,7 @@ export const navigationItems: NavigationItem[] = [
 
   // Manager
   { label: "Products", path: ROUTES.MANAGER.products, icon: Package, roles: ["MANAGER"] },
+  { label: "Product Categories", path: ROUTES.MANAGER.productCategories, icon: Tags, roles: ["MANAGER"] },
   { label: "Orders", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["MANAGER"] },
   { label: "Payments", path: ROUTES.MANAGER.payments, icon: Wallet, roles: ["MANAGER"] },
   { label: "Expense Vouchers", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["MANAGER"] },

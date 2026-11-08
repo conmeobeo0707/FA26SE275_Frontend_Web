@@ -41,6 +41,7 @@ export const ROUTES = {
   // Manager (was Store)
   MANAGER: {
     products: "/manager/products",
+    productCategories: "/manager/product-categories",
     orders: "/manager/orders",
     payments: "/manager/payments",
     expenseVouchers: "/manager/expense-vouchers",
