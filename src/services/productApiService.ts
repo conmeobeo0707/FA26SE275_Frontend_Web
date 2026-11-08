@@ -64,6 +64,11 @@ export const productApiService = {
     return res.data.data;
   },
 
+  async getComboItems(productId: string): Promise<ComboItemRequest[]> {
+    const res = await api.get<ApiEnvelope<ComboItemRequest[]>>(`/api/products/${productId}/combo-items`);
+    return res.data.data;
+  },
+
   async getComboStock(productId: string): Promise<number> {
     const res = await api.get<ApiEnvelope<number>>(`/api/products/${productId}/combo-stock`);
     return res.data.data;

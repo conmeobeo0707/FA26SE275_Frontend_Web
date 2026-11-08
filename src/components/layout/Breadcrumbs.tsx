@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { ROUTES } from "@/config/routes";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,7 +9,9 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-function toLabel(segment: string) {
+function toLabel(segment: string, pathname: string) {
+  if (pathname === ROUTES.MANAGER.productCreate && segment === "create") return "Tạo sản phẩm";
+  if (/^\/manager\/products\/[^/]+\/edit$/.test(pathname) && segment === "edit") return "Chỉnh sửa sản phẩm";
   if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Details";
   return segment
     .split("-")
@@ -31,7 +34,7 @@ export function Breadcrumbs() {
           </BreadcrumbLink>
         </BreadcrumbItem>
         {segments
-          .filter((segment) => segment !== "dashboard")
+          .filter((segment, index) => segment !== "dashboard" && !(/^\/manager\/products\/[^/]+\/edit$/.test(pathname) && index === 2))
           .map((segment, index, arr) => {
             const path = "/" + segments.slice(0, segments.indexOf(segment) + 1).join("/");
             const isLast = index === arr.length - 1;
@@ -40,10 +43,10 @@ export function Breadcrumbs() {
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   {isLast ? (
-                    <BreadcrumbPage>{toLabel(segment)}</BreadcrumbPage>
+                    <BreadcrumbPage>{toLabel(segment, pathname)}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
-                      <Link to={path}>{toLabel(segment)}</Link>
+                      <Link to={path}>{toLabel(segment, pathname)}</Link>
                     </BreadcrumbLink>
                   )}
                 </BreadcrumbItem>

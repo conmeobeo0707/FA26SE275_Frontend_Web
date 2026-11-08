@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
@@ -145,6 +145,7 @@ const EMPTY_FORM: ProductFormState = {
 }
 
 export default function ProductManagementPage() {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -201,33 +202,8 @@ export default function ProductManagementPage() {
 
   const filteredProducts = products
 
-  function openCreateDialog() {
-    setEditingProduct(null)
-    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
-    setDialogOpen(true)
-  }
-
   function openEditDialog(product: Product) {
-    setEditingProduct(product)
-    setForm({
-      name: product.name,
-      sku: product.sku,
-      categoryId: product.category.id,
-      units: product.units.map((unit) => ({
-        unitId: unit.unitId,
-        unitName: unit.unitName,
-        conversionFactor: String(unit.conversionFactor),
-        base: unit.base,
-        sellingPrice: String(unit.sellingPrice),
-        sale: unit.sale ?? true,
-        status: unit.status,
-      })),
-      costPrice: String(product.costPrice),
-      description: product.description,
-      active: product.status === "active",
-      imgUrl: product.image === PLACEHOLDER_IMG ? "" : product.image,
-    })
-    setDialogOpen(true)
+    navigate(ROUTES.MANAGER.productEdit(product.id))
   }
 
   async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
@@ -263,11 +239,8 @@ export default function ProductManagementPage() {
           status: unit.status,
         })),
       }
-      if (editingProduct) {
-        await productApiService.update(editingProduct.id, payload)
-      } else {
-        await productApiService.create(payload)
-      }
+      if (!editingProduct) return
+      await productApiService.update(editingProduct.id, payload)
       setDialogOpen(false)
       await loadProducts()
     } catch {
@@ -339,7 +312,7 @@ export default function ProductManagementPage() {
             </Button>
           </div>
           <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>
-          <Button onClick={openCreateDialog}>Thêm sản phẩm</Button>
+          <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>
         </div>
       </div>
 
@@ -491,9 +464,9 @@ export default function ProductManagementPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editingProduct ? "Sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
+            <DialogTitle>Sửa sản phẩm</DialogTitle>
             <DialogDescription>
-              {editingProduct ? "Cập nhật thông tin sản phẩm." : "Nhập thông tin để tạo sản phẩm mới."}
+              Cập nhật thông tin sản phẩm.
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}
