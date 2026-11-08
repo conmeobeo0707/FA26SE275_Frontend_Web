@@ -19,10 +19,45 @@ const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ xử lý",
 const STATUS_CLASS: Record<ApiNoteStatus, string> = { PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30", COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30", CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30" };
 const money = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 interface Row { productId: string; unitId: string; lotId: string; quantity: string }
+interface WastePeriodSummary { noteCount: number; totalCost: number }
 const emptyRow = (): Row => ({ productId: "", unitId: "", lotId: "", quantity: "" });
+
+function getPeriodSummaries(notes: ApiStockOutNote[]): { week: WastePeriodSummary; month: WastePeriodSummary } {
+  const now = new Date();
+  const weekStart = new Date(now);
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const summaries = {
+    week: { noteCount: 0, totalCost: 0 },
+    month: { noteCount: 0, totalCost: 0 },
+  };
+
+  for (const stockOutNote of notes) {
+    // A disposal affects inventory when it is completed, so use updatedAt
+    // rather than the note creation date (which may have been PENDING).
+    const completedAt = new Date(stockOutNote.updatedAt);
+    if (Number.isNaN(completedAt.getTime()) || completedAt > now) continue;
+    if (completedAt >= weekStart) {
+      summaries.week.noteCount += 1;
+      summaries.week.totalCost += stockOutNote.totalCost;
+    }
+    if (completedAt >= monthStart) {
+      summaries.month.noteCount += 1;
+      summaries.month.totalCost += stockOutNote.totalCost;
+    }
+  }
+  return summaries;
+}
 
 export function StockOutManagementPage() {
   const [notes, setNotes] = useState<ApiStockOutNote[]>([]);
+  const [wasteSummary, setWasteSummary] = useState<{ week: WastePeriodSummary; month: WastePeriodSummary }>({
+    week: { noteCount: 0, totalCost: 0 },
+    month: { noteCount: 0, totalCost: 0 },
+  });
+  const [reportLoading, setReportLoading] = useState(true);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [lotsByProduct, setLotsByProduct] = useState<Record<string, ApiStockLot[]>>({});
   const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
@@ -49,7 +84,27 @@ export function StockOutManagementPage() {
     finally { setLoading(false); }
   }, [page, status]);
 
+  const loadWasteSummary = useCallback(async () => {
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const firstPage = await stockOutService.list({ type: "DISPOSAL", status: "COMPLETED", page: 0, size: 100, sort: "updatedAt,desc" });
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+          stockOutService.list({ type: "DISPOSAL", status: "COMPLETED", page: index + 1, size: 100, sort: "updatedAt,desc" }),
+        ),
+      );
+      const completedNotes = [firstPage, ...remainingPages].flatMap((result) => result.content);
+      setWasteSummary(getPeriodSummaries(completedNotes));
+    } catch {
+      setReportError("Không thể tải báo cáo xuất hủy theo tuần và tháng.");
+    } finally {
+      setReportLoading(false);
+    }
+  }, []);
+
   useEffect(() => { void loadNotes(); }, [loadNotes]);
+  useEffect(() => { void loadWasteSummary(); }, [loadWasteSummary]);
   useEffect(() => { productApiService.listAll({ sort: "name,asc" }).then((result) => setProducts(result.filter((product) => !product.combo && product.status === "ACTIVE"))).catch(() => setError("Không thể tải sản phẩm.")); }, []);
 
   async function loadLots(productId: string) {
@@ -88,15 +143,29 @@ export function StockOutManagementPage() {
     try {
       if (action === "complete") await stockOutService.complete(stockOutNote.noteId); else await stockOutService.cancel(stockOutNote.noteId);
       setPendingStatusUpdate(null);
-      await loadNotes();
+      await Promise.all([loadNotes(), loadWasteSummary()]);
       if (detail?.note.noteId === stockOutNote.noteId) setDetail(await stockOutService.get(stockOutNote.noteId));
     } catch { setStatusUpdateError(action === "complete" ? "Không thể hoàn tất phiếu; hãy kiểm tra tồn lô." : "Không thể hủy phiếu."); }
     finally { setSaving(false); }
   }
 
   return <div className="flex flex-col gap-6">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Phiếu xuất hủy</h1><p className="text-sm text-muted-foreground">Hàng hết hạn, hư hỏng hoặc thất thoát.</p></div><Button disabled={!products.length} onClick={() => { setError(null); setRows([emptyRow()]); setCreateOpen(true); }}>Tạo phiếu xuất hủy</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Phiếu xuất hủy</h1><p className="text-sm text-muted-foreground">Quản lý hàng hết hạn, hư hỏng, thất thoát và báo cáo tổn thất.</p></div><Button disabled={!products.length} onClick={() => { setError(null); setRows([emptyRow()]); setCreateOpen(true); }}>Tạo phiếu xuất hủy</Button></div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {reportError && <p role="alert" className="text-sm text-destructive">{reportError}</p>}
+    <section className="grid gap-4 sm:grid-cols-2" aria-label="Báo cáo tổn thất">
+      {([ ["week", "Tổn thất tuần này"], ["month", "Tổn thất tháng này"] ] as const).map(([period, title]) => {
+        const summary = wasteSummary[period];
+        return <Card key={period}><CardContent className="grid gap-2 p-4">
+          <h2 className="font-medium">{title}</h2>
+          {reportLoading ? <p className="text-sm text-muted-foreground">Đang tải báo cáo…</p> : <>
+            <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
+            <p className="text-xl font-semibold">{money(summary.totalCost)}</p>
+            <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>
+          </>}
+        </CardContent></Card>;
+      })}
+    </section>
     <div className="flex flex-wrap gap-2">{(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((value) => <Button key={value} size="sm" variant={status === value ? "default" : "outline"} onClick={() => { setStatus(value); setPage(0); }}>{value === "ALL" ? "Tất cả" : STATUS_LABEL[value]}</Button>)}</div>
     <Card><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Mã phiếu</TableHead><TableHead>Giá vốn</TableHead><TableHead>Trạng thái</TableHead><TableHead>Ngày tạo</TableHead><TableHead className="text-right">Thao tác</TableHead></TableRow></TableHeader><TableBody>
       {loading ? <TableRow><TableCell colSpan={5} className="py-12 text-center">Đang tải…</TableCell></TableRow> : notes.length === 0 ? <TableRow><TableCell colSpan={5} className="py-12 text-center">Chưa có phiếu xuất hủy</TableCell></TableRow> : notes.map((stockOutNote) => <TableRow key={stockOutNote.noteId}><TableCell className="font-medium">{stockOutNote.code}</TableCell><TableCell>{money(stockOutNote.totalCost)}</TableCell><TableCell><Badge className={STATUS_CLASS[stockOutNote.status]}>{STATUS_LABEL[stockOutNote.status]}</Badge></TableCell><TableCell>{new Date(stockOutNote.createdAt).toLocaleString("vi-VN")}</TableCell><TableCell className="text-right"><Button size="sm" variant="ghost" onClick={() => stockOutService.get(stockOutNote.noteId).then(setDetail).catch(() => setError("Không thể tải chi tiết phiếu."))}>Xem</Button>{stockOutNote.status === "PENDING" && <><Button size="sm" variant="ghost" disabled={saving} onClick={() => { setStatusUpdateError(null); setPendingStatusUpdate({ note: stockOutNote, action: "complete" }); }}>Hoàn tất</Button><Button size="sm" variant="ghost" disabled={saving} onClick={() => { setStatusUpdateError(null); setPendingStatusUpdate({ note: stockOutNote, action: "cancel" }); }}>Hủy</Button></>}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>

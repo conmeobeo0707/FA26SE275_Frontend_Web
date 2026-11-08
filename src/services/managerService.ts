@@ -2,7 +2,7 @@ import { mockProducts, mockCategories } from "@/mockdata/products";
 import { mockOrders } from "@/mockdata/orders";
 import { mockPayments, mockExpenseVouchers, mockCashFlow } from "@/mockdata/payments";
 import { mockSuppliers, mockSupplierDebts } from "@/mockdata/suppliers";
-import { mockInventoryItems, mockStockTransactions, mockWriteOffNotes } from "@/mockdata/inventory";
+import { mockInventoryItems, mockStockTransactions } from "@/mockdata/inventory";
 import type {
   CashFlow,
   Category,
@@ -15,12 +15,11 @@ import type {
   StockTransaction,
   Supplier,
   SupplierDebt,
-  WriteOffNote,
 } from "@/types";
 
 /**
  * Mock manager service (products, orders, payments, expenses, suppliers,
- * inventory, shrinkage). Replace internals with real API calls once the
+ * inventory). Replace internals with real API calls once the
  * backend is available.
  */
 export const managerService = {
@@ -99,7 +98,4 @@ export const managerService = {
     return Promise.resolve(mockStockTransactions);
   },
 
-  async listWriteOffNotes(): Promise<WriteOffNote[]> {
-    return Promise.resolve(mockWriteOffNotes);
-  },
 };

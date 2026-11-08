@@ -45,8 +45,8 @@ import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
 import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
-import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
+import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
 import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
@@ -128,7 +128,9 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />
             <Route path={ROUTES.MANAGER.suppliers} element={<ManagerSupplierManagement />} />
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
-            <Route path={ROUTES.MANAGER.shrinkage} element={<ManagerShrinkageManagement />} />
+            <Route path={ROUTES.MANAGER.purchaseReceipts} element={<PurchaseReceipt />} />
+            <Route path={ROUTES.MANAGER.inventoryCheck} element={<InventoryCheck />} />
+            <Route path={ROUTES.MANAGER.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
           </Route>
 
@@ -138,6 +140,7 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
             <Route path={ROUTES.STAFF.inventoryCheck} element={<InventoryCheck />} />
+            <Route path={ROUTES.STAFF.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />

@@ -52,7 +52,9 @@ export const ROUTES = {
     supplierDebt: "/manager/supplier-debt",
     suppliers: "/manager/suppliers",
     inventory: "/manager/inventory",
-    shrinkage: "/manager/shrinkage",
+    purchaseReceipts: "/manager/purchase-receipts",
+    inventoryCheck: "/manager/inventory-check",
+    stockTransactions: "/manager/stock-transactions",
     damagedGoods: "/manager/damaged-goods",
   },
 
@@ -62,6 +64,7 @@ export const ROUTES = {
     purchaseReceipts: "/staff/purchase-receipts",
     suppliers: "/staff/suppliers",
     inventoryCheck: "/staff/inventory-check",
+    stockTransactions: "/staff/stock-transactions",
     batches: "/staff/batches",
     inventory: "/staff/inventory",
     damagedGoods: "/staff/damaged-goods",

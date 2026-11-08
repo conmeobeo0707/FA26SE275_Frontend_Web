@@ -31,6 +31,25 @@ export const ApiStockOutType = {
 
 export type ApiStockOutType = (typeof ApiStockOutType)[keyof typeof ApiStockOutType];
 
+export const ApiStockTransactionType = {
+  StockIn: "STOCK_IN",
+  Sale: "SALE",
+  Disposal: "DISPOSAL",
+  StocktakeIncrease: "STOCKTAKE_INCREASE",
+  StocktakeDecrease: "STOCKTAKE_DECREASE",
+  SaleReversal: "SALE_REVERSAL",
+} as const;
+
+export type ApiStockTransactionType = (typeof ApiStockTransactionType)[keyof typeof ApiStockTransactionType];
+
+export const ApiStockTransactionRefType = {
+  StockInNote: "STOCK_IN_NOTE",
+  StockOutNote: "STOCK_OUT_NOTE",
+  StocktakeNote: "STOCKTAKE_NOTE",
+} as const;
+
+export type ApiStockTransactionRefType = (typeof ApiStockTransactionRefType)[keyof typeof ApiStockTransactionRefType];
+
 export const ApiStocktakeStatus = {
   Draft: "DRAFT",
   Completed: "COMPLETED",
@@ -49,6 +68,19 @@ export interface ApiStockLot {
   unitCost: number;
   expiryDate: string | null;
   status: ApiLotStatus;
+  createdAt: string;
+}
+
+export interface ApiStockTransaction {
+  id: string;
+  stockLotId: string;
+  productId: string;
+  transactionType: ApiStockTransactionType;
+  quantityChange: number;
+  balanceAfter: number;
+  refType: ApiStockTransactionRefType;
+  refId: string;
+  createdBy: string | null;
   createdAt: string;
 }
 

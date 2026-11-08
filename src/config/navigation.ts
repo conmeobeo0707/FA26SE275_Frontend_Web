@@ -14,7 +14,7 @@ import {
   Truck,
   Boxes,
   ClipboardList,
-  Layers,
+  History,
   AlertTriangle,
   ChefHat,
   Upload,
@@ -57,7 +57,9 @@ export const navigationItems: NavigationItem[] = [
   { label: "Supplier Debt", path: ROUTES.MANAGER.supplierDebt, icon: HandCoins, roles: ["MANAGER"] },
   { label: "Suppliers", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["MANAGER"] },
   { label: "Inventory", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["MANAGER"] },
-  { label: "Shrinkage", path: ROUTES.MANAGER.shrinkage, icon: AlertTriangle, roles: ["MANAGER"] },
+  { label: "Purchase Receipts", path: ROUTES.MANAGER.purchaseReceipts, icon: Truck, roles: ["MANAGER"] },
+  { label: "Inventory Check", path: ROUTES.MANAGER.inventoryCheck, icon: ClipboardList, roles: ["MANAGER"] },
+  { label: "Stock Transaction History", path: ROUTES.MANAGER.stockTransactions, icon: History, roles: ["MANAGER"] },
   { label: "Damaged Goods", path: ROUTES.MANAGER.damagedGoods, icon: FileWarning, roles: ["MANAGER"] },
 
   // Staff
@@ -65,8 +67,9 @@ export const navigationItems: NavigationItem[] = [
   { label: "Purchase Receipts", path: ROUTES.STAFF.purchaseReceipts, icon: Truck, roles: ["STAFF"] },
   { label: "Suppliers", path: ROUTES.STAFF.suppliers, icon: Store, roles: ["STAFF"] },
   { label: "Inventory Check", path: ROUTES.STAFF.inventoryCheck, icon: ClipboardList, roles: ["STAFF"] },
-  { label: "Batches", path: ROUTES.STAFF.batches, icon: Layers, roles: ["STAFF"] },
-  { label: "Inventory", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"] },
+  { label: "Stock Transaction History", path: ROUTES.STAFF.stockTransactions, icon: History, roles: ["STAFF"] },
+  { label: "Inventory", path: ROUTES.STAFF.batches, icon: Boxes, roles: ["STAFF"] },
+  { label: "Products", path: ROUTES.STAFF.inventory, icon: Package, roles: ["STAFF"] },
   { label: "Damaged Goods", path: ROUTES.STAFF.damagedGoods, icon: AlertTriangle, roles: ["STAFF"] },
 
   // Bakerstaff
