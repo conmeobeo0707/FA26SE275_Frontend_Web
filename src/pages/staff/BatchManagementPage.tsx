@@ -41,27 +41,56 @@ export default function BatchManagementPage() {
   const selectedProduct = productMap.get(selectedProductId);
 
   useEffect(() => {
-    Promise.all([
+    Promise.allSettled([
       productApiService.listAll({ sort: "name,asc" }),
       productCategoryService.list(),
       inventoryService.expiringLots(30),
       inventoryService.expiredLots(),
-    ]).then(([productPage, categories, expiring, expired]) => {
-      const inventoryProducts = productPage.filter((product) => !product.combo);
-      setProducts(inventoryProducts);
-      setCategoryNames(new Map(categories.map((category) => [category.productCategoryId, category.categoryName])));
-      setExpiringLots(expiring);
-      setExpiredLots(expired);
-      const firstActiveProduct = inventoryProducts.find((product) => product.status === "ACTIVE");
-      if (firstActiveProduct) setSelectedProductId(firstActiveProduct.productId);
-    }).catch(() => setError("Không thể tải danh sách sản phẩm hoặc cảnh báo hạn sử dụng."))
-      .finally(() => setLoading(false));
+    ]).then(([productsResult, categoriesResult, expiringResult, expiredResult]) => {
+      const failedLabels: string[] = [];
+
+      if (productsResult.status === "fulfilled") {
+        const inventoryProducts = productsResult.value.filter((product) => !product.combo);
+        setProducts(inventoryProducts);
+        const firstActiveProduct = inventoryProducts.find((product) => product.status === "ACTIVE");
+        if (firstActiveProduct) setSelectedProductId(firstActiveProduct.productId);
+      } else {
+        console.error("Failed to load products", productsResult.reason);
+        failedLabels.push("danh sách sản phẩm");
+      }
+
+      if (categoriesResult.status === "fulfilled") {
+        setCategoryNames(new Map(categoriesResult.value.map((category) => [category.productCategoryId, category.categoryName])));
+      } else {
+        console.error("Failed to load product categories", categoriesResult.reason);
+        failedLabels.push("danh mục sản phẩm");
+      }
+
+      if (expiringResult.status === "fulfilled") {
+        setExpiringLots(expiringResult.value);
+      } else {
+        console.error("Failed to load expiring lots", expiringResult.reason);
+        failedLabels.push("cảnh báo sắp hết hạn");
+      }
+
+      if (expiredResult.status === "fulfilled") {
+        setExpiredLots(expiredResult.value);
+      } else {
+        console.error("Failed to load expired lots", expiredResult.reason);
+        failedLabels.push("cảnh báo đã hết hạn");
+      }
+
+      if (failedLabels.length > 0) setError(`Không thể tải: ${failedLabels.join(", ")}.`);
+    }).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
     if (!selectedProductId) { setLots([]); return; }
     setLoading(true); setError(null);
-    inventoryService.lots(selectedProductId).then(setLots).catch(() => setError("Không thể tải lô của sản phẩm."))
+    inventoryService.lots(selectedProductId).then(setLots).catch((err) => {
+      console.error("Failed to load lots for product", selectedProductId, err);
+      setError("Không thể tải lô của sản phẩm.");
+    })
       .finally(() => setLoading(false));
   }, [selectedProductId]);
 
