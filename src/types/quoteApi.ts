@@ -1,0 +1,54 @@
+export const ApiRequestQuoteStatus = {
+  Pending: "PENDING",
+  InProgress: "IN_PROGRESS",
+  Ordered: "ORDERED",
+  Rejected: "REJECTED",
+  Cancelled: "CANCELLED",
+} as const;
+
+export type ApiRequestQuoteStatus = (typeof ApiRequestQuoteStatus)[keyof typeof ApiRequestQuoteStatus];
+
+export interface ApiRequestQuoteSummary {
+  id: string;
+  customerId: string;
+  contactPhone: string;
+  contactName: string | null;
+  status: ApiRequestQuoteStatus;
+  itemCount: number;
+  handledBy: string | null;
+  createdAt: string;
+}
+
+export interface ApiRequestQuoteItem {
+  productUnitId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  unitName: string;
+  quantity: number;
+}
+
+export interface ApiRequestQuote {
+  id: string;
+  customerId: string;
+  contactPhone: string;
+  contactName: string | null;
+  content: string | null;
+  status: ApiRequestQuoteStatus;
+  handledBy: string | null;
+  handledAt: string | null;
+  rejectReason: string | null;
+  resultNote: string | null;
+  createdAt: string;
+  items: ApiRequestQuoteItem[];
+}
+
+/** `PATCH /api/v1/staff/request-quotes/{id}/ordered` — body is optional; `resultNote` max 500 chars. */
+export interface MarkOrderedRequest {
+  resultNote?: string;
+}
+
+/** `PATCH /api/v1/staff/request-quotes/{id}/reject` — `reason` is required, max 500 chars. */
+export interface RejectRequestQuoteRequest {
+  reason: string;
+}

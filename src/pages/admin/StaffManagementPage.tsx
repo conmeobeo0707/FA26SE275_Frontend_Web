@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Search, Users } from "lucide-react"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -39,7 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Table,
   TableBody,
@@ -59,8 +60,8 @@ const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 const toStaffStatus = (status: StaffAccount["status"]): StaffStatus => (status === "ACTIVE" ? "active" : "inactive")
 
 const STATUS_BADGE_CLASS: Record<StaffStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  inactive: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  inactive: STATUS_TONE_CLASS.danger,
 }
 
 const ROLE_LABELS: Record<StaffRole, string> = {
@@ -108,7 +109,7 @@ export default function StaffManagementPage() {
     try {
       setStaff(await adminAccountService.list())
     } catch {
-      setError("Failed to load staff accounts. Please try again.")
+      setError("Không thể tải danh sách nhân viên. Vui lòng thử lại.")
     } finally {
       setIsLoading(false)
     }
@@ -169,7 +170,7 @@ export default function StaffManagementPage() {
       setDialogOpen(false)
       await loadStaff()
     } catch {
-      setError("Failed to save staff account. Please try again.")
+      setError("Không thể lưu nhân viên. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -185,7 +186,7 @@ export default function StaffManagementPage() {
       setDeactivateTarget(null)
       await loadStaff()
     } catch {
-      setError("Failed to update account status. Please try again.")
+      setError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
     }
   }
 
@@ -225,15 +226,9 @@ export default function StaffManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, row) => (
-                <div key={row} className="flex gap-4">
-                  {Array.from({ length: 7 }).map((__, col) => (
-                    <Skeleton key={col} className="h-8 flex-1" />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <TableRowsSkeleton
+              columns={["avatar", "text", "text", "text", "text", "badge", "text", "actions"]}
+            />
           ) : filteredStaff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Users className="size-8 text-muted-foreground" />

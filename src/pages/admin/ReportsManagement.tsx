@@ -17,15 +17,15 @@ export default function ReportsManagement() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Reports Management" description="Review reports filed against recipes, comments, and stores." />
+      <PageHeader title="Quản lý báo cáo" description="Xem lại các báo cáo về công thức, bình luận và cửa hàng." />
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Subject</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Đối tượng</TableHead>
+                <TableHead>Lý do</TableHead>
+                <TableHead>Trạng thái</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

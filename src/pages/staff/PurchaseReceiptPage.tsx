@@ -1,40 +1,105 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { productApiService } from "@/services/productApiService";
-import { stockInService } from "@/services/stockInService";
-import { supplierApiService } from "@/services/supplierApiService";
-import type { ApiProduct, ApiStockInDetail, ApiStockInNote, ApiSupplier, ApiNoteStatus, StockInItemRequest } from "@/types";
+import { useEffect, useMemo, useState } from "react"
+import { Plus, Trash2 } from "lucide-react"
 
-const PAGE_SIZE = 10;
-const formatVND = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
-const formatDate = (value: string) => new Date(value).toLocaleString("vi-VN");
-function minimumReceiptDateTime() {
-  const date = new Date();
-  if (date.getSeconds() > 0 || date.getMilliseconds() > 0) date.setMinutes(date.getMinutes() + 1);
-  date.setSeconds(0, 0);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+import { getApiErrorMessage } from "@/lib/apiError"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { supplierApiService } from "@/services/supplierApiService"
+import type { ApiSupplier } from "@/types"
+import { DatePicker } from "@/components/common/DatePicker"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+
+// ─── INTERFACES ───
+interface ReceiptItem {
+  productId: string
+  productName: string
+  qty: number
+  unit: string
+  unitPrice: number
+  totalPrice: number
+  expiryDate: string | null
+  batchNumber: string
 }
 function localDateToday() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-interface DraftRow {
-  productId: string;
-  unitId: string;
-  quantity: string;
-  unitPrice: string;
-  expiryDate: string;
+const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
+const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
+
+// ─── MOCK DATA ───
+// Receipts below are still mock (stock-in wiring is out of scope); their supplierId/supplierName are
+// placeholders. The supplier picker itself uses real suppliers from `/api/suppliers`.
+const MOCK_RECEIPTS: PurchaseReceipt[] = [
+  {
+    id: "1", receiptCode: "PN-001", supplierId: "1", supplierName: "Cty TNHH Predma",
+    items: [{ productId: "1", productName: "Bột mì số 8", qty: 50, unit: "kg", unitPrice: 38000, totalPrice: 1900000, expiryDate: "2027-06-30", batchNumber: "LOT-BM-001" }],
+    totalAmount: 1900000, status: "received", note: "", createdBy: "Staff A", createdAt: "2026-10-01", receivedAt: "2026-10-01",
+  },
+  {
+    id: "2", receiptCode: "PN-002", supplierId: "2", supplierName: "Cty CP Anchor VN",
+    items: [{ productId: "3", productName: "Bơ Anchor 1kg", qty: 20, unit: "hộp", unitPrice: 150000, totalPrice: 3000000, expiryDate: "2026-12-31", batchNumber: "LOT-BO-001" }],
+    totalAmount: 3000000, status: "draft", note: "Kiểm tra trước khi nhận", createdBy: "Staff B", createdAt: "2026-10-07", receivedAt: null,
+  },
+]
+// TODO: useQuery(['purchase-receipts', status], ...)
+
+const STATUS_TABS: { value: ReceiptStatus | "all"; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "draft", label: "Nháp" },
+  { value: "received", label: "Đã nhận" },
+  { value: "cancelled", label: "Đã hủy" },
+]
+const STATUS_BADGE_CLASS: Record<ReceiptStatus, string> = {
+  draft: STATUS_TONE_CLASS.warning,
+  received: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 
 const EMPTY_ROW: DraftRow = { productId: "", unitId: "", quantity: "", unitPrice: "", expiryDate: "" };
@@ -73,19 +138,21 @@ export default function PurchaseReceiptPage() {
   const productById = useMemo(() => new Map(products.map((product) => [product.productId, product])), [products]);
   const totalAmount = rows.reduce((total, row) => total + (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0), 0);
 
-  const loadNotes = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await stockInService.list({ status: status === "ALL" ? undefined : status, page, size: PAGE_SIZE, sort: "createdAt,desc" });
-      setNotes(result.content);
-      setTotalPages(result.totalPages);
-    } catch {
-      setError("Không thể tải danh sách phiếu nhập.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [page, status]);
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingReceipt, setEditingReceipt] = useState<PurchaseReceipt | null>(null)
+  const [suppliers, setSuppliers] = useState<ApiSupplier[]>([])
+  const [suppliersError, setSuppliersError] = useState<string | null>(null)
+  const [supplierId, setSupplierId] = useState("")
+
+  useEffect(() => {
+    // Backend page size is unbounded for this lookup in practice; 200 covers a dropdown.
+    supplierApiService
+      .list({ page: 0, size: 200, sort: "supplierName,asc" })
+      .then((page) => setSuppliers(page.content))
+      .catch((e) => setSuppliersError(getApiErrorMessage(e, "Không tải được danh sách nhà cung cấp.")))
+  }, [])
+  const [note, setNote] = useState("")
+  const [rows, setRows] = useState<DraftRow[]>([EMPTY_ROW])
 
   useEffect(() => { void loadNotes(); }, [loadNotes]);
 
@@ -155,70 +222,33 @@ export default function PurchaseReceiptPage() {
     }
   }
 
-  async function saveNote() {
-    const minimumReceiptTime = new Date(minimumReceiptDateTime()).getTime();
-    const selectedReceiptTime = receiptDate ? new Date(receiptDate).getTime() : Number.NaN;
-    if (!supplierId) {
-      setFormError("Vui lòng chọn nhà cung cấp.");
-      return;
-    }
-    if (!receiptDate || !Number.isFinite(selectedReceiptTime) || (!editingId && selectedReceiptTime < minimumReceiptTime)) {
-      setFormError("Ngày nhập phải từ thời điểm hiện tại trở đi.");
-      return;
-    }
-    const today = localDateToday();
-    if (rows.some((row) => !row.productId || !row.unitId || !row.expiryDate || row.expiryDate < today || !Number.isFinite(Number(row.quantity)) || Number(row.quantity) <= 0 || !Number.isFinite(Number(row.unitPrice)) || Number(row.unitPrice) <= 0)) {
-      setFormError("Mỗi dòng cần có sản phẩm, đơn vị, hạn sử dụng từ hôm nay trở đi, số lượng lớn hơn 0 và đơn giá lớn hơn 0.");
-      return;
-    }
-    const items: StockInItemRequest[] = rows.map((row) => ({
-      productId: row.productId,
-      unitId: row.unitId,
-      quantity: Number(row.quantity),
-      unitPrice: Number(row.unitPrice),
-      expiryDate: row.expiryDate,
-    }));
-    setIsSaving(true);
-    setFormError(null);
-    try {
-      const payload = {
-        supplierId,
-        receiptDate: receiptDate || undefined,
-        paidAmount: Number(paidAmount) || 0,
-        note: noteText || undefined,
-        items,
-      };
-      if (editingId) await stockInService.update(editingId, payload);
-      else await stockInService.create(payload);
-      setDialogOpen(false);
-      await loadNotes();
-    } catch {
-      setFormError("Không thể lưu phiếu nhập. Hãy kiểm tra dữ liệu nhập và trạng thái phiếu.");
-    } finally {
-      setIsSaving(false);
-    }
+  function openCreateDialog() {
+    setEditingReceipt(null)
+    setSupplierId(suppliers[0]?.supplierId ?? "")
+    setNote("")
+    setRows([EMPTY_ROW])
+    setDialogOpen(true)
   }
 
-  async function confirmStatusChange() {
-    if (!pendingStatusChange) return;
-    const { stockInNote, action } = pendingStatusChange;
-    setIsChangingStatus(true);
-    setStatusChangeError(null);
-    try {
-      if (action === "complete") await stockInService.complete(stockInNote.noteId);
-      else await stockInService.cancel(stockInNote.noteId);
-      setPendingStatusChange(null);
-      await loadNotes();
-    } catch {
-      setStatusChangeError(action === "complete" ? "Không thể hoàn tất phiếu nhập. Hãy kiểm tra trạng thái và dữ liệu của phiếu." : "Không thể hủy phiếu nhập. Hãy kiểm tra trạng thái phiếu.");
-    } finally {
-      setIsChangingStatus(false);
-    }
-  }
-
-  function productName(productId: string) { return productById.get(productId)?.name ?? productId; }
-  function unitName(productId: string, unitId: string) {
-    return productById.get(productId)?.units.find((unit) => unit.unitId === unitId)?.unitName ?? unitId;
+  function openEditDialog(receipt: PurchaseReceipt) {
+    setEditingReceipt(receipt)
+    // Mock receipts carry placeholder ids, so fall back to matching the supplier by name.
+    const match =
+      suppliers.find((s) => s.supplierId === receipt.supplierId) ??
+      suppliers.find((s) => s.supplierName === receipt.supplierName)
+    setSupplierId(match?.supplierId ?? "")
+    setNote(receipt.note)
+    setRows(
+      receipt.items.map((item) => ({
+        productName: item.productName,
+        qty: String(item.qty),
+        unit: item.unit,
+        unitPrice: String(item.unitPrice),
+        expiryDate: item.expiryDate ?? "",
+        batchNumber: item.batchNumber,
+      }))
+    )
+    setDialogOpen(true)
   }
 
   return (
@@ -278,21 +308,46 @@ export default function PurchaseReceiptPage() {
         <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((current) => current + 1)}>Sau</Button>
       </div>}
 
-      <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
-        <SheetContent className="sm:max-w-2xl overflow-y-auto">
-          {detail && <>
-            <SheetHeader><SheetTitle>{detail.note.code}</SheetTitle><SheetDescription>{supplierNames.get(detail.note.supplierId) ?? detail.note.supplierId} · {formatDate(detail.note.receiptDate)}</SheetDescription></SheetHeader>
-            <div className="px-4">
-              <Table><TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Số lượng</TableHead><TableHead>Đơn vị</TableHead><TableHead>Đơn giá</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
-                <TableBody>{detail.items.map((item) => <TableRow key={item.itemId}>
-                  <TableCell>{productName(item.productId)}</TableCell><TableCell>{item.quantity}</TableCell><TableCell>{unitName(item.productId, item.unitId)}</TableCell>
-                  <TableCell>{formatVND(item.unitPrice)}</TableCell><TableCell>{item.expiryDate ?? "—"}</TableCell>
-                </TableRow>)}</TableBody>
-              </Table>
-              <div className="mt-4 grid gap-1 border-t pt-3 text-sm">
-                <p>Tổng tiền: <strong>{formatVND(detail.note.totalAmount)}</strong></p>
-                <p>Đã thanh toán: {formatVND(detail.note.paidAmount)} · Còn nợ: {formatVND(detail.note.debtAmount)}</p>
-                {detail.note.note && <p className="text-muted-foreground">Ghi chú: {detail.note.note}</p>}
+      <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
+        <SheetContent className="sm:max-w-[520px]">
+          {viewTarget && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{viewTarget.receiptCode}</SheetTitle>
+                <SheetDescription>{viewTarget.supplierName} · {formatDate(viewTarget.createdAt)}</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-3 px-4">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tên</TableHead>
+                      <TableHead>SL</TableHead>
+                      <TableHead>ĐV</TableHead>
+                      <TableHead>Đơn giá</TableHead>
+                      <TableHead>Thành tiền</TableHead>
+                      <TableHead>HSD</TableHead>
+                      <TableHead>Số lô</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {viewTarget.items.map((item, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="font-medium">{item.productName}</TableCell>
+                        <TableCell>{item.qty}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
+                        <TableCell>{formatVND(item.unitPrice)}</TableCell>
+                        <TableCell>{formatVND(item.totalPrice)}</TableCell>
+                        <TableCell className="text-muted-foreground">{item.expiryDate ? formatDate(item.expiryDate) : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{item.batchNumber}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="flex justify-between border-t pt-3 text-base font-bold">
+                  <span>Tổng cộng</span>
+                  <span>{formatVND(viewTarget.totalAmount)}</span>
+                </div>
+                {viewTarget.note && <p className="text-sm text-muted-foreground italic">{viewTarget.note}</p>}
               </div>
             </div>
           </>}
@@ -300,40 +355,75 @@ export default function PurchaseReceiptPage() {
       </Sheet>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editingId ? "Cập nhật phiếu nhập" : "Tạo phiếu nhập"}</DialogTitle><DialogDescription>Phiếu được lưu ở trạng thái chờ xử lý cho đến khi hoàn tất.</DialogDescription></DialogHeader>
-          <div className="grid gap-4">
-            {formError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{formError}</p>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="grid gap-2"><Label>Nhà cung cấp*</Label>
-                <Select value={supplierId} onValueChange={setSupplierId}><SelectTrigger><SelectValue placeholder="Chọn nhà cung cấp" /></SelectTrigger><SelectContent>
-                  {suppliers.map((supplier) => <SelectItem key={supplier.supplierId} value={supplier.supplierId}>{supplier.supplierName}</SelectItem>)}
-                </SelectContent></Select>
+        <DialogContent className="flex max-h-[85vh] w-auto max-w-[95vw] flex-col sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>{editingReceipt ? "Sửa phiếu nhập" : "Tạo phiếu nhập"}</DialogTitle>
+            <DialogDescription>Nhập thông tin phiếu nhập hàng từ nhà cung cấp.</DialogDescription>
+          </DialogHeader>
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label>Nhà cung cấp*</Label>
+                <Select value={supplierId} onValueChange={setSupplierId}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Chọn nhà cung cấp" /></SelectTrigger>
+                  <SelectContent>
+                    {suppliers.map((s) => (
+                      <SelectItem key={s.supplierId} value={s.supplierId}>{s.supplierName}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {suppliersError && <p className="text-xs text-destructive">{suppliersError}</p>}
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="pr-note">Ghi chú</Label>
+                <Textarea id="pr-note" className="min-h-9" value={note} onChange={(e) => setNote(e.target.value)} />
               </div>
               <div className="grid gap-2"><Label>Ngày nhập*</Label><Input type="datetime-local" required min={editingId ? undefined : minimumReceiptDate} value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} /></div>
               <div className="grid gap-2"><Label>Số tiền đã trả</Label><Input type="number" min="0" step="0.01" value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} /></div>
               <div className="grid gap-2"><Label>Ghi chú</Label><Input value={noteText} onChange={(event) => setNoteText(event.target.value)} /></div>
             </div>
-            <div className="flex items-center justify-between"><h2 className="font-medium">Sản phẩm nhập</h2><Button type="button" size="sm" variant="outline" onClick={() => setRows((current) => [...current, { ...EMPTY_ROW }])}><Plus className="size-4" /> Thêm dòng</Button></div>
-            <div className="grid gap-3">
-              {rows.map((row, index) => {
-                const product = productById.get(row.productId);
-                return <div key={index} className="grid items-end gap-2 rounded-md border p-3 sm:grid-cols-6">
-                  <div className="grid gap-1 sm:col-span-2"><Label>Sản phẩm*</Label><Select value={row.productId} onValueChange={(value) => updateRow(index, { productId: value })}><SelectTrigger><SelectValue placeholder="Chọn sản phẩm" /></SelectTrigger><SelectContent>
-                    {products.filter((item) => !item.combo && item.status === "ACTIVE").map((item) => <SelectItem key={item.productId} value={item.productId}>{item.name} · {item.sku}</SelectItem>)}
-                  </SelectContent></Select></div>
-                  <div className="grid gap-1"><Label>Đơn vị*</Label><Select value={row.unitId} onValueChange={(value) => updateRow(index, { unitId: value })} disabled={!product}><SelectTrigger><SelectValue placeholder="Đơn vị" /></SelectTrigger><SelectContent>
-                    {product?.units.filter((unit) => unit.status === undefined || unit.status === "ACTIVE").map((unit) => <SelectItem key={unit.unitId} value={unit.unitId}>{unit.unitName}</SelectItem>)}
-                  </SelectContent></Select></div>
-                  <div className="grid gap-1"><Label>Số lượng*</Label><Input type="number" min="0.01" step="0.01" required value={row.quantity} onChange={(event) => updateRow(index, { quantity: event.target.value })} /></div>
-                  <div className="grid gap-1"><Label>Đơn giá*</Label><Input type="number" min="0.01" step="0.01" required value={row.unitPrice} onChange={(event) => updateRow(index, { unitPrice: event.target.value })} /></div>
-                  <div className="grid gap-1 sm:col-span-2"><Label>Hạn sử dụng*</Label><Input type="date" required min={localDateToday()} value={row.expiryDate} onChange={(event) => updateRow(index, { expiryDate: event.target.value })} /></div>
-                  <div className="sm:col-span-4 flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Thành tiền: {formatVND((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0))}</span>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={rows.length === 1} aria-label="Xóa dòng"><Trash2 className="size-4" /></Button>
-                  </div>
-                </div>;
-              })}
+
+            <div className="rounded-md border">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[160px]">Tên SP*</TableHead>
+                      <TableHead className="min-w-[90px]">SL*</TableHead>
+                      <TableHead className="min-w-[90px]">ĐV*</TableHead>
+                      <TableHead className="min-w-[120px]">Đơn giá*</TableHead>
+                      <TableHead className="min-w-[150px]">Ngày HSD</TableHead>
+                      <TableHead className="min-w-[120px]">Số lô</TableHead>
+                      <TableHead className="min-w-[120px]">Thành tiền</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row, index) => (
+                      <TableRow key={index}>
+                        <TableCell><Input value={row.productName} onChange={(e) => updateRow(index, { productName: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-20" value={row.qty} onChange={(e) => updateRow(index, { qty: e.target.value })} /></TableCell>
+                        <TableCell><Input className="w-20" value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} /></TableCell>
+                        <TableCell><Input type="number" className="w-28" value={row.unitPrice} onChange={(e) => updateRow(index, { unitPrice: e.target.value })} /></TableCell>
+                        <TableCell><DatePicker className="w-36" value={row.expiryDate} onChange={(v) => updateRow(index, { expiryDate: v })} /></TableCell>
+                        <TableCell><Input className="w-28" value={row.batchNumber} onChange={(e) => updateRow(index, { batchNumber: e.target.value })} /></TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatVND((Number(row.qty) || 0) * (Number(row.unitPrice) || 0))}</TableCell>
+                        <TableCell>
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeRow(index)} disabled={rows.length === 1}>
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="flex items-center justify-between border-t p-3">
+                <Button type="button" variant="outline" size="sm" onClick={addRow}>
+                  <Plus className="size-4" /> Thêm dòng
+                </Button>
+                <p className="text-sm font-semibold">Tổng cộng: {formatVND(draftTotal)}</p>
+              </div>
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-t pt-3"><span>Tổng tiền hàng: <strong>{formatVND(totalAmount)}</strong></span><span>Còn nợ dự kiến: <strong>{formatVND(Math.max(0, totalAmount - (Number(paidAmount) || 0)))}</strong></span></div>
           </div>

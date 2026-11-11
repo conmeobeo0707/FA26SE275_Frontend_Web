@@ -14,9 +14,12 @@ export const receiptVoucherService = {
   },
 
   // Note: backend sorts by createdAt DESC server-side and doesn't accept a `sort` param.
+  // `page` is ALWAYS sent explicitly: the backend's `defaultValue = " 0"` (leading space) makes an
+  // omitted `page` fail number parsing (BE anomaly 13).
   async list(categoryId?: string, params?: PageParams): Promise<SpringPage<ApiReceiptVoucher>> {
+    const { page = 0, size = 10 } = params ?? {};
     const res = await api.get<ApiEnvelope<SpringPage<ApiReceiptVoucher>>>("/api/v1/receipt-vouchers", {
-      params: { categoryId, ...toPageParams(params) },
+      params: { categoryId, ...toPageParams({ page, size }) },
     });
     return res.data.data;
   },

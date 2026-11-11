@@ -7,9 +7,35 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { navigationItems } from "@/config/navigation";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
+import { useAuth } from "@/hooks/useAuth";
+
+// Labels for authenticated routes not in the sidebar nav (which already
+// covers every feature page). Keyed by full path, same as PATH_LABELS below.
+const EXTRA_PATH_LABELS: Record<string, string> = {
+  [ROUTES.profile]: "Hồ sơ",
+  [ROUTES.editProfile]: "Chỉnh sửa hồ sơ",
+  [ROUTES.settings]: "Cài đặt",
+  [ROUTES.notifications]: "Thông báo",
+  [ROUTES.reports]: "Báo cáo",
+  [ROUTES.support]: "Hỗ trợ",
+};
+
+// Single source of truth for breadcrumb labels: reuse the exact Vietnamese
+// labels already defined in navigationItems instead of guessing them from
+// the URL slug.
+const PATH_LABELS: Record<string, string> = Object.fromEntries(
+  navigationItems.map((item) => [item.path, item.label]),
+);
+Object.assign(PATH_LABELS, EXTRA_PATH_LABELS);
+
+// First path segment for every role-prefixed route (see ROUTES.ADMIN/MANAGER/STAFF/BAKERSTAFF
+// in config/routes.ts) — dropped from the breadcrumb, it's just a URL namespace, not a page.
+const ROLE_SEGMENTS = new Set(["admin", "manager", "staff", "bakerstaff"]);
 
 function toLabel(segment: string) {
-  if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Details";
+  if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Chi tiết";
   return segment
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -18,32 +44,50 @@ function toLabel(segment: string) {
 
 export function Breadcrumbs() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
   const segments = pathname.split("/").filter(Boolean);
 
   if (segments.length === 0) return null;
+
+  const dashboardPath = user ? dashboardPathForRole(user.role) : ROUTES.dashboard;
+  // On the dashboard itself (role-prefixed or legacy /dashboard), show just the root crumb.
+  const isDashboardPage = segments[segments.length - 1] === "dashboard";
+
+  // Index of the last segment that actually renders as a crumb (role segment is
+  // dropped — it's a URL namespace, not a page), so we know which one is "last"
+  // for styling/lookup even though its array index isn't segments.length - 1.
+  const visibleIndexes = segments
+    .map((_, index) => index)
+    .filter((index) => !(index === 0 && ROLE_SEGMENTS.has(segments[0])));
+  const lastVisibleIndex = visibleIndexes[visibleIndexes.length - 1];
 
   return (
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/dashboard">Dashboard</Link>
+            <Link to={dashboardPath}>Bảng điều khiển</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
-        {segments
-          .filter((segment) => segment !== "dashboard")
-          .map((segment, index, arr) => {
-            const path = "/" + segments.slice(0, segments.indexOf(segment) + 1).join("/");
-            const isLast = index === arr.length - 1;
+        {!isDashboardPage &&
+          visibleIndexes.map((index) => {
+            const segment = segments[index];
+            // Path kept from the full segment list (including any dropped role
+            // segment) so the link target still points at the real URL.
+            const path = "/" + segments.slice(0, index + 1).join("/");
+            const isLast = index === lastVisibleIndex;
+            // Only the last segment is looked up by full path (e.g. "Đơn hàng" for
+            // /staff/orders); falls back to a plain capitalized slug otherwise.
+            const label = (isLast && PATH_LABELS[path]) || toLabel(segment);
             return (
               <span key={path} className="flex items-center gap-1.5 sm:gap-2.5">
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   {isLast ? (
-                    <BreadcrumbPage>{toLabel(segment)}</BreadcrumbPage>
+                    <BreadcrumbPage>{label}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
-                      <Link to={path}>{toLabel(segment)}</Link>
+                      <Link to={path}>{label}</Link>
                     </BreadcrumbLink>
                   )}
                 </BreadcrumbItem>

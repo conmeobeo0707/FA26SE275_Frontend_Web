@@ -3,6 +3,7 @@ import { Clock, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ROUTES } from "@/config/routes";
+import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import type { Recipe } from "@/types";
 
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
@@ -23,10 +24,10 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
           <div className="flex items-center gap-4 pt-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
-              {recipe.durationMinutes} min
+              {recipe.durationMinutes} phút
             </span>
             <span className="flex items-center gap-1">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              <Star className={`h-3.5 w-3.5 ${RATING_STAR_CLASS}`} />
               {recipe.rating.toFixed(1)} ({recipe.reviewCount})
             </span>
           </div>

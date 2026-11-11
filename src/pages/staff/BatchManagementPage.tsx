@@ -14,10 +14,70 @@ import { productCategoryService } from "@/services/productCategoryService";
 import { stockOutService } from "@/services/stockOutService";
 import type { ApiProduct, ApiStockLot } from "@/types";
 
-type LotViewStatus = "STORAGE" | "EXPIRED" | "EMPTY" | "CANCELED";
-const STATUS_LABEL: Record<LotViewStatus, string> = { STORAGE: "Đang lưu kho", EXPIRED: "Đã hết hạn", EMPTY: "Đã hết hàng", CANCELED: "Đã hủy" };
-const STATUS_CLASS: Record<LotViewStatus, string> = { STORAGE: "bg-green-500/10 text-green-600 border border-green-500/30", EXPIRED: "bg-red-500/10 text-red-600 border border-red-500/30", EMPTY: "bg-muted text-muted-foreground", CANCELED: "bg-muted text-muted-foreground" };
-const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString("vi-VN") : "Không có hạn";
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ROUTES } from "@/config/routes"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+
+// ─── INTERFACES ───
+type BatchStatus = "normal" | "expiring_soon" | "expired"
+interface Batch {
+  id: string
+  batchNumber: string
+  productName: string
+  productImage: string
+  category: string
+  quantity: number
+  unit: string
+  manufacturingDate: string
+  expiryDate: string
+  daysUntilExpiry: number
+  batchStatus: BatchStatus
+  supplierName: string
+  receiptCode: string
+}
+
+const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
+const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
+
+// ─── MOCK DATA ───
+const MOCK_BATCHES: Batch[] = [
+  { id: "1", batchNumber: "LOT-BM-001", productName: "Bột mì số 8", productImage: PLACEHOLDER_IMG, category: "Bột", quantity: 50, unit: "kg", manufacturingDate: "2026-07-01", expiryDate: "2027-06-30", daysUntilExpiry: 265, batchStatus: "normal", supplierName: "Predma", receiptCode: "PN-001" },
+  { id: "2", batchNumber: "LOT-BO-001", productName: "Bơ Anchor 1kg", productImage: PLACEHOLDER_IMG, category: "Bơ & Sữa", quantity: 5, unit: "hộp", manufacturingDate: "2026-04-01", expiryDate: "2026-10-20", daysUntilExpiry: 12, batchStatus: "expiring_soon", supplierName: "Anchor VN", receiptCode: "PN-002" },
+  { id: "3", batchNumber: "LOT-DUO-001", productName: "Đường cát trắng", productImage: PLACEHOLDER_IMG, category: "Đường", quantity: 3, unit: "kg", manufacturingDate: "2025-10-01", expiryDate: "2026-09-30", daysUntilExpiry: -8, batchStatus: "expired", supplierName: "Đại lý Bơ", receiptCode: "PN-003" },
+]
+// TODO: useQuery(['batches', batchStatus], ...)
+
+const STATUS_LABEL: Record<BatchStatus, string> = { normal: "Bình thường", expiring_soon: "Sắp hết hạn", expired: "Hết hạn" }
+const STATUS_BADGE_CLASS: Record<BatchStatus, string> = {
+  normal: STATUS_TONE_CLASS.success,
+  expiring_soon: STATUS_TONE_CLASS.warning,
+  expired: STATUS_TONE_CLASS.danger,
+}
+
+function remainingClass(status: BatchStatus) {
+  if (status === "expired") return "text-destructive font-medium"
+  if (status === "expiring_soon") return "text-warning font-medium"
+  return "text-success font-medium"
+}
+
+type FilterTab = "all" | "expiring_soon" | "expired"
 
 export default function BatchManagementPage() {
   const navigate = useNavigate();
@@ -70,13 +130,26 @@ export default function BatchManagementPage() {
     return "STORAGE";
   }
 
-  async function disposeExpiredLot() {
-    if (!pendingDisposalLot) return;
-    const lot = pendingDisposalLot;
-    if (lot.currentQuantity <= 0) {
-      setDisposalError("Lô này không còn số lượng để hủy.");
-      return;
-    }
+      {expiredCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setTab("expired")}
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
+        >
+          <AlertTriangle className="size-4" />
+          {expiredCount} lô hàng đã hết hạn
+        </button>
+      )}
+      {expiringCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setTab("expiring_soon")}
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
+        >
+          <AlertTriangle className="size-4" />
+          {expiringCount} lô hàng sắp hết hạn
+        </button>
+      )}
 
     setIsDisposing(true);
     setDisposalError(null);

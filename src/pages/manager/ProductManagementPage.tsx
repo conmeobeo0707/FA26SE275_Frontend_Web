@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react"
 import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
+import { getApiErrorMessage } from "@/lib/apiError"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
-import { ROUTES } from "@/config/routes"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ProductCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -67,6 +68,8 @@ interface Product {
   // No backend field for cost/import price on this DTO — stays local-only,
   // see the dialog's note.
   costPrice: number
+  /** Weight of the base unit in grams - required by the backend for any unit that is for sale. */
+  weightGram: number | null
   stockQty: number
   unit: ProductUnit
   status: "active" | "inactive"
@@ -89,6 +92,7 @@ function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): 
     category: { id: apiProduct.categoryId ?? "", name: categoryNames.get(apiProduct.categoryId ?? "") ?? "" },
     price: baseUnit?.sellingPrice ?? 0,
     costPrice: 0,
+    weightGram: baseUnit?.weightGram ?? null,
     stockQty: apiProduct.stockQuantity,
     unit: (baseUnit?.unitName ?? "cái") as ProductUnit,
     status: apiProduct.status === "ACTIVE" ? "active" : "inactive",
@@ -110,9 +114,9 @@ interface ProductUnitDraft {
 }
 
 function stockClass(qty: number) {
-  if (qty === 0) return "text-red-600"
-  if (qty < 10) return "text-amber-600"
-  return "text-green-600"
+  if (qty === 0) return "text-destructive"
+  if (qty < 10) return "text-warning"
+  return "text-success"
 }
 
 type CategoryFilter = string | "all"
@@ -128,6 +132,7 @@ interface ProductFormState {
   // this DTO (stock comes from inventory/goods-receipt flows elsewhere) —
   // both stay local-only; see the dialog's note.
   costPrice: string
+  weightGram: string
   description: string
   active: boolean
   imgUrl: string
@@ -139,6 +144,7 @@ const EMPTY_FORM: ProductFormState = {
   categoryId: "",
   units: [{ unitName: "kg", conversionFactor: "1", base: true, sellingPrice: "", sale: true, status: "ACTIVE" }],
   costPrice: "",
+  weightGram: "",
   description: "",
   active: true,
   imgUrl: "",
@@ -149,6 +155,8 @@ export default function ProductManagementPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Separate from `error` (which is shown inside the create/edit dialog) so a failed load is visible on the page itself.
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("grid")
   const [search, setSearch] = useState("")
@@ -168,27 +176,25 @@ export default function ProductManagementPage() {
 
   const loadProducts = useCallback(async () => {
     setIsLoading(true)
-    setError(null)
+    setLoadError(null)
     try {
-      const [productPage, categoryPage] = await Promise.all([
-        productApiService.list({
-          name: search.trim() || undefined,
-          categoryId: categoryFilter === "all" ? undefined : categoryFilter,
-          status: statusFilter === "all" ? undefined : statusFilter === "active" ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-          page,
-          size: 12,
-          sort: "createdAt,desc",
-        }),
-        productCategoryService.list(),
-      ])
+      // The backend rejects page sizes above 100 (ProductServiceImpl), so fetch all pages of 100.
+      const fetchAllProducts = async () => {
+        const all: ApiProduct[] = []
+        for (let page = 0; page < 20; page++) {
+          const result = await productApiService.list({ page, size: 100 })
+          all.push(...result.content)
+          if (result.last) break
+        }
+        return all
+      }
+      const [apiProducts, categoryPage] = await Promise.all([fetchAllProducts(), productCategoryService.list()])
       const categoryList: Category[] = categoryPage.map((c) => ({ id: c.productCategoryId, name: c.categoryName }))
       const categoryNames = new Map(categoryList.map((c) => [c.id, c.name]))
       setCategories(categoryList)
-      setProducts(productPage.content.map((p) => toProduct(p, categoryNames)))
-      setTotalPages(productPage.totalPages)
-      setTotalElements(productPage.totalElements)
-    } catch {
-      setError("Failed to load products. Please try again.")
+      setProducts(apiProducts.map((p) => toProduct(p, categoryNames)))
+    } catch (e) {
+      setLoadError(getApiErrorMessage(e, "Không tải được danh sách sản phẩm. Vui lòng thử lại."))
     } finally {
       setIsLoading(false)
     }
@@ -223,6 +229,7 @@ export default function ProductManagementPage() {
         status: unit.status,
       })),
       costPrice: String(product.costPrice),
+      weightGram: product.weightGram === null ? "" : String(product.weightGram),
       description: product.description,
       active: product.status === "active",
       imgUrl: product.image === PLACEHOLDER_IMG ? "" : product.image,
@@ -234,44 +241,79 @@ export default function ProductManagementPage() {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
-    const media = await mediaService.uploadImage(file)
-    setForm((f) => ({ ...f, imgUrl: media.url }))
+    try {
+      const media = await mediaService.uploadImage(file)
+      setForm((f) => ({ ...f, imgUrl: media.url }))
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không tải được ảnh lên. Vui lòng thử lại."))
+    }
   }
 
   async function handleSaveProduct() {
+    const weight = Number(form.weightGram)
+    if (!form.name.trim() || !form.sku.trim()) return setError("Tên và SKU là bắt buộc.")
+    if (!Number.isInteger(weight) || weight < 1 || weight > 1_000_000) {
+      return setError("Cân nặng phải là số nguyên gram từ 1 đến 1.000.000 (BE bắt buộc cho đơn vị bán).")
+    }
     setIsSaving(true)
     setError(null)
     try {
-      if (form.units.length === 0 || form.units.filter((unit) => unit.base).length !== 1 || form.units.some((unit) => !unit.unitName.trim() || !Number.isFinite(Number(unit.conversionFactor)) || Number(unit.conversionFactor) <= 0 || !Number.isFinite(Number(unit.sellingPrice)) || Number(unit.sellingPrice) < 0)) {
-        setError("Cần có ít nhất một đơn vị, đúng một đơn vị cơ sở, hệ số quy đổi dương và giá bán hợp lệ.")
-        return
-      }
-      const payload = {
-        sku: form.sku,
-        name: form.name,
-        description: form.description || undefined,
-        categoryId: form.categoryId || undefined,
-        imgUrl: form.imgUrl || undefined,
-        status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-        units: form.units.map((unit) => ({
-          unitId: unit.unitId,
-          unitName: unit.unitName.trim(),
-          conversionFactor: Number(unit.conversionFactor),
-          base: unit.base,
-          sale: unit.sale,
-          sellingPrice: Number(unit.sellingPrice),
-          status: unit.status,
-        })),
+      const baseUnit = {
+        unitName: form.unit,
+        conversionFactor: 1,
+        base: true,
+        sellingPrice: Number(form.price) || 0,
+        weightGram: weight,
       }
       if (editingProduct) {
-        await productApiService.update(editingProduct.id, payload)
+        // Update replaces the whole unit list and every product field, so start from the stored
+        // product and only overwrite what this form edits - otherwise other units, brand, stock
+        // thresholds etc. would be dropped (units missing from the list become INACTIVE).
+        const full = await productApiService.get(editingProduct.id)
+        const base = full.units.find((u) => u.base && u.status !== "INACTIVE") ?? full.units[0]
+        await productApiService.update(editingProduct.id, {
+          sku: form.sku.trim(),
+          name: form.name.trim(),
+          description: form.description || undefined,
+          categoryId: form.categoryId || undefined,
+          imgUrl: form.imgUrl || undefined,
+          discountPercent: full.discountPercent,
+          storageGuide: full.storageGuide,
+          minStock: full.minStock,
+          maxStock: full.maxStock,
+          status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
+          brand: full.brand,
+          combo: full.combo,
+          units: full.units.map((unit) =>
+            unit.unitId === base?.unitId
+              ? { ...baseUnit, unitId: unit.unitId, sale: unit.sale, status: unit.status }
+              : {
+                  unitId: unit.unitId,
+                  unitName: unit.unitName,
+                  conversionFactor: unit.conversionFactor,
+                  base: unit.base,
+                  sale: unit.sale,
+                  sellingPrice: unit.sellingPrice,
+                  status: unit.status,
+                  weightGram: unit.weightGram,
+                },
+          ),
+        })
       } else {
-        await productApiService.create(payload)
+        await productApiService.create({
+          sku: form.sku.trim(),
+          name: form.name.trim(),
+          description: form.description || undefined,
+          categoryId: form.categoryId || undefined,
+          imgUrl: form.imgUrl || undefined,
+          status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
+          units: [baseUnit],
+        })
       }
       setDialogOpen(false)
       await loadProducts()
-    } catch {
-      setError("Failed to save product. Please try again.")
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không lưu được sản phẩm. Vui lòng thử lại.", { 409: "SKU đã tồn tại." }))
     } finally {
       setIsSaving(false)
     }
@@ -302,11 +344,12 @@ export default function ProductManagementPage() {
           sale: unit.sale,
           sellingPrice: unit.sellingPrice,
           status: unit.status,
+          weightGram: unit.weightGram,
         })),
       })
       await loadProducts()
-    } catch {
-      setError("Failed to update product status. Please try again.")
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không cập nhật được trạng thái sản phẩm."))
     }
   }
 
@@ -317,8 +360,8 @@ export default function ProductManagementPage() {
       await productApiService.deactivate(deleteTarget.id)
       setDeleteTarget(null)
       await loadProducts()
-    } catch {
-      setError("Failed to deactivate product. Please try again.")
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Không vô hiệu hóa được sản phẩm.", { 409: "Không thể vô hiệu hóa sản phẩm này do ràng buộc nghiệp vụ." }))
     }
   }
 
@@ -374,8 +417,13 @@ export default function ProductManagementPage() {
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-64 w-full" />
+            <ProductCardSkeleton key={i} />
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm text-destructive">{loadError}</p>
+          <Button variant="outline" size="sm" onClick={loadProducts}>Thử lại</Button>
         </div>
       ) : filteredProducts.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">
@@ -392,7 +440,7 @@ export default function ProductManagementPage() {
                 <p className="text-xs text-muted-foreground">{product.sku}</p>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{product.category.name}</Badge>
-                  <Badge className={product.status === "active" ? "bg-green-500/10 text-green-600 border border-green-500/30" : "bg-red-500/10 text-red-600 border border-red-500/30"}>
+                  <Badge className={product.status === "active" ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.danger}>
                     {product.status === "active" ? "Đang bán" : "Ngừng bán"}
                   </Badge>
                 </div>
@@ -453,7 +501,7 @@ export default function ProductManagementPage() {
                     <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>
-                      <Badge className={product.status === "active" ? "bg-green-500/10 text-green-600 border border-green-500/30" : "bg-red-500/10 text-red-600 border border-red-500/30"}>
+                      <Badge className={product.status === "active" ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.danger}>
                         {product.status === "active" ? "Đang bán" : "Ngừng bán"}
                       </Badge>
                     </TableCell>
@@ -489,7 +537,7 @@ export default function ProductManagementPage() {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingProduct ? "Sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
             <DialogDescription>
@@ -497,7 +545,7 @@ export default function ProductManagementPage() {
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="grid gap-4 sm:grid-cols-[35%_1fr]">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-[35%_1fr]">
             <div className="group relative aspect-square overflow-hidden rounded-md border">
               <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Preview" className="size-full object-cover" />
               <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
@@ -551,6 +599,19 @@ export default function ProductManagementPage() {
               <p className="text-xs text-muted-foreground">
                 Giá nhập chưa được lưu — API sản phẩm hiện không có trường này.
               </p>
+              <div className="grid gap-2">
+                <Label htmlFor="p-weight">Cân nặng đơn vị (gram)*</Label>
+                <Input
+                  id="p-weight"
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  step={1}
+                  value={form.weightGram}
+                  onChange={(e) => setForm((f) => ({ ...f, weightGram: e.target.value }))}
+                />
+                <p className="text-xs text-muted-foreground">Dùng để tính phí vận chuyển; BE bắt buộc cho đơn vị bán.</p>
+              </div>
               {editingProduct && (
                 <p className="text-sm text-muted-foreground">Tồn kho hiện tại: {editingProduct.stockQty} {editingProduct.unit}</p>
               )}

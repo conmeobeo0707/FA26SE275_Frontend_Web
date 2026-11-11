@@ -46,7 +46,7 @@ export interface ApiShipment {
   shippingFee: number;
   codAmount: number;
   weightGram: number;
-  shippedAt: string;
-  deliveredAt: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
   createdAt: string;
 }

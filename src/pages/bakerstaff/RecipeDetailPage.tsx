@@ -25,6 +25,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // recipeRatingService only exposes raw per-user scores — sampling a page
@@ -37,9 +38,9 @@ const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } a
 type UiStatus = "draft" | "published" | "hidden"
 const STATUS_LABEL: Record<UiStatus, string> = { draft: "Nháp", published: "Đã đăng", hidden: "Ẩn" }
 const STATUS_BADGE_CLASS: Record<UiStatus, string> = {
-  draft: "bg-gray-500/10 text-gray-600 border border-gray-500/30",
-  published: "bg-green-500/10 text-green-600 border border-green-500/30",
-  hidden: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
+  draft: STATUS_TONE_CLASS.neutral,
+  published: STATUS_TONE_CLASS.success,
+  hidden: STATUS_TONE_CLASS.warning,
 }
 const API_TO_UI_STATUS: Record<string, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden" }
 
@@ -47,7 +48,7 @@ const PAGE_SIZE = 5
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span className="text-amber-500">
+    <span className="text-warning">
       {"★".repeat(Math.round(rating))}
       {"☆".repeat(5 - Math.round(rating))}
     </span>
@@ -107,7 +108,7 @@ export default function RecipeDetailPage() {
         setCategoryName(category?.name ?? null)
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load recipe. Please try again.")
+        if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.")
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -130,7 +131,7 @@ export default function RecipeDetailPage() {
       setReplyText("")
       setReplyOpenFor(null)
     } catch {
-      setError("Failed to post reply. Please try again.")
+      setError("Không thể gửi phản hồi. Vui lòng thử lại.")
     }
   }
 
@@ -164,7 +165,7 @@ export default function RecipeDetailPage() {
       })
       setRecipe(updated)
     } catch {
-      setError("Failed to update recipe status. Please try again.")
+      setError("Không thể cập nhật trạng thái công thức. Vui lòng thử lại.")
     } finally {
       setToggleStatusOpen(false)
     }
@@ -175,7 +176,7 @@ export default function RecipeDetailPage() {
   if (!recipe) {
     return (
       <div className="py-16 text-center">
-        <p className="text-sm text-muted-foreground">{error ?? "Recipe not found."}</p>
+        <p className="text-sm text-muted-foreground">{error ?? "Không tìm thấy công thức."}</p>
         <Button variant="link" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
           Công thức của tôi
         </Button>
@@ -212,7 +213,7 @@ export default function RecipeDetailPage() {
       <div className="flex flex-col gap-4">
         <img src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE} alt={recipe.title} className="max-h-80 w-full rounded-lg object-cover" />
         <div>
-          <h1 className="text-2xl font-semibold">{recipe.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{recipe.title}</h1>
           <p className="mt-1 text-muted-foreground">{recipe.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -278,12 +279,12 @@ export default function RecipeDetailPage() {
               <div key={comment.id}>
                 <div className="flex items-start gap-3">
                   <Avatar size="sm">
-                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "User"} />
+                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "Người dùng"} />
                     <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <p className="font-bold">{comment.user?.full_name ?? `User ${comment.userId}`}</p>
+                      <p className="font-bold">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
                       <span className="text-xs text-muted-foreground">{new Date(comment.createdAt).toLocaleString("vi-VN")}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>
@@ -332,7 +333,7 @@ export default function RecipeDetailPage() {
                   <div key={row.star} className="flex items-center gap-2 text-sm">
                     <span className="w-8">⭐{row.star}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full bg-amber-500" style={{ width: `${row.percentage}%` }} />
+                      <div className="h-full bg-warning" style={{ width: `${row.percentage}%` }} />
                     </div>
                     <span className="w-8 text-right text-muted-foreground">{row.count}</span>
                   </div>
@@ -345,7 +346,7 @@ export default function RecipeDetailPage() {
               or reviewer display name attached to them. */}
           {ratings.slice(0, reviewsShown).map((rating) => (
             <div key={rating.id} className="flex items-center justify-between text-sm">
-              <p className="font-medium">User {rating.customerId}</p>
+              <p className="font-medium">Người dùng {rating.customerId}</p>
               <Stars rating={rating.score} />
             </div>
           ))}

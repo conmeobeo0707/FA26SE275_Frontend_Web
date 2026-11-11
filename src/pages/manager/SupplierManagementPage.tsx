@@ -1,5 +1,6 @@
-import { SupplierManagementPanel } from "@/components/common/SupplierManagementPanel";
+import { SuppliersView } from "@/components/suppliers/SuppliersView"
 
+// Backed by `/api/suppliers`. Manager can create, edit and delete; debt lives on the Supplier Debt page.
 export default function SupplierManagementPage() {
-  return <SupplierManagementPanel allowDelete />;
+  return <SuppliersView canDelete showDebtLink />
 }

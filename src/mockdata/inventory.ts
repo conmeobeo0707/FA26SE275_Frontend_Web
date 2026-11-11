@@ -25,6 +25,6 @@ export const mockStocktakeSessions: StocktakeSession[] = [
 ];
 
 export const mockWriteOffNotes: WriteOffNote[] = [
-  { id: "wo-1", productId: "prod-2", productName: "Cocoa Powder", quantity: 1, reason: "expired", note: "Opened bag past expiry", createdBy: "Casey Vo", createdAt: "2025-06-02T00:00:00.000Z" },
-  { id: "wo-2", productId: "prod-4", productName: "Active Dry Yeast", quantity: 0.5, reason: "damaged", note: "Water damage", createdBy: "Casey Vo", createdAt: "2025-06-03T00:00:00.000Z" },
+  { id: "wo-1", productId: "prod-2", productName: "Bột Cacao", quantity: 1, reason: "expired", note: "Túi đã mở quá hạn sử dụng", createdBy: "Casey Vo", createdAt: "2025-06-02T00:00:00.000Z" },
+  { id: "wo-2", productId: "prod-4", productName: "Men Nở Khô", quantity: 0.5, reason: "damaged", note: "Hư hỏng do nước", createdBy: "Casey Vo", createdAt: "2025-06-03T00:00:00.000Z" },
 ];

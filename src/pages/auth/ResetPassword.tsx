@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { IconCircle } from "@/components/common/IconCircle";
 import { OtpInput } from "@/components/common/OtpInput";
 import { authService } from "@/services/authService";
 import { ROUTES } from "@/config/routes";
@@ -17,11 +18,11 @@ const SUCCESS_REDIRECT_MS = 1200;
 
 const resetPasswordSchema = z
   .object({
-    newPassword: z.string().min(6, "Password must be at least 6 characters."),
+    newPassword: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự."),
     confirmPassword: z.string(),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Passwords do not match.",
+    message: "Mật khẩu không khớp.",
     path: ["confirmPassword"],
   });
 
@@ -53,8 +54,8 @@ export default function ResetPassword() {
       <Card>
         <CardHeader className="items-center text-center">
           <CheckCircle2 className="mb-2 h-10 w-10 text-primary" />
-          <CardTitle>Password reset</CardTitle>
-          <CardDescription>Your password has been changed. Redirecting to login…</CardDescription>
+          <CardTitle>Đặt lại mật khẩu thành công</CardTitle>
+          <CardDescription>Mật khẩu của bạn đã được thay đổi. Đang chuyển đến trang đăng nhập…</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -62,7 +63,7 @@ export default function ResetPassword() {
 
   async function onSubmit(values: ResetPasswordValues) {
     if (!pending || code.length !== OTP_LENGTH) {
-      setError("Enter the 6-digit code from your email.");
+      setError("Vui lòng nhập mã gồm 6 chữ số từ email của bạn.");
       return;
     }
     setError(null);
@@ -71,7 +72,7 @@ export default function ResetPassword() {
       setIsSuccess(true);
       setTimeout(() => navigate(ROUTES.login, { replace: true }), SUCCESS_REDIRECT_MS);
     } catch {
-      setError("Invalid or expired code. Please try again.");
+      setError("Mã không đúng hoặc đã hết hạn. Vui lòng thử lại.");
       setCode("");
     }
   }
@@ -79,11 +80,9 @@ export default function ResetPassword() {
   return (
     <Card>
       <CardHeader>
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <KeyRound className="h-5 w-5" />
-        </div>
-        <CardTitle>Reset your password</CardTitle>
-        <CardDescription>Enter the code we sent to {pending.email} and choose a new password.</CardDescription>
+        <IconCircle icon={KeyRound} size="md" tone="primary" className="mb-1" />
+        <CardTitle>Đặt lại mật khẩu của bạn</CardTitle>
+        <CardDescription>Nhập mã chúng tôi đã gửi tới {pending.email} và chọn mật khẩu mới.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>
@@ -98,14 +97,14 @@ export default function ResetPassword() {
               invalid={error !== null}
               disabled={form.formState.isSubmitting}
               autoFocus
-              ariaLabel="Reset code"
+              ariaLabel="Mã đặt lại mật khẩu"
             />
             <FormField
               control={form.control}
               name="newPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>New password</FormLabel>
+                  <FormLabel>Mật khẩu mới</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" autoComplete="new-password" {...field} />
                   </FormControl>
@@ -118,7 +117,7 @@ export default function ResetPassword() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm new password</FormLabel>
+                  <FormLabel>Xác nhận mật khẩu mới</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" autoComplete="new-password" {...field} />
                   </FormControl>
@@ -128,13 +127,13 @@ export default function ResetPassword() {
             />
             {error && <p className="text-center text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? "Resetting…" : "Reset password"}
+              {form.formState.isSubmitting ? "Đang đặt lại…" : "Đặt lại mật khẩu"}
             </Button>
           </form>
         </Form>
         <p className="text-center text-sm">
           <Link to={ROUTES.login} className="text-primary hover:underline">
-            Back to login
+            Về trang đăng nhập
           </Link>
         </p>
       </CardContent>

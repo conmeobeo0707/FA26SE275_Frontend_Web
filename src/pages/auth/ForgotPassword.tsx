@@ -12,7 +12,7 @@ import { authService } from "@/services/authService";
 import { ROUTES } from "@/config/routes";
 
 const forgotPasswordSchema = z.object({
-  email: z.string().email("Enter a valid email address."),
+  email: z.string().email("Vui lòng nhập địa chỉ email hợp lệ."),
 });
 
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
@@ -37,16 +37,16 @@ export default function ForgotPassword() {
         <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
           <CheckCircle2 className="h-10 w-10 text-primary" />
           <div>
-            <p className="font-medium">Check your inbox</p>
+            <p className="font-medium">Kiểm tra hộp thư của bạn</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              If an account exists for that email, a reset code has been sent.
+              Nếu tồn tại tài khoản với email này, mã đặt lại mật khẩu đã được gửi đi.
             </p>
           </div>
           <Button className="mt-2 w-full" onClick={() => navigate(ROUTES.resetPassword)}>
-            Enter code
+            Nhập mã
           </Button>
           <Button asChild variant="outline" className="w-full">
-            <Link to={ROUTES.login}>Back to login</Link>
+            <Link to={ROUTES.login}>Về trang đăng nhập</Link>
           </Button>
         </CardContent>
       </Card>
@@ -56,8 +56,8 @@ export default function ForgotPassword() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forgot password</CardTitle>
-        <CardDescription>Enter your email and we&apos;ll send you a reset link.</CardDescription>
+        <CardTitle>Quên mật khẩu</CardTitle>
+        <CardDescription>Nhập email của bạn và chúng tôi sẽ gửi cho bạn liên kết đặt lại mật khẩu.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>
@@ -69,20 +69,20 @@ export default function ForgotPassword() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                    <Input type="email" placeholder="ban@vidu.com" autoComplete="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? "Sending…" : "Send reset link"}
+              {form.formState.isSubmitting ? "Đang gửi…" : "Gửi liên kết đặt lại"}
             </Button>
           </form>
         </Form>
         <p className="text-center text-sm text-muted-foreground">
           <Link to={ROUTES.login} className="text-primary hover:underline">
-            Back to login
+            Về trang đăng nhập
           </Link>
         </p>
       </CardContent>

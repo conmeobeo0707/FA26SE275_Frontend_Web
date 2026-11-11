@@ -11,13 +11,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DatePicker } from "@/components/common/DatePicker";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 const editProfileSchema = z.object({
-  fullName: z.string().min(2, "Name must be at least 2 characters."),
+  fullName: z.string().min(2, "Họ và tên phải có ít nhất 2 ký tự."),
   phone: z.string().optional(),
   address: z.string().optional(),
   dateOfBirth: z.string().optional(),
@@ -56,7 +57,7 @@ export default function EditProfile() {
     event.target.value = "";
     if (!file) return;
     if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError("Image must be smaller than 2MB.");
+      setAvatarError("Hình ảnh phải nhỏ hơn 2MB.");
       return;
     }
     setAvatarError(null);
@@ -64,7 +65,7 @@ export default function EditProfile() {
     try {
       await uploadAvatar(file);
     } catch {
-      setAvatarError("Failed to upload avatar. Please try again.");
+      setAvatarError("Tải ảnh đại diện lên không thành công. Vui lòng thử lại.");
     } finally {
       setIsAvatarBusy(false);
     }
@@ -76,7 +77,7 @@ export default function EditProfile() {
     try {
       await removeAvatar();
     } catch {
-      setAvatarError("Failed to remove avatar. Please try again.");
+      setAvatarError("Xóa ảnh đại diện không thành công. Vui lòng thử lại.");
     } finally {
       setIsAvatarBusy(false);
     }
@@ -88,13 +89,13 @@ export default function EditProfile() {
       await updateProfile(values);
       navigate(ROUTES.profile);
     } catch {
-      setFormError("Failed to save changes. Please try again.");
+      setFormError("Lưu thay đổi không thành công. Vui lòng thử lại.");
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Edit Profile" description="Update your public profile information." />
+      <PageHeader title="Chỉnh sửa hồ sơ" description="Cập nhật thông tin hồ sơ công khai của bạn." />
       <Card>
         <CardContent className="space-y-6 pt-6">
           <div className="flex items-center gap-4">
@@ -111,11 +112,11 @@ export default function EditProfile() {
                   disabled={isAvatarBusy}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  {user.avatar ? "Change avatar" : "Upload avatar"}
+                  {user.avatar ? "Đổi ảnh đại diện" : "Tải ảnh đại diện"}
                 </Button>
                 {user.avatar && (
                   <Button type="button" variant="ghost" size="sm" disabled={isAvatarBusy} onClick={handleRemoveAvatar}>
-                    Remove
+                    Xóa
                   </Button>
                 )}
               </div>
@@ -132,7 +133,7 @@ export default function EditProfile() {
                   name="fullName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Full name</FormLabel>
+                      <FormLabel>Họ và tên</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -149,7 +150,7 @@ export default function EditProfile() {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Phone</FormLabel>
+                      <FormLabel>Số điện thoại</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -162,9 +163,9 @@ export default function EditProfile() {
                   name="dateOfBirth"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Date of birth</FormLabel>
+                      <FormLabel>Ngày sinh</FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} />
+                        <DatePicker value={field.value ?? ""} onChange={field.onChange} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -175,7 +176,7 @@ export default function EditProfile() {
                   name="gender"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Gender</FormLabel>
+                      <FormLabel>Giới tính</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -188,7 +189,7 @@ export default function EditProfile() {
                   name="address"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
-                      <FormLabel>Address</FormLabel>
+                      <FormLabel>Địa chỉ</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -197,8 +198,8 @@ export default function EditProfile() {
                   )}
                 />
                 <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="bio">Bio</Label>
-                  <Textarea id="bio" defaultValue={user.bio} rows={4} disabled placeholder="Not yet supported by the backend." />
+                  <Label htmlFor="bio">Giới thiệu</Label>
+                  <Textarea id="bio" defaultValue={user.bio} rows={4} disabled placeholder="Chưa được hệ thống hỗ trợ." />
                 </div>
               </div>
 
@@ -206,10 +207,10 @@ export default function EditProfile() {
 
               <CardFooter className="justify-end gap-2 px-0 pb-0 pt-6">
                 <Button type="button" variant="outline" onClick={() => navigate(ROUTES.profile)}>
-                  Cancel
+                  Hủy
                 </Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? "Saving…" : "Save changes"}
+                  {form.formState.isSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
                 </Button>
               </CardFooter>
             </form>

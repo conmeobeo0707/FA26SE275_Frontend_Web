@@ -21,7 +21,7 @@ export function NotificationButton() {
       variant="ghost"
       size="icon"
       className="relative"
-      aria-label="Notifications"
+      aria-label="Thông báo"
       onClick={() => navigate(ROUTES.notifications)}
     >
       <Bell className="h-5 w-5" />

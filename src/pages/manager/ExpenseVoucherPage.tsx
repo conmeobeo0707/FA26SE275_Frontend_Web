@@ -37,7 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -51,6 +51,7 @@ import {
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import type { ApiExpenseCategory, ApiExpenseVoucher } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // The backend's expense voucher has only two states — ACTIVE (every voucher
 // is recorded as active the moment it's created, there's no draft/approval
@@ -68,8 +69,8 @@ const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
   { value: "cancelled", label: "Đã hủy" },
 ]
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   active: "Hoạt động",
@@ -127,7 +128,7 @@ export default function ExpenseVoucherPage() {
         report.categories.map((c) => ({ name: c.categoryName, total: c.totalAmount })).filter((row) => row.total > 0),
       )
     } catch {
-      setError("Failed to load expense vouchers. Please try again.")
+      setError("Không thể tải danh sách phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsLoading(false)
     }
@@ -172,7 +173,7 @@ export default function ExpenseVoucherPage() {
       setDialogOpen(false)
       await loadPeriod()
     } catch {
-      setError("Failed to save expense voucher. Please try again.")
+      setError("Không thể lưu phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -186,7 +187,7 @@ export default function ExpenseVoucherPage() {
       setCancelTarget(null)
       await loadPeriod()
     } catch {
-      setError("Failed to cancel expense voucher. Please try again.")
+      setError("Không thể hủy phiếu chi. Vui lòng thử lại.")
     }
   }
 
@@ -252,11 +253,10 @@ export default function ExpenseVoucherPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <TableRowsSkeleton
+              columns={["text", "badge", "text", "text", "badge", "text", "text", "actions"]}
+              rows={4}
+            />
           ) : filteredVouchers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Chưa có phiếu chi nào trong kỳ</p>

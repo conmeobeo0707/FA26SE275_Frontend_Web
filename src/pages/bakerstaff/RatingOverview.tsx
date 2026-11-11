@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
+import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import type { ApiRecipe } from "@/types";
 
 interface RatingSummary {
@@ -58,7 +59,7 @@ export default function RatingOverview() {
         );
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load ratings. Please try again.");
+        if (!cancelled) setError("Không thể tải đánh giá. Vui lòng thử lại.");
       });
 
     return () => {
@@ -68,7 +69,7 @@ export default function RatingOverview() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Rating Overview" description="See the average rating and rating breakdown per recipe." />
+      <PageHeader title="Tổng quan đánh giá" description="Xem điểm đánh giá trung bình và phân bố đánh giá theo từng công thức." />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {recipes.map((recipe) => {
@@ -80,14 +81,14 @@ export default function RatingOverview() {
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  <Star className={`h-4 w-4 ${RATING_STAR_CLASS}`} />
                   {rating ? (
                     <>
                       <span className="text-lg font-semibold">{rating.average.toFixed(1)}</span>
-                      <span className="text-sm text-muted-foreground">({rating.count} ratings)</span>
+                      <span className="text-sm text-muted-foreground">({rating.count} đánh giá)</span>
                     </>
                   ) : (
-                    <span className="text-sm text-muted-foreground">No ratings yet</span>
+                    <span className="text-sm text-muted-foreground">Chưa có đánh giá nào</span>
                   )}
                 </div>
                 {rating &&
@@ -96,7 +97,7 @@ export default function RatingOverview() {
                       <span className="w-3">{star}</span>
                       <div className="h-1.5 flex-1 rounded-full bg-muted">
                         <div
-                          className="h-1.5 rounded-full bg-amber-400"
+                          className="h-1.5 rounded-full bg-warning"
                           style={{ width: `${(rating.distribution[star] / rating.count) * 100}%` }}
                         />
                       </div>

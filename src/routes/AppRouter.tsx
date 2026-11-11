@@ -1,11 +1,12 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { PublicRoute } from "./PublicRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { RoleGuard } from "./RoleGuard";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
+import { useAuth } from "@/hooks/useAuth";
 
 import Home from "@/pages/public/Home";
 import Login from "@/pages/auth/Login";
@@ -48,6 +49,8 @@ import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
+import RequestQuotes from "@/pages/shared/RequestQuotesPage";
+import ReceiptVouchers from "@/pages/shared/ReceiptVoucherPage";
 import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
 import InventoryCheck from "@/pages/staff/InventoryCheckPage";
@@ -61,6 +64,12 @@ import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
 import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
+
+function DashboardRedirect() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return <Navigate to={dashboardPathForRole(user.role)} replace />;
+}
 
 export function AppRouter() {
   return (
@@ -96,7 +105,8 @@ export function AppRouter() {
           <Route path={ROUTES.onboarding} element={<Onboarding />} />
         </Route>
         <Route element={<DashboardLayout />}>
-          <Route path={ROUTES.dashboard} element={<Dashboard />} />
+          {/* Legacy /dashboard bookmarks: send the user to their role's dashboard. */}
+          <Route path={ROUTES.dashboard} element={<DashboardRedirect />} />
           <Route path={ROUTES.profile} element={<Profile />} />
           <Route path={ROUTES.editProfile} element={<EditProfile />} />
           <Route path={ROUTES.settings} element={<Settings />} />
@@ -107,6 +117,7 @@ export function AppRouter() {
 
           {/* Admin only */}
           <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
+            <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.ADMIN.users} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
             <Route path={ROUTES.ADMIN.stores} element={<StoreManagement />} />
@@ -116,6 +127,7 @@ export function AppRouter() {
 
           {/* Manager only */}
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
+            <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
@@ -127,10 +139,13 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
             <Route path={ROUTES.MANAGER.shrinkage} element={<ManagerShrinkageManagement />} />
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
+            <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
+            <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
           </Route>
 
           {/* Staff only */}
           <Route element={<RoleGuard allowedRoles={["STAFF"]} />}>
+            <Route path={ROUTES.STAFF.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.STAFF.orders} element={<StaffOrderManagement />} />
             <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
@@ -138,10 +153,13 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
+            <Route path={ROUTES.STAFF.requestQuotes} element={<RequestQuotes />} />
+            <Route path={ROUTES.STAFF.receiptVouchers} element={<ReceiptVouchers />} />
           </Route>
 
           {/* Bakerstaff only */}
           <Route element={<RoleGuard allowedRoles={["BAKER_STAFF"]} />}>
+            <Route path={ROUTES.BAKERSTAFF.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.BAKERSTAFF.recipes} element={<MyRecipes />} />
             <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />

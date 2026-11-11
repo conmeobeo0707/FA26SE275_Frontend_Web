@@ -17,7 +17,7 @@ export function StaffDashboard() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent orders</CardTitle>
+            <CardTitle className="text-base">Đơn hàng gần đây</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {recentOrders.map((order) => (
@@ -36,14 +36,14 @@ export function StaffDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Low stock alerts</CardTitle>
+            <CardTitle className="text-base">Cảnh báo sắp hết hàng</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {lowStockAlerts.map((alert) => (
               <div key={alert.id} className="rounded-lg border p-3">
                 <p className="text-sm font-medium">{alert.product}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {alert.quantity} on hand — threshold {alert.threshold}
+                  Còn {alert.quantity} — ngưỡng tối thiểu {alert.threshold}
                 </p>
               </div>
             ))}

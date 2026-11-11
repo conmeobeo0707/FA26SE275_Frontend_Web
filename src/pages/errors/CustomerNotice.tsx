@@ -19,7 +19,7 @@ export default function CustomerNotice() {
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Smartphone className="h-8 w-8" />
       </span>
       <div>

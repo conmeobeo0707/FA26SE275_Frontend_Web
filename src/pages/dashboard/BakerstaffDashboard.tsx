@@ -24,19 +24,19 @@ export function BakerstaffDashboard() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-muted-foreground">Recipes</p>
+            <p className="text-xs font-medium text-muted-foreground">Công thức</p>
             <p className="mt-1 text-2xl font-semibold">{recipes.length}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-muted-foreground">Published</p>
+            <p className="text-xs font-medium text-muted-foreground">Đã xuất bản</p>
             <p className="mt-1 text-2xl font-semibold">{published}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-muted-foreground">Videos pending</p>
+            <p className="text-xs font-medium text-muted-foreground">Video đang chờ</p>
             <p className="mt-1 text-2xl font-semibold">{pendingVideos}</p>
           </CardContent>
         </Card>
@@ -44,14 +44,14 @@ export function BakerstaffDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Your recipes</CardTitle>
+          <CardTitle className="text-base">Công thức của bạn</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {recipes.map((recipe) => (
             <div key={recipe.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <p className="min-w-0 truncate text-sm font-medium">{recipe.title}</p>
               <Badge variant={recipe.recipeStatus === "PUBLISHED" ? "default" : "outline"} className="capitalize">
-                {recipe.recipeStatus?.toLowerCase() ?? "draft"}
+                {recipe.recipeStatus?.toLowerCase() === "published" ? "đã xuất bản" : "bản nháp"}
               </Badge>
             </div>
           ))}

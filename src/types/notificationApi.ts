@@ -2,6 +2,7 @@ export const NotificationRefType = {
   Order: "ORDER",
   Comment: "COMMENT",
   Rating: "RATING",
+  RequestQuote: "REQUEST_QUOTE",
 } as const;
 
 export type NotificationRefType = (typeof NotificationRefType)[keyof typeof NotificationRefType];

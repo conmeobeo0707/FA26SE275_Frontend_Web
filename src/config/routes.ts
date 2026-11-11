@@ -1,3 +1,5 @@
+import type { UserRole } from "@/types";
+
 /**
  * Centralized route path constants. Import these instead of hardcoding
  * path strings across pages/components/links.
@@ -31,6 +33,7 @@ export const ROUTES = {
 
   // Admin
   ADMIN: {
+    dashboard: "/admin/dashboard",
     users: "/admin/users",
     staff: "/admin/staff",
     stores: "/admin/stores",
@@ -40,6 +43,7 @@ export const ROUTES = {
 
   // Manager (was Store)
   MANAGER: {
+    dashboard: "/manager/dashboard",
     products: "/manager/products",
     productCategories: "/manager/product-categories",
     orders: "/manager/orders",
@@ -51,10 +55,13 @@ export const ROUTES = {
     inventory: "/manager/inventory",
     shrinkage: "/manager/shrinkage",
     damagedGoods: "/manager/damaged-goods",
+    requestQuotes: "/manager/request-quotes",
+    receiptVouchers: "/manager/receipt-vouchers",
   },
 
   // Staff (was QA Staff + Staff Helper)
   STAFF: {
+    dashboard: "/staff/dashboard",
     orders: "/staff/orders",
     purchaseReceipts: "/staff/purchase-receipts",
     suppliers: "/staff/suppliers",
@@ -62,10 +69,13 @@ export const ROUTES = {
     batches: "/staff/batches",
     inventory: "/staff/inventory",
     damagedGoods: "/staff/damaged-goods",
+    requestQuotes: "/staff/request-quotes",
+    receiptVouchers: "/staff/receipt-vouchers",
   },
 
   // Bakerstaff (was Baker)
   BAKERSTAFF: {
+    dashboard: "/bakerstaff/dashboard",
     recipes: "/bakerstaff/recipes",
     recipeCreate: "/bakerstaff/recipes/create",
     recipeEdit: (id: string) => `/bakerstaff/recipes/${id}/edit`,
@@ -77,3 +87,15 @@ export const ROUTES = {
     ratings: "/bakerstaff/ratings",
   },
 } as const;
+
+const DASHBOARD_PATH_BY_ROLE: Partial<Record<UserRole, string>> = {
+  ADMIN: ROUTES.ADMIN.dashboard,
+  MANAGER: ROUTES.MANAGER.dashboard,
+  STAFF: ROUTES.STAFF.dashboard,
+  BAKER_STAFF: ROUTES.BAKERSTAFF.dashboard,
+};
+
+/** Role-prefixed dashboard path (e.g. "/staff/dashboard"). Falls back to the generic /dashboard route for roles without one (CUSTOMER never reaches the web dashboard). */
+export function dashboardPathForRole(role: UserRole): string {
+  return DASHBOARD_PATH_BY_ROLE[role] ?? ROUTES.dashboard;
+}
