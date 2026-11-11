@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -53,6 +54,13 @@ const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
 
 type TextDialog = "reject" | null
 
+type SortField = "itemCount" | "createdAt"
+
+const SORT_ACCESSOR: Record<SortField, (r: ApiRequestQuoteSummary) => number> = {
+  itemCount: (r) => r.itemCount,
+  createdAt: (r) => new Date(r.createdAt).getTime(),
+}
+
 /**
  * Wholesale quote requests (`/api/v1/staff/request-quotes`). Shared by Manager and Staff.
  *
@@ -84,6 +92,18 @@ export default function RequestQuotesPage() {
   const [textError, setTextError] = useState<string | null>(null)
 
   const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false)
+
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
 
   const loadList = useCallback(async () => {
     setIsLoading(true)
@@ -124,6 +144,13 @@ export default function RequestQuotesPage() {
     if (selectedId) loadDetail(selectedId)
     else setQuote(null)
   }, [selectedId, loadDetail])
+
+  const sortedRows = useMemo(() => {
+    if (!sortField) return rows
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...rows].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [rows, sortField, sortDir])
 
   const isHandler = !!quote && !!user && quote.handledBy === user.id
   /** Mirrors the backend rule so the button is disabled instead of producing a 403. */
@@ -226,22 +253,22 @@ export default function RequestQuotesPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <TableRowsSkeleton columns={["text", "text", "badge", "text", "text", "actions"]} />
-          ) : rows.length === 0 ? (
+          ) : sortedRows.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">Chưa có yêu cầu nào</div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Liên hệ</TableHead>
-                  <TableHead>Số dòng hàng</TableHead>
+                  <SortableTableHead label="Số dòng hàng" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Người xử lý</TableHead>
-                  <TableHead>Ngày gửi</TableHead>
+                  <SortableTableHead label="Ngày gửi" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead className="text-right"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((r) => (
+                {sortedRows.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
                       <p className="font-medium">{r.contactName ?? "—"}</p>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Search, Users } from "lucide-react"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
+import { formatDate } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
@@ -56,7 +57,6 @@ import {
 type StaffStatus = "active" | "inactive"
 
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=S"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 const toStaffStatus = (status: StaffAccount["status"]): StaffStatus => (status === "ACTIVE" ? "active" : "inactive")
 
 const STATUS_BADGE_CLASS: Record<StaffStatus, string> = {

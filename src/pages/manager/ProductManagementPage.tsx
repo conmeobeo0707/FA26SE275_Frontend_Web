@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
+import { formatDate } from "@/lib/format"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -82,7 +83,6 @@ interface Product {
 
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): Product {
   const baseUnit = apiProduct.units.find((unit) => unit.base) ?? apiProduct.units[0]

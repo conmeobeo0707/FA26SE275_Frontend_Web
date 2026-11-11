@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
+import { formatDate } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
@@ -66,7 +67,6 @@ interface User {
 }
 
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: "Quản trị viên",

@@ -155,6 +155,7 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
             <Route path={ROUTES.STAFF.requestQuotes} element={<RequestQuotes />} />
             <Route path={ROUTES.STAFF.receiptVouchers} element={<ReceiptVouchers />} />
+            <Route path={ROUTES.STAFF.expenseVouchers} element={<ExpenseVouchers />} />
           </Route>
 
           {/* Bakerstaff only */}

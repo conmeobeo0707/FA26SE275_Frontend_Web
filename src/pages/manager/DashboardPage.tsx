@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ROUTES } from "@/config/routes"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
+import { formatDate } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderStatus, ApiOrderSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -27,7 +28,6 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 interface TopProduct { id: string; name: string; image: string; category: string; soldQty: number; revenue: number }
 const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 // ─── MOCK DATA ───
 const MOCK_TOP: TopProduct[] = [

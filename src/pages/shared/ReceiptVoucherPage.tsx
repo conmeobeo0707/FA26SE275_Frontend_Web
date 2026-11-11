@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -36,6 +38,13 @@ const TYPE_LABEL: Record<ApiReceiptCategoryType, string> = {
   SALE: "Bán hàng",
   SETTLEMENT: "Tất toán",
   OTHER: "Khác",
+}
+
+type SortField = "createdAt" | "amount"
+
+const SORT_ACCESSOR: Record<SortField, (v: ApiReceiptVoucher) => number> = {
+  createdAt: (v) => new Date(v.createdAt).getTime(),
+  amount: (v) => v.amount,
 }
 
 /**
@@ -60,6 +69,11 @@ export default function ReceiptVoucherPage() {
   const [voucherOpen, setVoucherOpen] = useState(false)
   const [voucherForm, setVoucherForm] = useState({ categoryId: "", amount: "", note: "" })
   const [voucherError, setVoucherError] = useState<string | null>(null)
+
+  const [viewTarget, setViewTarget] = useState<ApiReceiptVoucher | null>(null)
+
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
 
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState<ApiReceiptCategory | null>(null)
@@ -103,6 +117,22 @@ export default function ReceiptVoucherPage() {
   useEffect(() => {
     loadVouchers()
   }, [loadVouchers])
+
+  const sortedVouchers = useMemo(() => {
+    if (!sortField) return vouchers
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...vouchers].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [vouchers, sortField, sortDir])
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
 
   function openVoucherDialog() {
     setVoucherForm({ categoryId: categories[0]?.id ?? "", amount: "", note: "" })
@@ -223,7 +253,7 @@ export default function ReceiptVoucherPage() {
           <Card>
             <CardContent className="p-0">
               {isLoading ? (
-                <TableRowsSkeleton columns={["text", "text", "text", "text", "actions"]} />
+                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
               ) : vouchers.length === 0 ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
               ) : (
@@ -233,12 +263,20 @@ export default function ReceiptVoucherPage() {
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Danh mục</TableHead>
                       <TableHead>Ghi chú</TableHead>
-                      <TableHead>Ngày tạo</TableHead>
-                      <TableHead className="text-right">Số tiền</TableHead>
+                      <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                      <SortableTableHead
+                        label="Số tiền"
+                        field="amount"
+                        sortField={sortField}
+                        sortDir={sortDir}
+                        onSort={handleSort}
+                        className="text-right"
+                      />
+                      <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {vouchers.map((v) => (
+                    {sortedVouchers.map((v) => (
                       <TableRow key={v.id}>
                         <TableCell className="font-medium">{v.code}</TableCell>
                         <TableCell>
@@ -248,6 +286,9 @@ export default function ReceiptVoucherPage() {
                         <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
                         <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
                         <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => setViewTarget(v)}>Xem</Button>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -427,6 +468,37 @@ export default function ReceiptVoucherPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
+        <SheetContent>
+          {viewTarget && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{viewTarget.code}</SheetTitle>
+                <SheetDescription>{formatDateTime(viewTarget.createdAt)}</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-3 px-4 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Danh mục</span>
+                  <span className="flex items-center gap-2">
+                    {viewTarget.receiptCategoryName}
+                    <Badge variant="outline">{TYPE_LABEL[viewTarget.receiptCategoryType]}</Badge>
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Số tiền</span>
+                  <span className="font-bold text-success">+{formatVND(viewTarget.amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Người tạo</span>
+                  <span>{viewTarget.createdBy}</span>
+                </div>
+                <p className="text-muted-foreground">{viewTarget.note ?? "—"}</p>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

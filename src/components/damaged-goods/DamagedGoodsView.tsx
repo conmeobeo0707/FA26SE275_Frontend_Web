@@ -46,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { formatDate } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // ─── INTERFACES ───
@@ -66,7 +67,6 @@ interface DamagedVoucher {
 
 const PLACEHOLDER_IMG = "https://placehold.co/48x48/f5e6d3/8b4513?text=P"
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 // ─── MOCK DATA ───
 const MOCK_DAMAGED: DamagedVoucher[] = [

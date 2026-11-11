@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productApiService } from "@/services/productApiService";
 import { stocktakeService } from "@/services/stocktakeService";
+import { formatDateTime } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus, CountedProduct } from "@/types";
 
@@ -21,7 +22,6 @@ const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
   COMPLETED: STATUS_TONE_CLASS.success,
   CANCELLED: STATUS_TONE_CLASS.danger,
 };
-const formatDateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
 export default function InventoryCheckPage() {
   const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);

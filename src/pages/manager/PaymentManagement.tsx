@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/common/PageHeader"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatVND } from "@/lib/format"
+import { formatDate, formatVND } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
 import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { RevenuePoint } from "@/types"
@@ -113,7 +113,7 @@ export default function PaymentManagement() {
               <TableBody>
                 {daily.map((p) => (
                   <TableRow key={p.period}>
-                    <TableCell className="font-medium">{new Date(p.period).toLocaleDateString("vi-VN")}</TableCell>
+                    <TableCell className="font-medium">{formatDate(p.period)}</TableCell>
                     <TableCell>{p.orderCount}</TableCell>
                     <TableCell>{formatVND(p.revenue)}</TableCell>
                   </TableRow>

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Plus, Search } from "lucide-react"
 
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -91,6 +92,13 @@ const STATUS_TABS: { value: ApiOrderStatus | "all"; label: string }[] = [
   { value: "CANCELLED", label: ORDER_STATUS_LABEL.CANCELLED },
 ]
 
+type SortField = "total" | "createdAt"
+
+const SORT_ACCESSOR: Record<SortField, (o: ApiOrderSummary) => number> = {
+  total: (o) => o.total,
+  createdAt: (o) => new Date(o.createdAt).getTime(),
+}
+
 const SHIPMENT_STATUS_LABEL: Record<string, string> = {
   PENDING: "Chờ lấy hàng",
   PICKING: "Đang lấy hàng",
@@ -142,6 +150,18 @@ export function OrdersView() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
+
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
 
   const loadOrders = useCallback(async () => {
     setIsLoading(true)
@@ -203,6 +223,13 @@ export function OrdersView() {
     return matchesTerm && (!fromDate || day >= fromDate) && (!toDate || day <= toDate)
   })
 
+  const sortedOrders = useMemo(() => {
+    if (!sortField) return visibleOrders
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...visibleOrders].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [visibleOrders, sortField, sortDir])
+
   async function handleAdvance() {
     if (!order) return
     const step = NEXT_ORDER_STATUS[order.status]
@@ -250,15 +277,9 @@ export function OrdersView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
-          <Badge variant="secondary">{totalElements}</Badge>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          Tạo đơn hộ khách
-        </Button>
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
+        <Badge variant="secondary">{totalElements}</Badge>
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -279,54 +300,60 @@ export function OrdersView() {
         </TabsList>
       </Tabs>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Tìm theo mã đơn hoặc tên người nhận (trong trang hiện tại)..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1 min-w-48">
+            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Tìm theo mã đơn hoặc tên người nhận (trong trang hiện tại)..."
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Select
+            value={paymentFilter}
+            onValueChange={(value) => {
+              setPaymentFilter(value as ApiOrderPaymentMethod | "all")
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-44">
+              <SelectValue placeholder="PTTT" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả PTTT</SelectItem>
+              <SelectItem value="COD">COD</SelectItem>
+              <SelectItem value="PAYOS">Chuyển khoản</SelectItem>
+            </SelectContent>
+          </Select>
+          <DatePicker
+            value={fromDate}
+            onChange={setFromDate}
+            placeholder="Từ ngày"
+            className="sm:w-40"
+            maxDate={toDate ? new Date(toDate) : today}
+          />
+          <DatePicker
+            value={toDate}
+            onChange={setToDate}
+            placeholder="Đến ngày"
+            className="sm:w-40"
+            minDate={fromDate ? new Date(fromDate) : undefined}
+            maxDate={today}
           />
         </div>
-        <Select
-          value={paymentFilter}
-          onValueChange={(value) => {
-            setPaymentFilter(value as ApiOrderPaymentMethod | "all")
-            setPage(0)
-          }}
-        >
-          <SelectTrigger className="w-full sm:w-44">
-            <SelectValue placeholder="PTTT" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả PTTT</SelectItem>
-            <SelectItem value="COD">COD</SelectItem>
-            <SelectItem value="PAYOS">Chuyển khoản</SelectItem>
-          </SelectContent>
-        </Select>
-        <DatePicker
-          value={fromDate}
-          onChange={setFromDate}
-          placeholder="Từ ngày"
-          className="sm:w-40"
-          maxDate={toDate ? new Date(toDate) : today}
-        />
-        <DatePicker
-          value={toDate}
-          onChange={setToDate}
-          placeholder="Đến ngày"
-          className="sm:w-40"
-          minDate={fromDate ? new Date(fromDate) : undefined}
-          maxDate={today}
-        />
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="size-4" />
+          Tạo đơn hộ khách
+        </Button>
       </div>
 
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
             <TableRowsSkeleton columns={["text", "text", "text", "badge", "badge", "text", "actions"]} />
-          ) : visibleOrders.length === 0 ? (
+          ) : sortedOrders.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy đơn hàng nào phù hợp</p>
             </div>
@@ -336,15 +363,15 @@ export function OrdersView() {
                 <TableRow>
                   <TableHead>Mã đơn</TableHead>
                   <TableHead>Người nhận</TableHead>
-                  <TableHead>Tổng tiền</TableHead>
+                  <SortableTableHead label="Tổng tiền" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead>PTTT</TableHead>
                   <TableHead>Trạng thái</TableHead>
-                  <TableHead>Ngày đặt</TableHead>
+                  <SortableTableHead label="Ngày đặt" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead className="text-right"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visibleOrders.map((o) => (
+                {sortedOrders.map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>

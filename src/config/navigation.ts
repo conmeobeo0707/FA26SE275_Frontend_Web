@@ -66,6 +66,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Đơn hàng", path: ROUTES.STAFF.orders, icon: ShoppingCart, roles: ["STAFF"], section: "Đơn hàng" },
   { label: "Yêu cầu đặt sỉ", path: ROUTES.STAFF.requestQuotes, icon: FileText, roles: ["STAFF"], section: "Đơn hàng" },
   { label: "Phiếu thu", path: ROUTES.STAFF.receiptVouchers, icon: Banknote, roles: ["STAFF"], section: "Thu chi" },
+  { label: "Phiếu chi", path: ROUTES.STAFF.expenseVouchers, icon: Receipt, roles: ["STAFF"], section: "Thu chi" },
   { label: "Phiếu nhập hàng", path: ROUTES.STAFF.purchaseReceipts, icon: PackagePlus, roles: ["STAFF"], section: "Nhập hàng & nhà cung cấp" },
   { label: "Nhà cung cấp", path: ROUTES.STAFF.suppliers, icon: Truck, roles: ["STAFF"], section: "Nhập hàng & nhà cung cấp" },
   { label: "Sản phẩm", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"], section: "Quản lý" },

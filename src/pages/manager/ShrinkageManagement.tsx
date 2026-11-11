@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/common/PageHeader";
 import { managerService } from "@/services/managerService";
+import { formatDate } from "@/lib/format";
 import type { WriteOffNote } from "@/types";
 
 // MOCK (intentionally kept): the backend has no write-off / shrinkage report endpoint. The closest
@@ -72,7 +73,7 @@ export default function ShrinkageManagement() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{note.note ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{new Date(note.createdAt).toLocaleDateString("vi-VN")}</TableCell>
+                  <TableCell className="text-muted-foreground">{formatDate(note.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

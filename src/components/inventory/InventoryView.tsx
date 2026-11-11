@@ -25,11 +25,11 @@ import { ROUTES } from "@/config/routes"
 import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
+import { formatDate } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import type { ApiStockLot } from "@/types"
 
 type StockStatus = "normal" | "low" | "out"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
   normal: STATUS_TONE_CLASS.success,
@@ -189,7 +189,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       {canManage && expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
       {canManage && expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
         <TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Mã lô</TableHead><TableHead>Số lượng còn</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
-        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? lot.productId}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString("vi-VN") : "—"}</TableCell></TableRow>)}</TableBody>
+        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? lot.productId}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
       </Table></CardContent></Card>}
 
       <Card>

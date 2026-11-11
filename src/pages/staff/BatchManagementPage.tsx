@@ -13,13 +13,14 @@ import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
 import { stockOutService } from "@/services/stockOutService";
+import { formatDate } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
 
 type LotViewStatus = "STORAGE" | "EXPIRED" | "EMPTY" | "CANCELED";
 const STATUS_LABEL: Record<LotViewStatus, string> = { STORAGE: "Đang lưu kho", EXPIRED: "Đã hết hạn", EMPTY: "Đã hết hàng", CANCELED: "Đã hủy" };
 const STATUS_CLASS: Record<LotViewStatus, string> = { STORAGE: STATUS_TONE_CLASS.success, EXPIRED: STATUS_TONE_CLASS.danger, EMPTY: STATUS_TONE_CLASS.neutral, CANCELED: STATUS_TONE_CLASS.neutral };
-const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString("vi-VN") : "Không có hạn";
+const dateLabel = (value: string | null) => value ? formatDate(value) : "Không có hạn";
 
 export default function BatchManagementPage() {
   const navigate = useNavigate();

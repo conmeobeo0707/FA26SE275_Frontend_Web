@@ -25,6 +25,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
@@ -285,7 +286,7 @@ export default function RecipeDetailPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <p className="font-bold">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
-                      <span className="text-xs text-muted-foreground">{new Date(comment.createdAt).toLocaleString("vi-VN")}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>
                     {!reply && (
@@ -305,7 +306,7 @@ export default function RecipeDetailPage() {
                       <div className="mt-3 ml-10">
                         <div className="flex items-center justify-between">
                           <p className="font-bold">Bạn</p>
-                          <span className="text-xs text-muted-foreground">{new Date(reply.createdAt).toLocaleString("vi-VN")}</span>
+                          <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
                         </div>
                         <p className="text-sm">{reply.content}</p>
                       </div>

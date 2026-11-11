@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Plus, Search } from "lucide-react"
 import { Link } from "react-router-dom"
 
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -43,6 +44,12 @@ interface FormState {
 
 const EMPTY_FORM: FormState = { supplierName: "", phoneNumber: "", email: "", address: "" }
 
+type SortField = "createdAt"
+
+const SORT_ACCESSOR: Record<SortField, (s: ApiSupplier) => number> = {
+  createdAt: (s) => new Date(s.createdAt).getTime(),
+}
+
 interface SuppliersViewProps {
   /** Delete is destructive (BE answers 409 once a stock-in note references the supplier), so only Manager gets it. */
   canDelete: boolean
@@ -70,6 +77,18 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
   const [deleteTarget, setDeleteTarget] = useState<ApiSupplier | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
 
   // Debounce the server-side keyword search.
   useEffect(() => {
@@ -103,6 +122,13 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
   useEffect(() => {
     load()
   }, [load])
+
+  const sortedSuppliers = useMemo(() => {
+    if (!sortField) return suppliers
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...suppliers].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [suppliers, sortField, sortDir])
 
   function openCreate() {
     setEditing(null)
@@ -193,10 +219,22 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
-          <Badge variant="secondary">{totalElements}</Badge>
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
+        <Badge variant="secondary">{totalElements}</Badge>
+      </div>
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-md flex-1">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Tìm theo tên, điện thoại hoặc email..."
+            className="pl-9"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+          />
         </div>
         <div className="flex items-center gap-2">
           {showDebtLink && (
@@ -209,18 +247,6 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
             Thêm nhà cung cấp
           </Button>
         </div>
-      </div>
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <div className="relative max-w-md">
-        <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Tìm theo tên, điện thoại hoặc email..."
-          className="pl-9"
-          value={keywordInput}
-          onChange={(e) => setKeywordInput(e.target.value)}
-        />
       </div>
 
       <Card>
@@ -241,12 +267,12 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
                   <TableHead>Điện thoại</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Địa chỉ</TableHead>
-                  <TableHead>Ngày tạo</TableHead>
+                  <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {suppliers.map((s) => (
+                {sortedSuppliers.map((s) => (
                   <TableRow key={s.supplierId}>
                     <TableCell className="font-medium">{s.supplierName}</TableCell>
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>

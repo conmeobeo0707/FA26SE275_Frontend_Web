@@ -13,7 +13,6 @@ export const ROUTES = {
   onboarding: "/onboarding",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
-  storeSetup: "/store/setup",
   unauthorized: "/unauthorized",
   customerNotice: "/customer-notice",
 
@@ -71,6 +70,7 @@ export const ROUTES = {
     damagedGoods: "/staff/damaged-goods",
     requestQuotes: "/staff/request-quotes",
     receiptVouchers: "/staff/receipt-vouchers",
+    expenseVouchers: "/staff/expense-vouchers",
   },
 
   // Bakerstaff (was Baker)
