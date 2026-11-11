@@ -1,4 +1,4 @@
-import type { ApiEnvelope, ApiSupplier, SpringPage, SupplierRequest } from "@/types";
+import type { ApiEnvelope, ApiNoteStatus, ApiStockInNote, ApiSupplier, SpringPage, SupplierRequest } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -7,6 +7,17 @@ export interface ListSuppliersParams {
   page?: number;
   size?: number;
   sort?: string;
+}
+
+async function fetchStockInHistoryPage(
+  id: string,
+  params?: { status?: ApiNoteStatus; page?: number; size?: number; sort?: string },
+): Promise<SpringPage<ApiStockInNote>> {
+  const { status, ...pageParams } = params ?? {};
+  const res = await api.get<ApiEnvelope<SpringPage<ApiStockInNote>>>(`/api/suppliers/${id}/stock-in-notes`, {
+    params: { status, ...toPageParams(pageParams) },
+  });
+  return res.data.data;
 }
 
 // Note: backend route is `/api/suppliers` — no `/v1`, and not nested under `/api/warehouse/`
@@ -25,6 +36,21 @@ export const supplierApiService = {
   async get(id: string): Promise<ApiSupplier> {
     const res = await api.get<ApiEnvelope<ApiSupplier>>(`/api/suppliers/${id}`);
     return res.data.data;
+  },
+
+  async stockInHistory(id: string, params?: { status?: ApiNoteStatus; page?: number; size?: number; sort?: string }): Promise<SpringPage<ApiStockInNote>> {
+    return fetchStockInHistoryPage(id, params);
+  },
+
+  async stockInHistoryAll(id: string, params?: { status?: ApiNoteStatus; sort?: string }): Promise<ApiStockInNote[]> {
+    const firstPage = await fetchStockInHistoryPage(id, { ...params, page: 0, size: 100 });
+    if (firstPage.totalPages <= 1) return firstPage.content;
+    const laterPages = await Promise.all(
+      Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
+        fetchStockInHistoryPage(id, { ...params, page: index + 1, size: 100 }),
+      ),
+    );
+    return [firstPage, ...laterPages].flatMap((page) => page.content);
   },
 
   async list(params?: ListSuppliersParams): Promise<SpringPage<ApiSupplier>> {

@@ -1,12 +1,19 @@
-import type { ApiEnvelope, ApiProduct, ComboItemRequest, ProductUpsertRequest, SpringPage, UnitPriceHistory } from "@/types";
+import type { ApiEnvelope, ApiProduct, ApiProductStatus, ComboItemRequest, LowStockAlertSummary, ProductUpsertRequest, SpringPage, UnitPriceHistory } from "@/types";
 import api from "./api";
 
 export interface ListProductsParams {
   categoryId?: string;
   brand?: string;
+  name?: string;
+  status?: ApiProductStatus;
   page?: number;
   size?: number;
   sort?: string;
+}
+
+async function fetchProductPage(params?: ListProductsParams): Promise<SpringPage<ApiProduct>> {
+  const res = await api.get<ApiEnvelope<SpringPage<ApiProduct>>>("/api/products", { params });
+  return res.data.data;
 }
 
 // Note: backend route has no `/v1` segment (`/api/products`), unlike every other module.
@@ -27,8 +34,18 @@ export const productApiService = {
   },
 
   async list(params?: ListProductsParams): Promise<SpringPage<ApiProduct>> {
-    const res = await api.get<ApiEnvelope<SpringPage<ApiProduct>>>("/api/products", { params });
-    return res.data.data;
+    return fetchProductPage(params);
+  },
+
+  async listAll(params?: Omit<ListProductsParams, "page" | "size">): Promise<ApiProduct[]> {
+    const firstPage = await fetchProductPage({ ...params, page: 0, size: 100 });
+    if (firstPage.totalPages <= 1) return firstPage.content;
+    const laterPages = await Promise.all(
+      Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
+        fetchProductPage({ ...params, page: index + 1, size: 100 }),
+      ),
+    );
+    return [firstPage, ...laterPages].flatMap((page) => page.content);
   },
 
   async deactivate(productId: string): Promise<void> {
@@ -49,6 +66,11 @@ export const productApiService = {
 
   async getComboStock(productId: string): Promise<number> {
     const res = await api.get<ApiEnvelope<number>>(`/api/products/${productId}/combo-stock`);
+    return res.data.data;
+  },
+
+  async sendLowStockAlerts(): Promise<LowStockAlertSummary> {
+    const res = await api.post<ApiEnvelope<LowStockAlertSummary>>("/api/products/low-stock/alerts");
     return res.data.data;
   },
 };

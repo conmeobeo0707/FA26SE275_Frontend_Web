@@ -86,3 +86,8 @@ export interface ComboItemRequest {
   productId: string;
   quantity: number;
 }
+
+export interface LowStockAlertSummary {
+  lowStockProducts: number;
+  notificationsSent: number;
+}

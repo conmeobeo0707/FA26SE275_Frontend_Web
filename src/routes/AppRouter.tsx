@@ -37,6 +37,7 @@ import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
+import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
 import PaymentManagement from "@/pages/manager/PaymentManagement";
 import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
@@ -128,6 +129,7 @@ export function AppRouter() {
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
             <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
+            <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
             <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />

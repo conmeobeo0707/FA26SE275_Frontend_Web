@@ -1,4 +1,17 @@
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { productApiService } from "@/services/productApiService";
+import { stocktakeService } from "@/services/stocktakeService";
+import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus, CountedProduct } from "@/types";
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -41,50 +54,39 @@ import {
 } from "@/components/ui/table"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
-// ─── INTERFACES ───
-interface CheckItem {
-  productId: string
-  productName: string
-  productImage: string
-  expectedQty: number
-  actualQty: number
-  difference: number
-  unit: string
-  note: string
-}
-type SessionStatus = "in_progress" | "completed" | "cancelled"
-interface InventoryCheckSession {
-  id: string
-  sessionCode: string
-  status: SessionStatus
-  checkedBy: string
-  startedAt: string
-  completedAt: string | null
-  totalDifference: number
-  itemCount: number
-}
+export default function InventoryCheckPage() {
+  const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
+  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const [status, setStatus] = useState<ApiStocktakeStatus | "ALL">("ALL");
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [detail, setDetail] = useState<ApiStocktakeDetail | null>(null);
+  const [pendingStocktakeAction, setPendingStocktakeAction] = useState<"complete" | "cancel" | null>(null);
+  const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [actualValues, setActualValues] = useState<Record<string, string>>({});
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  const productsById = useMemo(() => new Map(products.map((product) => [product.productId, product])), [products]);
+  const countableProducts = useMemo(() => products.filter((product) => !product.combo && product.status === "ACTIVE"), [products]);
 
-const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
-const formatDateTime = (s: string) => new Date(s).toLocaleString("vi-VN")
-
-// ─── MOCK DATA ───
-const MOCK_SESSIONS: InventoryCheckSession[] = [
-  { id: "1", sessionCode: "KK-001", status: "completed", checkedBy: "Staff A", startedAt: "2026-10-01T08:00:00", completedAt: "2026-10-01T10:30:00", totalDifference: 3, itemCount: 15 },
-  { id: "2", sessionCode: "KK-002", status: "in_progress", checkedBy: "Staff B", startedAt: "2026-10-08T09:00:00", completedAt: null, totalDifference: 0, itemCount: 12 },
-]
-const MOCK_CHECK_ITEMS: CheckItem[] = [
-  { productId: "1", productName: "Bột mì số 8", productImage: PLACEHOLDER_IMG, expectedQty: 145, actualQty: 142, difference: -3, unit: "kg", note: "Hao hụt tự nhiên" },
-  { productId: "2", productName: "Đường cát trắng", productImage: PLACEHOLDER_IMG, expectedQty: 3, actualQty: 3, difference: 0, unit: "kg", note: "" },
-  { productId: "3", productName: "Bơ Anchor 1kg", productImage: PLACEHOLDER_IMG, expectedQty: 0, actualQty: 0, difference: 0, unit: "hộp", note: "" },
-]
-const MOCK_ALL_PRODUCTS = [
-  { id: "1", name: "Bột mì số 8" },
-  { id: "2", name: "Đường cát trắng" },
-  { id: "3", name: "Bơ Anchor 1kg" },
-  { id: "4", name: "Vani liquid 30ml" },
-  { id: "5", name: "Khuôn bánh tròn" },
-]
-// TODO: useQuery(['check-sessions'], ...) | useQuery(['check-items', sessionId], ...)
+  const loadNotes = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await stocktakeService.list({ status: status === "ALL" ? undefined : status, page, size: PAGE_SIZE, sort: "createdAt,desc" });
+      setNotes(result.content);
+      setTotalPages(result.totalPages);
+    } catch {
+      setError("Không thể tải danh sách phiếu kiểm kê.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [page, status]);
 
 const STATUS_LABEL: Record<SessionStatus, string> = { in_progress: "Đang kiểm", completed: "Hoàn thành", cancelled: "Đã hủy" }
 const STATUS_BADGE_CLASS: Record<SessionStatus, string> = {
@@ -104,88 +106,130 @@ export default function InventoryCheckPage() {
   const [items, setItems] = useState<CheckItem[]>(MOCK_CHECK_ITEMS)
   const [completeTarget, setCompleteTarget] = useState<InventoryCheckSession | null>(null)
 
-  const [createOpen, setCreateOpen] = useState(false)
-  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set())
-
-  const discrepancyCount = useMemo(() => items.filter((item) => item.difference !== 0).length, [items])
-
-  function openDetail(session: InventoryCheckSession) {
-    setDetailSession(session)
-    setItems(MOCK_CHECK_ITEMS)
+  function toggleProduct(productId: string, checked: boolean) {
+    setSelectedProductIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(productId); else next.delete(productId);
+      return next;
+    });
   }
 
-  function updateActual(productId: string, value: string) {
-    setItems((current) =>
-      current.map((item) =>
-        item.productId === productId
-          ? { ...item, actualQty: Number(value) || 0, difference: (Number(value) || 0) - item.expectedQty }
-          : item
-      )
-    )
+  async function createStocktake() {
+    if (!selectedProductIds.size) {
+      setError("Chọn ít nhất một sản phẩm để kiểm kê.");
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    try {
+      const created = await stocktakeService.create({ productIds: [...selectedProductIds] });
+      setCreateOpen(false);
+      setSelectedProductIds(new Set());
+      await loadNotes();
+      setDetail(created);
+      const actuals: Record<string, string> = {};
+      created.products.forEach((product) => product.lots.forEach((lot) => { actuals[lot.itemId] = ""; }));
+      setActualValues(actuals);
+      setReasons({});
+      setItemNotes({});
+    } catch {
+      setError("Không thể tạo phiếu kiểm kê. Kiểm tra sản phẩm có lô tồn và chưa bị khóa bởi phiên khác.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  function updateNote(productId: string, value: string) {
-    setItems((current) => current.map((item) => (item.productId === productId ? { ...item, note: value } : item)))
+  function buildCountRequest(): { products: CountedProduct[] } | null {
+    if (!detail) return null;
+    return {
+      products: detail.products.map((product) => ({
+        productId: product.productId,
+        lots: product.lots.map((lot) => ({
+          itemId: lot.itemId,
+          actualQuantity: Number(actualValues[lot.itemId]),
+          reason: reasons[lot.itemId]?.trim() || undefined,
+          note: itemNotes[lot.itemId]?.trim() || undefined,
+        })),
+      })),
+    };
   }
 
-  function toggleProduct(id: string) {
-    setSelectedProducts((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  async function saveCounts() {
+    const countRequest = buildCountRequest();
+    if (!detail || !countRequest) return;
+    if (Object.values(actualValues).some((value) => value === "" || Number(value) < 0 || !Number.isFinite(Number(value)))) {
+      setError("Nhập số lượng thực tế không âm cho tất cả các lô.");
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    try {
+      const updated = await stocktakeService.submitCounts(detail.note.noteId, countRequest);
+      setDetail(updated);
+    } catch {
+      setError("Không thể lưu số đếm. Phiếu có thể đã đổi trạng thái hoặc dữ liệu lô không hợp lệ.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  function toggleAll() {
-    setSelectedProducts((current) =>
-      current.size === MOCK_ALL_PRODUCTS.length ? new Set() : new Set(MOCK_ALL_PRODUCTS.map((p) => p.id))
-    )
+  function requestCompleteStocktake() {
+    if (!detail) return;
+    if (Object.values(actualValues).some((value) => value === "")) {
+      setError("Nhập số đếm cho tất cả lô trước khi hoàn tất.");
+      return;
+    }
+    setConfirmationError(null);
+    setPendingStocktakeAction("complete");
   }
+
+  function requestCancelStocktake() {
+    if (!detail) return;
+    setConfirmationError(null);
+    setPendingStocktakeAction("cancel");
+  }
+
+  async function confirmStocktakeAction() {
+    if (!detail || !pendingStocktakeAction) return;
+    const action = pendingStocktakeAction;
+    setIsSaving(true);
+    setConfirmationError(null);
+    try {
+      if (action === "complete") {
+        const countRequest = buildCountRequest();
+        if (countRequest) await stocktakeService.submitCounts(detail.note.noteId, countRequest);
+        const completed = await stocktakeService.complete(detail.note.noteId);
+        setDetail(completed);
+      } else {
+        await stocktakeService.cancel(detail.note.noteId);
+        setDetail(null);
+      }
+      setPendingStocktakeAction(null);
+      await loadNotes();
+    } catch {
+      setConfirmationError(action === "complete"
+        ? "Không thể hoàn tất kiểm kê. Kiểm tra số đếm, lý do chênh lệch và trạng thái tồn kho."
+        : "Không thể hủy phiếu kiểm kê.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const allProductsSelected = countableProducts.length > 0 && selectedProductIds.size === countableProducts.length;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Kiểm kê kho</h1>
-        <Button onClick={() => { setSelectedProducts(new Set()); setCreateOpen(true) }}>Tạo phiên kiểm kê</Button>
+        <Button onClick={() => { setSelectedProductIds(new Set()); setCreateOpen(true); }}>Tạo phiên kiểm kê</Button>
       </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mã phiên</TableHead>
-                <TableHead>Người kiểm</TableHead>
-                <TableHead>TT</TableHead>
-                <TableHead>Số MH</TableHead>
-                <TableHead>Tổng chênh lệch</TableHead>
-                <TableHead>Bắt đầu</TableHead>
-                <TableHead>Hoàn thành</TableHead>
-                <TableHead className="text-right">Chi tiết</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {MOCK_SESSIONS.map((session) => (
-                <TableRow key={session.id}>
-                  <TableCell className="font-medium">{session.sessionCode}</TableCell>
-                  <TableCell>{session.checkedBy}</TableCell>
-                  <TableCell>
-                    <Badge className={STATUS_BADGE_CLASS[session.status]}>{STATUS_LABEL[session.status]}</Badge>
-                  </TableCell>
-                  <TableCell>{session.itemCount}</TableCell>
-                  <TableCell className={diffClass(session.totalDifference)}>{session.totalDifference}</TableCell>
-                  <TableCell className="text-muted-foreground">{formatDateTime(session.startedAt)}</TableCell>
-                  <TableCell className="text-muted-foreground">{session.completedAt ? formatDateTime(session.completedAt) : "—"}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={() => openDetail(session)}>Chi tiết</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap gap-2">
+        {(["ALL", "DRAFT", "COMPLETED", "CANCELLED"] as const).map((tab) => <Button key={tab} size="sm" variant={status === tab ? "default" : "outline"} onClick={() => { setStatus(tab); setPage(0); }}>
+          {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
+        </Button>)}
+      </div>
 
       <Sheet open={!!detailSession} onOpenChange={(open) => !open && setDetailSession(null)}>
         <SheetContent className="sm:max-w-[520px]">
@@ -256,18 +300,10 @@ export default function InventoryCheckPage() {
         </SheetContent>
       </Sheet>
 
-      <AlertDialog open={!!completeTarget} onOpenChange={(open) => !open && setCompleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hoàn thành phiên kiểm kê {completeTarget?.sessionCode}?</AlertDialogTitle>
-            <AlertDialogDescription>Tồn kho sẽ được cập nhật theo số liệu thực tế đã nhập.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setCompleteTarget(null)}>Hoàn thành</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {totalPages > 1 && <div className="flex items-center justify-end gap-3"><span className="text-sm text-muted-foreground">Trang {page + 1}/{totalPages}</span>
+        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Trước</Button>
+        <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((current) => current + 1)}>Sau</Button>
+      </div>}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="flex max-h-[85vh] flex-col">
@@ -293,12 +329,56 @@ export default function InventoryCheckPage() {
               </label>
             ))}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Hủy</Button>
-            <Button disabled={selectedProducts.size === 0} onClick={() => setCreateOpen(false)}>Bắt đầu kiểm kê</Button>
-          </DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>Đóng</Button><Button onClick={() => void createStocktake()} disabled={isSaving}>{isSaving ? "Đang tạo…" : "Tạo phiên"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
+        <SheetContent className="sm:max-w-4xl overflow-y-auto">
+          {detail && <>
+            <SheetHeader><SheetTitle>{detail.note.code}</SheetTitle><SheetDescription>{formatDateTime(detail.note.stocktakeDate)} · {STATUS_LABEL[detail.note.status]}</SheetDescription></SheetHeader>
+            <div className="px-4">
+              {detail.products.map((productLots) => {
+                const product = productsById.get(productLots.productId);
+                const baseUnit = product?.units.find((unit) => unit.base) ?? product?.units[0];
+                return <section key={productLots.productId} className="mb-6">
+                  <h2 className="mb-2 font-semibold">{product?.name ?? productLots.productId} <span className="text-sm font-normal text-muted-foreground">({baseUnit?.unitName ?? "đơn vị cơ sở"})</span></h2>
+                  <Table><TableHeader><TableRow><TableHead>Mã lô</TableHead><TableHead>Tồn hệ thống</TableHead><TableHead>Thực tế</TableHead><TableHead>Chênh lệch</TableHead><TableHead>Lý do chênh lệch</TableHead><TableHead>Ghi chú</TableHead></TableRow></TableHeader>
+                    <TableBody>{productLots.lots.map((lot) => {
+                      const difference = actualValues[lot.itemId] === undefined || actualValues[lot.itemId] === "" ? null : Number(actualValues[lot.itemId]) - lot.systemQuantity;
+                      return <TableRow key={lot.itemId}>
+                        <TableCell className="font-mono text-xs">{lot.lotId}</TableCell><TableCell>{lot.systemQuantity}</TableCell>
+                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="w-28" type="number" min="0" step="0.01" value={actualValues[lot.itemId] ?? ""} onChange={(event) => setActualValues((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.actualQuantity}</TableCell>
+                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={reasons[lot.itemId] ?? ""} onChange={(event) => setReasons((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.reason ?? "—"}</TableCell>
+                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={itemNotes[lot.itemId] ?? ""} onChange={(event) => setItemNotes((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.note ?? "—"}</TableCell>
+                        <TableCell className={difference === null ? "" : difference < 0 ? "text-red-600" : difference > 0 ? "text-green-600" : "text-muted-foreground"}>{difference ?? "—"}</TableCell>
+                      </TableRow>;
+                    })}</TableBody>
+                  </Table>
+                </section>;
+              })}
+              {detail.note.status === "DRAFT" && <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
+                <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
+                <Button onClick={requestCompleteStocktake} disabled={isSaving}>Hoàn tất kiểm kê</Button>
+              </div>}
+            </div>
+          </>}
+        </SheetContent>
+      </Sheet>
+      <ConfirmationDialog
+        open={pendingStocktakeAction !== null}
+        title={pendingStocktakeAction === "complete" ? "Hoàn tất kiểm kê?" : "Hủy phiên kiểm kê?"}
+        description={pendingStocktakeAction === "complete"
+          ? `Xác nhận hoàn tất phiên ${detail?.note.code ?? ""}. Hệ thống sẽ áp dụng chênh lệch số đếm vào tồn kho.`
+          : `Xác nhận hủy phiên ${detail?.note.code ?? ""}. Phiếu đã hủy sẽ không thể hoàn tất.`}
+        confirmLabel={pendingStocktakeAction === "complete" ? "Hoàn tất kiểm kê" : "Hủy phiên"}
+        destructive={pendingStocktakeAction === "cancel"}
+        isLoading={isSaving}
+        error={confirmationError}
+        onOpenChange={(open) => { if (!open) setPendingStocktakeAction(null); }}
+        onConfirm={() => void confirmStocktakeAction()}
+      />
     </div>
-  )
+  );
 }

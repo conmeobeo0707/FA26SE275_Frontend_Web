@@ -6,6 +6,7 @@ import {
   ShieldAlert,
   FileWarning,
   Package,
+  Tags,
   ShoppingCart,
   Wallet,
   Receipt,

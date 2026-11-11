@@ -1,4 +1,4 @@
-import type { ApiEnvelope, ApiNoteStatus, ApiStockInDetail, ApiStockInNote, SpringPage, StockInCreateRequest } from "@/types";
+import type { ApiEnvelope, ApiNoteStatus, ApiStockInDetail, ApiStockInNote, SpringPage, StockInCreateRequest, StockInUpdateRequest } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -13,6 +13,11 @@ export interface ListStockInParams {
 export const stockInService = {
   async create(payload: StockInCreateRequest): Promise<ApiStockInNote> {
     const res = await api.post<ApiEnvelope<ApiStockInNote>>("/api/warehouse/stock-in", payload);
+    return res.data.data;
+  },
+
+  async update(id: string, payload: StockInUpdateRequest): Promise<ApiStockInDetail> {
+    const res = await api.put<ApiEnvelope<ApiStockInDetail>>(`/api/warehouse/stock-in/${id}`, payload);
     return res.data.data;
   },
 

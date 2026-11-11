@@ -161,7 +161,7 @@ Base path: `/api/products` (note: **no `/v1` prefix**)
 | POST | `` | `ProductUpsertRequest{sku, name, description?, categoryId?, imgUrl?, discountPercent?, storageGuide?, minStock?, maxStock?, status?, brand?, combo?, units: ProductUnitRequest[]}` where `ProductUnitRequest{unitId?, unitName(≤100), conversionFactor(≥0.01), base, sale?, sellingPrice(≥0), status?, weightGram?(1-1,000,000)}` | `ProductResponse{productId, sku, name, description, categoryId, imgUrl, discountPercent, storageGuide, minStock, maxStock, stockQuantity, status(ACTIVE\|INACTIVE\|DISCONTINUE), brand, combo, createdAt, updatedAt, units: ProductUnitResponse[]{unitId, unitName, conversionFactor, base, sale, sellingPrice, status, weightGram}}` (201) | Global default | Create product |
 | PUT | `/{productId}` | `ProductUpsertRequest` | `ProductResponse` | Global default | Update product |
 | GET | `/{productId}` | path `productId` | `ProductResponse` | Global default | Get product |
-| GET | `` | query `categoryId?`, `brand?`, `Pageable` | `Page<ProductResponse>` | Global default | List/search products |
+| GET | `` | query `categoryId?`, `brand?`, `name?` (name search), `status?` (`ACTIVE`, `INACTIVE`, `DISCONTINUE`), `Pageable` | `Page<ProductResponse>` | Global default | List/search/filter products |
 | DELETE | `/{productId}` | — | `Void` | Global default | Deactivate product |
 | GET | `/{productId}/units/{unitId}/price-history` | path `productId, unitId` | `List<UnitPriceHistoryResponse{unitHistoryId, unitId, updatedBy, sellingPrice, createdAt}>` | Global default | Price history for a unit |
 | PUT | `/{productId}/combo-items` | `List<ComboItemRequest{productId, quantity}>` | `List<ComboItemRequest>` (echoes request — response DTO is same as request type) | Global default | Set combo (bundle) items for a combo product |
@@ -326,10 +326,9 @@ Auth note: no `@PreAuthorize` — Global default (authenticated, any role).
 
 | Method | Path | Request Body / Query | Response Body | Auth | Purpose |
 |---|---|---|---|---|---|
-| GET | `/available` | query `productId` | `AvailableInventoryResponse{productId, availableQuantity}` | Global default | Sellable quantity for a product (new; reservation logic was removed in PR #42) |
 | GET | `/lots` | query `productId` | `List<StockLot>` — **raw JPA entity** (`lotId, productId, stockInNoteId, lotCode, initialQuantity, currentQuantity, unitCost, expiryDate, status(STORAGE\|EXPIRED\|CANCELED\|EMPTY), createdAt`), not a DTO | Global default | List stock lots for a product, ordered by expiry then created date |
-| GET | `/low-stock` | — | `List<ProductResponse>` (same shape as section 15's `ProductResponse`) | Global default | List products currently below `minStock` |
 | GET | `/expiring-lots` | query `withinDays=30` (0-3650) | `List<StockLot>` — raw entity | Global default | Lots with status `STORAGE` expiring within N days |
+| GET | `/expired-lots` | — | `List<StockLot>` — raw entity | Global default | Expired lots with positive remaining quantity |
 
 ## 30. Warehouse — `warehouse/controller/StockInController.java`
 Base path: `/api/warehouse/stock-in` (note: **no `/v1` prefix**)

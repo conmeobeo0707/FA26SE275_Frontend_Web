@@ -22,36 +22,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
+import { useInventoryProducts } from "@/hooks/useInventoryProducts"
 
-// ─── INTERFACES (identical to Manager InventoryPage) ───
 type StockStatus = "normal" | "low" | "out"
-interface InventoryItem {
-  id: string
-  productName: string
-  productImage: string
-  category: string
-  sku: string
-  currentStock: number
-  minStock: number
-  unit: string
-  lastUpdated: string
-  stockStatus: StockStatus
-}
-
-const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
-
-// ─── MOCK DATA ───
-const MOCK_INVENTORY: InventoryItem[] = [
-  { id: "1", productName: "Bột mì số 8", productImage: PLACEHOLDER_IMG, category: "Bột", sku: "BOT-001", currentStock: 145, minStock: 20, unit: "kg", lastUpdated: "2026-10-07", stockStatus: "normal" },
-  { id: "2", productName: "Đường cát trắng", productImage: PLACEHOLDER_IMG, category: "Đường", sku: "DUO-001", currentStock: 3, minStock: 10, unit: "kg", lastUpdated: "2026-10-08", stockStatus: "low" },
-  { id: "3", productName: "Bơ Anchor 1kg", productImage: PLACEHOLDER_IMG, category: "Bơ & Sữa", sku: "BO-001", currentStock: 0, minStock: 5, unit: "hộp", lastUpdated: "2026-10-06", stockStatus: "out" },
-  { id: "4", productName: "Vani liquid 30ml", productImage: PLACEHOLDER_IMG, category: "Phụ gia", sku: "VAN-001", currentStock: 78, minStock: 10, unit: "chai", lastUpdated: "2026-10-07", stockStatus: "normal" },
-  { id: "5", productName: "Khuôn bánh tròn", productImage: PLACEHOLDER_IMG, category: "Dụng cụ", sku: "KHUON-001", currentStock: 7, minStock: 8, unit: "cái", lastUpdated: "2026-10-05", stockStatus: "low" },
-]
-// TODO: useQuery(['staff-inventory', filters], ...)
-
-const CATEGORIES = Array.from(new Set(MOCK_INVENTORY.map((item) => item.category)))
 
 const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
   normal: "bg-success/10 text-success border border-success/30",
@@ -71,24 +45,26 @@ type StatusFilter = StockStatus | "all"
 
 export default function StaffInventoryPage() {
   const navigate = useNavigate()
+  const { items, isLoading, error } = useInventoryProducts()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
 
-  const outCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "out").length
-  const lowCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "low").length
-  const normalCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "normal").length
+  const outCount = items.filter((item) => item.stockStatus === "out").length
+  const lowCount = items.filter((item) => item.stockStatus === "low").length
+  const normalCount = items.filter((item) => item.stockStatus === "normal").length
+  const categories = Array.from(new Set(items.map((item) => item.category)))
 
   const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return MOCK_INVENTORY.filter((item) => {
+    return items.filter((item) => {
       const matchesTerm =
         !term || item.productName.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)
       const matchesCategory = categoryFilter === "all" || item.category === categoryFilter
       const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
       return matchesTerm && matchesCategory && matchesStatus
     })
-  }, [search, categoryFilter, statusFilter])
+  }, [items, search, categoryFilter, statusFilter])
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,6 +74,8 @@ export default function StaffInventoryPage() {
           <ClipboardList className="size-4" /> Tạo phiên kiểm kê
         </Button>
       </div>
+
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {outCount > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
@@ -121,7 +99,7 @@ export default function StaffInventoryPage() {
           <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả danh mục</SelectItem>
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <SelectItem key={cat} value={cat}>{cat}</SelectItem>
             ))}
           </SelectContent>
@@ -145,7 +123,9 @@ export default function StaffInventoryPage() {
 
       <Card>
         <CardContent className="p-0">
-          {filteredItems.length === 0 ? (
+          {isLoading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">Đang tải tồn kho…</p>
+          ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
             </div>

@@ -1,7 +1,12 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, Search } from "lucide-react"
+import { useInventoryProducts } from "@/hooks/useInventoryProducts"
+import { productApiService } from "@/services/productApiService"
+import { inventoryService } from "@/services/inventoryService"
+import type { ApiStockLot } from "@/types"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
@@ -21,35 +26,8 @@ import {
 } from "@/components/ui/table"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
-// ─── INTERFACES ───
 type StockStatus = "normal" | "low" | "out"
-interface InventoryItem {
-  id: string
-  productName: string
-  productImage: string
-  category: string
-  sku: string
-  currentStock: number
-  minStock: number
-  unit: string
-  lastUpdated: string
-  stockStatus: StockStatus
-}
-
-const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
-
-// ─── MOCK DATA ───
-const MOCK_INVENTORY: InventoryItem[] = [
-  { id: "1", productName: "Bột mì số 8", productImage: PLACEHOLDER_IMG, category: "Bột", sku: "BOT-001", currentStock: 145, minStock: 20, unit: "kg", lastUpdated: "2026-10-07", stockStatus: "normal" },
-  { id: "2", productName: "Đường cát trắng", productImage: PLACEHOLDER_IMG, category: "Đường", sku: "DUO-001", currentStock: 3, minStock: 10, unit: "kg", lastUpdated: "2026-10-08", stockStatus: "low" },
-  { id: "3", productName: "Bơ Anchor 1kg", productImage: PLACEHOLDER_IMG, category: "Bơ & Sữa", sku: "BO-001", currentStock: 0, minStock: 5, unit: "hộp", lastUpdated: "2026-10-06", stockStatus: "out" },
-  { id: "4", productName: "Vani liquid 30ml", productImage: PLACEHOLDER_IMG, category: "Phụ gia", sku: "VAN-001", currentStock: 78, minStock: 10, unit: "chai", lastUpdated: "2026-10-07", stockStatus: "normal" },
-  { id: "5", productName: "Khuôn bánh tròn", productImage: PLACEHOLDER_IMG, category: "Dụng cụ", sku: "KHUON-001", currentStock: 7, minStock: 8, unit: "cái", lastUpdated: "2026-10-05", stockStatus: "low" },
-]
-// TODO: useQuery(['inventory', filters], ...)
-
-const CATEGORIES = Array.from(new Set(MOCK_INVENTORY.map((item) => item.category)))
 
 const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
   normal: STATUS_TONE_CLASS.success,
@@ -72,28 +50,59 @@ type CategoryFilter = string | "all"
 type StatusFilter = StockStatus | "all"
 
 export default function InventoryPage() {
+  const { items, isLoading, error } = useInventoryProducts()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [isSendingAlert, setIsSendingAlert] = useState(false)
+  const [alertMessage, setAlertMessage] = useState<string | null>(null)
+  const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([])
+  const [expiringError, setExpiringError] = useState<string | null>(null)
 
-  const outCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "out").length
-  const lowCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "low").length
-  const normalCount = MOCK_INVENTORY.filter((item) => item.stockStatus === "normal").length
+  useEffect(() => {
+    inventoryService.expiringLots(30).then(setExpiringLots).catch(() => setExpiringError("Không thể tải cảnh báo hạn sử dụng."))
+  }, [])
+
+  const outCount = items.filter((item) => item.stockStatus === "out").length
+  const lowCount = items.filter((item) => item.stockStatus === "low").length
+  const normalCount = items.filter((item) => item.stockStatus === "normal").length
+  const categories = Array.from(new Set(items.map((item) => item.category)))
 
   const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return MOCK_INVENTORY.filter((item) => {
+    return items.filter((item) => {
       const matchesTerm =
         !term || item.productName.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)
       const matchesCategory = categoryFilter === "all" || item.category === categoryFilter
       const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
       return matchesTerm && matchesCategory && matchesStatus
     })
-  }, [search, categoryFilter, statusFilter])
+  }, [items, search, categoryFilter, statusFilter])
+
+  async function sendLowStockAlerts() {
+    setIsSendingAlert(true)
+    setAlertMessage(null)
+    try {
+      const summary = await productApiService.sendLowStockAlerts()
+      setAlertMessage(`Đã gửi ${summary.notificationsSent} thông báo cho ${summary.lowStockProducts} sản phẩm sắp hết.`)
+    } catch {
+      setAlertMessage("Không thể gửi cảnh báo tồn kho. Vui lòng thử lại.")
+    } finally {
+      setIsSendingAlert(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý tồn kho</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý tồn kho</h1>
+        <Button variant="outline" onClick={sendLowStockAlerts} disabled={isSendingAlert || lowCount === 0}>
+          {isSendingAlert ? "Đang gửi…" : "Gửi cảnh báo hết hàng"}
+        </Button>
+      </div>
+
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}
 
       {outCount > 0 && (
         <button
@@ -125,7 +134,7 @@ export default function InventoryPage() {
           <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả danh mục</SelectItem>
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <SelectItem key={cat} value={cat}>{cat}</SelectItem>
             ))}
           </SelectContent>
@@ -147,9 +156,17 @@ export default function InventoryPage() {
         <span className="text-destructive">{outCount} hết hàng</span>
       </div>
 
+      {expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
+      {expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
+        <TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Mã lô</TableHead><TableHead>Số lượng còn</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
+        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? lot.productId}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-amber-600">{lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString("vi-VN") : "—"}</TableCell></TableRow>)}</TableBody>
+      </Table></CardContent></Card>}
+
       <Card>
         <CardContent className="p-0">
-          {filteredItems.length === 0 ? (
+          {isLoading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">Đang tải tồn kho…</p>
+          ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
             </div>
