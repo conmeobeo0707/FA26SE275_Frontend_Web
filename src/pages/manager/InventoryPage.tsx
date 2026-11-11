@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, Search } from "lucide-react"
-import { useInventoryProducts } from "@/hooks/useInventoryProducts"
+import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 import { productApiService } from "@/services/productApiService"
 import { inventoryService } from "@/services/inventoryService"
 import type { ApiStockLot } from "@/types"
@@ -40,7 +40,7 @@ const STOCK_LABEL: Record<StockStatus, string> = {
   out: "Hết hàng",
 }
 
-function stockTextClass(item: InventoryItem) {
+function stockTextClass(item: InventoryProductRow) {
   if (item.currentStock === 0) return "text-destructive font-medium"
   if (item.currentStock <= item.minStock) return "text-warning font-medium"
   return "text-success font-medium"

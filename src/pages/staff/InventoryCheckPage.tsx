@@ -7,52 +7,20 @@ import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productApiService } from "@/services/productApiService";
 import { stocktakeService } from "@/services/stocktakeService";
 import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus, CountedProduct } from "@/types";
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+const PAGE_SIZE = 10;
+const STATUS_LABEL: Record<ApiStocktakeStatus, string> = { DRAFT: "Đang kiểm", COMPLETED: "Hoàn thành", CANCELLED: "Đã hủy" };
+const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
+  DRAFT: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30",
+  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+};
+const formatDateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
 export default function InventoryCheckPage() {
   const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
@@ -88,23 +56,30 @@ export default function InventoryCheckPage() {
     }
   }, [page, status]);
 
-const STATUS_LABEL: Record<SessionStatus, string> = { in_progress: "Đang kiểm", completed: "Hoàn thành", cancelled: "Đã hủy" }
-const STATUS_BADGE_CLASS: Record<SessionStatus, string> = {
-  in_progress: STATUS_TONE_CLASS.info,
-  completed: STATUS_TONE_CLASS.success,
-  cancelled: STATUS_TONE_CLASS.danger,
-}
+  useEffect(() => { void loadNotes(); }, [loadNotes]);
+  useEffect(() => {
+    productApiService.listAll({ sort: "name,asc" })
+      .then((result) => setProducts(result))
+      .catch(() => setError("Không thể tải danh sách sản phẩm."));
+  }, []);
 
-function diffClass(diff: number) {
-  if (diff < 0) return "text-destructive font-medium"
-  if (diff > 0) return "text-success font-medium"
-  return "text-muted-foreground"
-}
-
-export default function InventoryCheckPage() {
-  const [detailSession, setDetailSession] = useState<InventoryCheckSession | null>(null)
-  const [items, setItems] = useState<CheckItem[]>(MOCK_CHECK_ITEMS)
-  const [completeTarget, setCompleteTarget] = useState<InventoryCheckSession | null>(null)
+  function openDetail(stocktakeNote: ApiStocktakeNote) {
+    setError(null);
+    stocktakeService.get(stocktakeNote.noteId).then((stocktakeDetail) => {
+      setDetail(stocktakeDetail);
+      const actuals: Record<string, string> = {};
+      const reasonValues: Record<string, string> = {};
+      const noteValues: Record<string, string> = {};
+      stocktakeDetail.products.forEach((product) => product.lots.forEach((lot) => {
+        actuals[lot.itemId] = lot.actualQuantity == null ? "" : String(lot.actualQuantity);
+        reasonValues[lot.itemId] = lot.reason ?? "";
+        noteValues[lot.itemId] = lot.note ?? "";
+      }));
+      setActualValues(actuals);
+      setReasons(reasonValues);
+      setItemNotes(noteValues);
+    }).catch(() => setError("Không thể tải chi tiết phiếu kiểm kê."));
+  }
 
   function toggleProduct(productId: string, checked: boolean) {
     setSelectedProductIds((current) => {
@@ -231,74 +206,18 @@ export default function InventoryCheckPage() {
         </Button>)}
       </div>
 
-      <Sheet open={!!detailSession} onOpenChange={(open) => !open && setDetailSession(null)}>
-        <SheetContent className="sm:max-w-[520px]">
-          {detailSession && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{detailSession.sessionCode}</SheetTitle>
-                <SheetDescription>
-                  {detailSession.checkedBy} · {discrepancyCount} mặt hàng lệch số
-                </SheetDescription>
-              </SheetHeader>
-              <div className="px-4">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Ảnh</TableHead>
-                      <TableHead>Tên SP</TableHead>
-                      <TableHead>Tồn sổ sách</TableHead>
-                      <TableHead>Thực tế</TableHead>
-                      <TableHead>Chênh lệch</TableHead>
-                      <TableHead>ĐV</TableHead>
-                      <TableHead>Ghi chú</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item) => (
-                      <TableRow key={item.productId}>
-                        <TableCell><img src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" /></TableCell>
-                        <TableCell className="font-medium">{item.productName}</TableCell>
-                        <TableCell>{item.expectedQty}</TableCell>
-                        <TableCell>
-                          {detailSession.status === "in_progress" ? (
-                            <Input
-                              type="number"
-                              className="w-20"
-                              value={item.actualQty}
-                              onChange={(e) => updateActual(item.productId, e.target.value)}
-                            />
-                          ) : (
-                            item.actualQty
-                          )}
-                        </TableCell>
-                        <TableCell className={diffClass(item.difference)}>{item.difference}</TableCell>
-                        <TableCell>{item.unit}</TableCell>
-                        <TableCell>
-                          {detailSession.status === "in_progress" ? (
-                            <Input
-                              className="w-36"
-                              value={item.note}
-                              onChange={(e) => updateNote(item.productId, e.target.value)}
-                            />
-                          ) : (
-                            <span className="text-muted-foreground">{item.note || "—"}</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              {detailSession.status === "in_progress" && (
-                <SheetFooter className="flex-row justify-end">
-                  <Button onClick={() => setCompleteTarget(detailSession)}>Hoàn thành kiểm kê</Button>
-                </SheetFooter>
-              )}
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      <Card><CardContent className="p-0"><Table>
+        <TableHeader><TableRow><TableHead>Mã phiếu</TableHead><TableHead>Ngày tạo</TableHead><TableHead>Sản phẩm</TableHead><TableHead>Trạng thái</TableHead><TableHead className="text-right">Chi tiết</TableHead></TableRow></TableHeader>
+        <TableBody>{isLoading ? <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Đang tải phiếu kiểm kê…</TableCell></TableRow>
+          : notes.length === 0 ? <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Chưa có phiếu kiểm kê</TableCell></TableRow>
+            : notes.map((stocktakeNote) => <TableRow key={stocktakeNote.noteId}>
+              <TableCell className="font-medium">{stocktakeNote.code}</TableCell><TableCell>{formatDateTime(stocktakeNote.stocktakeDate)}</TableCell>
+              <TableCell>{stocktakeNote.status === "DRAFT" ? "Đang kiểm kê" : "—"}</TableCell>
+              <TableCell><Badge className={STATUS_CLASS[stocktakeNote.status]}>{STATUS_LABEL[stocktakeNote.status]}</Badge></TableCell>
+              <TableCell className="text-right"><Button variant="ghost" size="sm" onClick={() => openDetail(stocktakeNote)}>Xem</Button></TableCell>
+            </TableRow>)}
+        </TableBody>
+      </Table></CardContent></Card>
 
       {totalPages > 1 && <div className="flex items-center justify-end gap-3"><span className="text-sm text-muted-foreground">Trang {page + 1}/{totalPages}</span>
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Trước</Button>
@@ -306,28 +225,14 @@ export default function InventoryCheckPage() {
       </div>}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="flex max-h-[85vh] flex-col">
-          <DialogHeader>
-            <DialogTitle>Tạo phiên kiểm kê</DialogTitle>
-            <DialogDescription>Chọn sản phẩm cần kiểm kê.</DialogDescription>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
-            <label className="flex items-center gap-2 border-b pb-2 text-sm font-medium">
-              <Checkbox
-                checked={selectedProducts.size === MOCK_ALL_PRODUCTS.length}
-                onCheckedChange={toggleAll}
-              />
-              Chọn tất cả
-            </label>
-            {MOCK_ALL_PRODUCTS.map((product) => (
-              <label key={product.id} className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={selectedProducts.has(product.id)}
-                  onCheckedChange={() => toggleProduct(product.id)}
-                />
-                {product.name}
-              </label>
-            ))}
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader><DialogTitle>Tạo phiên kiểm kê</DialogTitle><DialogDescription>Chọn sản phẩm. Hệ thống sẽ chụp danh sách lô hiện tại để nhân viên đếm.</DialogDescription></DialogHeader>
+          <div className="flex items-center gap-2 border-b pb-2"><Checkbox checked={allProductsSelected} onCheckedChange={(checked) => setSelectedProductIds(checked ? new Set(countableProducts.map((product) => product.productId)) : new Set())} /><Label>Chọn tất cả sản phẩm ({countableProducts.length})</Label></div>
+          <div className="max-h-72 overflow-y-auto">
+            {countableProducts.map((product) => <label key={product.productId} className="flex items-center gap-3 border-b py-2 text-sm">
+              <Checkbox checked={selectedProductIds.has(product.productId)} onCheckedChange={(checked) => toggleProduct(product.productId, Boolean(checked))} />
+              <span>{product.name} <span className="text-muted-foreground">· {product.sku}</span></span>
+            </label>)}
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>Đóng</Button><Button onClick={() => void createStocktake()} disabled={isSaving}>{isSaving ? "Đang tạo…" : "Tạo phiên"}</Button></DialogFooter>
         </DialogContent>
@@ -357,12 +262,12 @@ export default function InventoryCheckPage() {
                   </Table>
                 </section>;
               })}
-              {detail.note.status === "DRAFT" && <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
-                <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
-                <Button onClick={requestCompleteStocktake} disabled={isSaving}>Hoàn tất kiểm kê</Button>
-              </div>}
             </div>
+            {detail.note.status === "DRAFT" && <SheetFooter className="flex-row justify-end gap-2">
+              <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
+              <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
+              <Button onClick={requestCompleteStocktake} disabled={isSaving}>Hoàn tất kiểm kê</Button>
+            </SheetFooter>}
           </>}
         </SheetContent>
       </Sheet>

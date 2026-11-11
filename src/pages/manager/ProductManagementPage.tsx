@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
+import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
@@ -162,9 +163,6 @@ export default function ProductManagementPage() {
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
-  const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [totalElements, setTotalElements] = useState(0)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -198,14 +196,19 @@ export default function ProductManagementPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [categoryFilter, page, search, statusFilter])
+  }, [])
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => void loadProducts(), search.trim() ? 300 : 0)
-    return () => window.clearTimeout(timeoutId)
-  }, [loadProducts, search])
+  useEffect(() => { void loadProducts() }, [loadProducts])
 
-  const filteredProducts = products
+  const filteredProducts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return products.filter((product) => {
+      const matchesTerm = !term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term)
+      const matchesCategory = categoryFilter === "all" || product.category.id === categoryFilter
+      const matchesStatus = statusFilter === "all" || product.status === statusFilter
+      return matchesTerm && matchesCategory && matchesStatus
+    })
+  }, [products, search, categoryFilter, statusFilter])
 
   function openCreateDialog() {
     setEditingProduct(null)
@@ -255,22 +258,34 @@ export default function ProductManagementPage() {
     if (!Number.isInteger(weight) || weight < 1 || weight > 1_000_000) {
       return setError("Cân nặng phải là số nguyên gram từ 1 đến 1.000.000 (BE bắt buộc cho đơn vị bán).")
     }
+    if (form.units.some((unit) => !unit.unitName.trim() || !Number.isFinite(Number(unit.sellingPrice)) || Number(unit.sellingPrice) < 0)) {
+      setIsSaving(false)
+      return setError("Mỗi đơn vị cần có tên và giá bán hợp lệ.")
+    }
     setIsSaving(true)
     setError(null)
     try {
-      const baseUnit = {
-        unitName: form.unit,
-        conversionFactor: 1,
-        base: true,
-        sellingPrice: Number(form.price) || 0,
-        weightGram: weight,
-      }
+      // Weight is only required (and meaningful) for units that are for sale.
+      const formUnits = form.units.map((unit) => ({
+        unitId: unit.unitId,
+        unitName: unit.unitName.trim(),
+        conversionFactor: Number(unit.conversionFactor) || 1,
+        base: unit.base,
+        sale: unit.sale,
+        sellingPrice: Number(unit.sellingPrice) || 0,
+        status: unit.status ?? ApiProductStatus.Active,
+        weightGram: unit.sale ? weight : undefined,
+      }))
       if (editingProduct) {
         // Update replaces the whole unit list and every product field, so start from the stored
-        // product and only overwrite what this form edits - otherwise other units, brand, stock
-        // thresholds etc. would be dropped (units missing from the list become INACTIVE).
+        // product and only overwrite what this form edits - otherwise other fields (brand, stock
+        // thresholds, etc.) would be dropped. Units removed from the form are marked INACTIVE
+        // rather than deleted, since existing stock/lot history may reference them.
         const full = await productApiService.get(editingProduct.id)
-        const base = full.units.find((u) => u.base && u.status !== "INACTIVE") ?? full.units[0]
+        const formUnitIds = new Set(formUnits.map((unit) => unit.unitId).filter(Boolean))
+        const removedUnits = full.units
+          .filter((unit) => !formUnitIds.has(unit.unitId) && unit.status !== "INACTIVE")
+          .map((unit) => ({ ...unit, status: ApiProductStatus.Inactive }))
         await productApiService.update(editingProduct.id, {
           sku: form.sku.trim(),
           name: form.name.trim(),
@@ -284,20 +299,7 @@ export default function ProductManagementPage() {
           status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
           brand: full.brand,
           combo: full.combo,
-          units: full.units.map((unit) =>
-            unit.unitId === base?.unitId
-              ? { ...baseUnit, unitId: unit.unitId, sale: unit.sale, status: unit.status }
-              : {
-                  unitId: unit.unitId,
-                  unitName: unit.unitName,
-                  conversionFactor: unit.conversionFactor,
-                  base: unit.base,
-                  sale: unit.sale,
-                  sellingPrice: unit.sellingPrice,
-                  status: unit.status,
-                  weightGram: unit.weightGram,
-                },
-          ),
+          units: [...formUnits, ...removedUnits],
         })
       } else {
         await productApiService.create({
@@ -307,7 +309,7 @@ export default function ProductManagementPage() {
           categoryId: form.categoryId || undefined,
           imgUrl: form.imgUrl || undefined,
           status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-          units: [baseUnit],
+          units: formUnits,
         })
       }
       setDialogOpen(false)
@@ -370,7 +372,7 @@ export default function ProductManagementPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Quản lý sản phẩm</h1>
-          <Badge variant="secondary">{totalElements}</Badge>
+          <Badge variant="secondary">{filteredProducts.length}</Badge>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-md border p-1">
@@ -389,9 +391,9 @@ export default function ProductManagementPage() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Tìm theo tên..." className="pl-9" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
+          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
+        <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value)}>
           <SelectTrigger className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả danh mục" />
           </SelectTrigger>
@@ -526,14 +528,6 @@ export default function ProductManagementPage() {
             </Table>
           </CardContent>
         </Card>
-      )}
-
-      {!isLoading && totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1}/{totalPages}</span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((currentPage) => currentPage - 1)}>Trước</Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((currentPage) => currentPage + 1)}>Sau</Button>
-        </div>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

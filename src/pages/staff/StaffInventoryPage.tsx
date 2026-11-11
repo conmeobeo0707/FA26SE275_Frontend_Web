@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
-import { useInventoryProducts } from "@/hooks/useInventoryProducts"
+import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 
 type StockStatus = "normal" | "low" | "out"
 const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
@@ -34,7 +34,7 @@ const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
 }
 const STOCK_LABEL: Record<StockStatus, string> = { normal: "Bình thường", low: "Sắp hết", out: "Hết hàng" }
 
-function stockTextClass(item: InventoryItem) {
+function stockTextClass(item: InventoryProductRow) {
   if (item.currentStock === 0) return "text-destructive font-medium"
   if (item.currentStock <= item.minStock) return "text-warning font-medium"
   return "text-success font-medium"
