@@ -237,7 +237,7 @@ export default function RequestQuotesPage() {
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Người xử lý</TableHead>
                   <TableHead>Ngày gửi</TableHead>
-                  <TableHead className="text-right">Xem</TableHead>
+                  <TableHead className="text-right"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

@@ -68,7 +68,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Phiếu thu", path: ROUTES.STAFF.receiptVouchers, icon: Banknote, roles: ["STAFF"], section: "Thu chi" },
   { label: "Phiếu nhập hàng", path: ROUTES.STAFF.purchaseReceipts, icon: PackagePlus, roles: ["STAFF"], section: "Nhập hàng & nhà cung cấp" },
   { label: "Nhà cung cấp", path: ROUTES.STAFF.suppliers, icon: Truck, roles: ["STAFF"], section: "Nhập hàng & nhà cung cấp" },
-  { label: "Kho hàng", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"], section: "Quản lý" },
+  { label: "Sản phẩm", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"], section: "Quản lý" },
   { label: "Lô hàng", path: ROUTES.STAFF.batches, icon: Layers, roles: ["STAFF"], section: "Quản lý" },
   { label: "Kiểm kho", path: ROUTES.STAFF.inventoryCheck, icon: ClipboardList, roles: ["STAFF"], section: "Quản lý" },
   { label: "Hàng hư hỏng", path: ROUTES.STAFF.damagedGoods, icon: AlertTriangle, roles: ["STAFF"], section: "Quản lý" },

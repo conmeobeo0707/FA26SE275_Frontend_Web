@@ -284,7 +284,7 @@ export function OrdersView() {
                   <TableHead>PTTT</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Ngày đặt</TableHead>
-                  <TableHead className="text-right">Xem</TableHead>
+                  <TableHead className="text-right"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
