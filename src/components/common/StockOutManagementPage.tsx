@@ -12,11 +12,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockOutService } from "@/services/stockOutService";
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 
 const PAGE_SIZE = 10;
 const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ xử lý", COMPLETED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
-const STATUS_CLASS: Record<ApiNoteStatus, string> = { PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30", COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30", CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30" };
+const STATUS_CLASS: Record<ApiNoteStatus, string> = { PENDING: STATUS_TONE_CLASS.warning, COMPLETED: STATUS_TONE_CLASS.success, CANCELLED: STATUS_TONE_CLASS.danger };
 const money = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 interface Row { productId: string; unitId: string; lotId: string; quantity: string }
 const emptyRow = (): Row => ({ productId: "", unitId: "", lotId: "", quantity: "" });

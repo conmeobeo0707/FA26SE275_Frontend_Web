@@ -11,14 +11,15 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productApiService } from "@/services/productApiService";
 import { stocktakeService } from "@/services/stocktakeService";
+import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus, CountedProduct } from "@/types";
 
 const PAGE_SIZE = 10;
 const STATUS_LABEL: Record<ApiStocktakeStatus, string> = { DRAFT: "Đang kiểm", COMPLETED: "Hoàn thành", CANCELLED: "Đã hủy" };
 const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
-  DRAFT: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
-  COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  DRAFT: STATUS_TONE_CLASS.info,
+  COMPLETED: STATUS_TONE_CLASS.success,
+  CANCELLED: STATUS_TONE_CLASS.danger,
 };
 const formatDateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
@@ -256,7 +257,7 @@ export default function InventoryCheckPage() {
                         <TableCell>{detail.note.status === "DRAFT" ? <Input className="w-28" type="number" min="0" step="0.01" value={actualValues[lot.itemId] ?? ""} onChange={(event) => setActualValues((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.actualQuantity}</TableCell>
                         <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={reasons[lot.itemId] ?? ""} onChange={(event) => setReasons((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.reason ?? "—"}</TableCell>
                         <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={itemNotes[lot.itemId] ?? ""} onChange={(event) => setItemNotes((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.note ?? "—"}</TableCell>
-                        <TableCell className={difference === null ? "" : difference < 0 ? "text-red-600" : difference > 0 ? "text-green-600" : "text-muted-foreground"}>{difference ?? "—"}</TableCell>
+                        <TableCell className={difference === null ? "" : difference < 0 ? TREND_TONE_CLASS.down : difference > 0 ? TREND_TONE_CLASS.up : "text-muted-foreground"}>{difference ?? "—"}</TableCell>
                       </TableRow>;
                     })}</TableBody>
                   </Table>

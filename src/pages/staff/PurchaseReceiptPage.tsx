@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { productApiService } from "@/services/productApiService";
 import { stockInService } from "@/services/stockInService";
 import { supplierApiService } from "@/services/supplierApiService";
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockInDetail, ApiStockInNote, ApiSupplier, ApiNoteStatus, StockInItemRequest } from "@/types";
 
 const PAGE_SIZE = 10;
@@ -42,9 +43,9 @@ interface DraftRow {
 const EMPTY_ROW: DraftRow = { productId: "", unitId: "", quantity: "", unitPrice: "", expiryDate: "" };
 const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ xử lý", COMPLETED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
 const STATUS_CLASS: Record<ApiNoteStatus, string> = {
-  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  PENDING: STATUS_TONE_CLASS.warning,
+  COMPLETED: STATUS_TONE_CLASS.success,
+  CANCELLED: STATUS_TONE_CLASS.danger,
 };
 
 export default function PurchaseReceiptPage() {
