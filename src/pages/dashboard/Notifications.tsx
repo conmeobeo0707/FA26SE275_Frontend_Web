@@ -7,6 +7,7 @@ import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
 import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
+import { useNotificationStore } from "@/stores/notificationStore";
 import type { ApiNotification, NotificationRefType } from "@/types";
 
 const ICONS: Record<NotificationRefType, typeof Bell> = {
@@ -21,6 +22,9 @@ const PAGE_SIZE = 50;
 export default function Notifications() {
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const liveNotifications = useNotificationStore((state) => state.recent);
+  const decrementUnread = useNotificationStore((state) => state.decrementUnread);
+  const markAllReadInStore = useNotificationStore((state) => state.markAllRead);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +41,17 @@ export default function Notifications() {
     };
   }, []);
 
+  // Prepend anything that arrived live over the WebSocket while this page
+  // is open, so it shows up without a refetch.
+  useEffect(() => {
+    if (liveNotifications.length === 0) return;
+    setNotifications((current) => {
+      const existingIds = new Set(current.map((item) => item.id));
+      const newOnes = liveNotifications.filter((item) => !existingIds.has(item.id));
+      return newOnes.length === 0 ? current : [...newOnes, ...current];
+    });
+  }, [liveNotifications]);
+
   const unreadCount = notifications.filter((notification) => !notification.read).length;
 
   async function handleMarkRead(notification: ApiNotification) {
@@ -44,6 +59,7 @@ export default function Notifications() {
     try {
       const updated = await notificationService.markRead(notification.id);
       setNotifications((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      decrementUnread();
     } catch {
       setError("Không thể đánh dấu thông báo đã đọc.");
     }
@@ -53,6 +69,7 @@ export default function Notifications() {
     try {
       await notificationService.markAllRead();
       setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      markAllReadInStore();
     } catch {
       setError("Không thể đánh dấu tất cả thông báo đã đọc.");
     }

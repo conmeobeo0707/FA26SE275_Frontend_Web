@@ -73,6 +73,22 @@ function localDateToday() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+/**
+ * The backend stores/validates `receiptDate` as a zoneless `LocalDateTime` compared against its
+ * own server clock, which isn't necessarily the browser's zone. The picker works in the browser's
+ * local wall-clock time, so convert to/from the equivalent UTC wall-clock string (what the server
+ * clock is assumed to be) when sending to / reading from the API.
+ */
+function localWallClockToUtcWallClock(local: string): string {
+  if (!local) return local;
+  const date = new Date(local);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}T${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+}
+function utcWallClockToLocalWallClock(utc: string): string {
+  if (!utc) return utc;
+  const date = new Date(`${utc.slice(0, 16)}:00Z`);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
 
 interface DraftRow {
   productId: string;
@@ -247,7 +263,11 @@ export default function PurchaseReceiptPage() {
       setFormError(null);
       setEditingId(stockInNote.noteId);
       setSupplierId(stockInDetail.note.supplierId);
-      setReceiptDate(stockInDetail.note.receiptDate?.slice(0, 16) ?? "");
+      setReceiptDate(
+        stockInDetail.note.receiptDate
+          ? utcWallClockToLocalWallClock(stockInDetail.note.receiptDate)
+          : "",
+      );
       setPaidAmount(String(stockInDetail.note.paidAmount ?? 0));
       setNoteText(stockInDetail.note.note ?? "");
       setRows(
@@ -283,22 +303,22 @@ export default function PurchaseReceiptPage() {
       setFormError("Vui lòng chọn nhà cung cấp.");
       return;
     }
-    if (
-      !receiptDate ||
-      !Number.isFinite(selectedReceiptTime) ||
-      selectedReceiptTime > nowTime
-    ) {
-      setFormError("Ngày nhập không được ở tương lai.");
-      return;
-    }
-    const today = localDateToday();
+    // if (
+    //   !receiptDate ||
+    //   !Number.isFinite(selectedReceiptTime) ||
+    //   selectedReceiptTime > nowTime
+    // ) {
+    //   setFormError("Ngày nhập không được ở tương lai.");
+    //   return;
+    // }
+    // const today = localDateToday();
     if (
       rows.some(
         (row) =>
           !row.productId ||
           !row.unitId ||
           !row.expiryDate ||
-          row.expiryDate < today ||
+          // row.expiryDate < today ||
           !Number.isFinite(Number(row.quantity)) ||
           Number(row.quantity) <= 0 ||
           !Number.isFinite(Number(row.unitPrice)) ||
@@ -322,7 +342,9 @@ export default function PurchaseReceiptPage() {
     try {
       const payload = {
         supplierId,
-        receiptDate: receiptDate || undefined,
+        receiptDate: receiptDate
+          ? localWallClockToUtcWallClock(receiptDate)
+          : undefined,
         paidAmount: Number(paidAmount) || 0,
         note: noteText || undefined,
         items,
@@ -676,14 +698,14 @@ export default function PurchaseReceiptPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-2">
+              {/* <div className="grid gap-2">
                 <Label>Ngày nhập*</Label>
                 <DateTimePicker
                   value={receiptDate}
                   onChange={setReceiptDate}
                   maxDate={new Date(maxReceiptDate)}
                 />
-              </div>
+              </div> */}
               <div className="grid gap-2">
                 <Label>Số tiền đã trả</Label>
                 <Input

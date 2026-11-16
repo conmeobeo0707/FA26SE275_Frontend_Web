@@ -13,4 +13,9 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  define: {
+    // sockjs-client (used for the notification WebSocket) assumes the Node
+    // `global` object exists; Vite doesn't polyfill it in the browser.
+    global: "globalThis",
+  },
 });
