@@ -92,8 +92,8 @@ function updateStoredUser(user: User): void {
 
 /**
  * Auth API surface. Everything calls the real backend except
- * `loginWithGoogle` and `completeOnboarding`, which have no backend
- * endpoint yet and remain mocked.
+ * `completeOnboarding`, which has no backend endpoint yet and remains
+ * mocked.
  */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
@@ -112,21 +112,6 @@ export const authService = {
       throw new Error("errors.customerNotAllowed");
     }
     persistUser(user, rememberMe);
-    return user;
-  },
-
-  async loginWithGoogle(): Promise<User> {
-    await delay(MOCK_DELAY_MS);
-    // Mock-only: stands in for the Google OAuth flow. Replace with the real
-    // Google sign-in (ID token exchanged with the backend) once it exists.
-    const user: User = {
-      id: "user-google-mock",
-      name: "Google User",
-      email: "google.user@gmail.com",
-      role: "BAKER_STAFF",
-      createdAt: new Date().toISOString(),
-    };
-    persistUser(user, false);
     return user;
   },
 

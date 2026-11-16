@@ -51,9 +51,9 @@ const INGREDIENT_UNITS = ["g", "kg", "ml", "lít", "muỗng canh", "muỗng cà 
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
 const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; dot: string }[] = [
-  { value: "easy", label: "Dễ", dot: "bg-green-500" },
-  { value: "medium", label: "Trung bình", dot: "bg-amber-500" },
-  { value: "hard", label: "Khó", dot: "bg-red-500" },
+  { value: "easy", label: "Dễ", dot: "bg-success" },
+  { value: "medium", label: "Trung bình", dot: "bg-warning" },
+  { value: "hard", label: "Khó", dot: "bg-destructive" },
 ]
 
 const DIFFICULTY_TO_API: Record<RecipeDifficulty, ApiRecipeDifficulty> = {
@@ -242,7 +242,7 @@ export default function RecipeEditorPage() {
       setIsDirty(false)
       navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
     } catch {
-      setSaveError("Failed to save recipe. Please try again.")
+      setSaveError("Không thể lưu công thức. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
@@ -263,7 +263,7 @@ export default function RecipeEditorPage() {
             placeholder="Tên công thức..."
             className="h-auto border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0"
           />
-          {isDirty && <span className="size-2 shrink-0 rounded-full bg-orange-500" title="Chưa lưu" />}
+          {isDirty && <span className="size-2 shrink-0 rounded-full bg-warning" title="Chưa lưu" />}
         </div>
         <Button variant="outline" disabled={isSaving} onClick={() => handleSave("draft")}>Lưu nháp</Button>
         <Button disabled={isSaving} onClick={() => handleSave("published")}>Đăng công thức</Button>
@@ -276,7 +276,7 @@ export default function RecipeEditorPage() {
         <CardHeader className="font-semibold">Thông tin cơ bản</CardHeader>
         <CardContent className="grid gap-4 xl:grid-cols-[300px_1fr]">
           <div className="group relative aspect-video overflow-hidden rounded-lg border">
-            <img src={form.coverImage} alt="Cover" className="size-full object-cover" />
+            <img src={form.coverImage} alt="Ảnh bìa" className="size-full object-cover" />
             <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
               <Button type="button" size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
                 <Camera className="size-4" /> Thay ảnh bìa
@@ -486,7 +486,7 @@ export default function RecipeEditorPage() {
             onKeyDown={addTag}
             disabled={form.tags.length >= 10}
           />
-          <p className="text-xs text-muted-foreground">Tags aren&apos;t saved yet — not supported by the backend.</p>
+          <p className="text-xs text-muted-foreground">Tags chưa được lưu — backend chưa hỗ trợ.</p>
         </CardContent>
       </Card>
     </div>

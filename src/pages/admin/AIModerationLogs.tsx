@@ -9,18 +9,18 @@ export default function AIModerationLogs() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="AI Moderation Logs"
-        description="Review automated moderation decisions and override them when needed."
+        title="Nhật ký kiểm duyệt AI"
+        description="Xem lại các quyết định kiểm duyệt tự động và ghi đè khi cần thiết."
       />
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>AI Action</TableHead>
-                <TableHead>Confidence</TableHead>
-                <TableHead className="text-right">Override</TableHead>
+                <TableHead>Mục</TableHead>
+                <TableHead>Hành động AI</TableHead>
+                <TableHead>Độ tin cậy</TableHead>
+                <TableHead className="text-right">Ghi đè</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -33,7 +33,7 @@ export default function AIModerationLogs() {
                   <TableCell className="text-muted-foreground">{Math.round(entry.confidence * 100)}%</TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="sm">
-                      Override
+                      Ghi đè
                     </Button>
                   </TableCell>
                 </TableRow>

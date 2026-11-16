@@ -28,6 +28,7 @@ export * from "./supplierApi";
 export * from "./receiptApi";
 export * from "./shippingApi";
 export * from "./addressApi";
+export * from "./quoteApi";
 
 export interface NavigationItem {
   label: string;
@@ -35,6 +36,8 @@ export interface NavigationItem {
   icon: ComponentType<{ className?: string }>;
   roles: UserRole[];
   end?: boolean;
+  /** Group heading this item renders under in roles that use a grouped sidebar. */
+  section?: string;
 }
 
 export interface DashboardStat {

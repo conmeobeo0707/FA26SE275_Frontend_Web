@@ -13,17 +13,17 @@ const STATUS_VARIANT = {
 export default function StoreManagement() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Store / Vendor Management" description="Review and manage vendor accounts." />
+      <PageHeader title="Quản lý cửa hàng / nhà cung cấp" description="Xem lại và quản lý tài khoản nhà cung cấp." />
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Store</TableHead>
+                <TableHead>Cửa hàng</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Products</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Joined</TableHead>
+                <TableHead>Sản phẩm</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Ngày tham gia</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

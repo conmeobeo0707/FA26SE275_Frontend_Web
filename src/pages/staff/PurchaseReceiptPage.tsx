@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { DatePicker } from "@/components/common/DatePicker";
+import { DateTimePicker } from "@/components/common/DateTimePicker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { productApiService } from "@/services/productApiService";
 import { stockInService } from "@/services/stockInService";
 import { supplierApiService } from "@/services/supplierApiService";
+import { formatDateTime } from "@/lib/format";
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockInDetail, ApiStockInNote, ApiSupplier, ApiNoteStatus, StockInItemRequest } from "@/types";
 
 const PAGE_SIZE = 10;
 const formatVND = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
-const formatDate = (value: string) => new Date(value).toLocaleString("vi-VN");
-function minimumReceiptDateTime() {
+/** "Now", rounded up to the next whole minute — used as the default receipt date/time and as the upper bound (receipt date can be any time in the past, just not in the future). */
+function currentReceiptDateTime() {
   const date = new Date();
   if (date.getSeconds() > 0 || date.getMilliseconds() > 0) date.setMinutes(date.getMinutes() + 1);
   date.setSeconds(0, 0);
@@ -40,9 +47,18 @@ interface DraftRow {
 const EMPTY_ROW: DraftRow = { productId: "", unitId: "", quantity: "", unitPrice: "", expiryDate: "" };
 const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ xử lý", COMPLETED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
 const STATUS_CLASS: Record<ApiNoteStatus, string> = {
-  PENDING: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  COMPLETED: "bg-green-500/10 text-green-600 border border-green-500/30",
-  CANCELLED: "bg-red-500/10 text-red-600 border border-red-500/30",
+  PENDING: STATUS_TONE_CLASS.warning,
+  COMPLETED: STATUS_TONE_CLASS.success,
+  CANCELLED: STATUS_TONE_CLASS.danger,
+};
+
+type SortField = "totalAmount" | "paidAmount" | "debtAmount" | "receiptDate";
+
+const SORT_ACCESSOR: Record<SortField, (n: ApiStockInNote) => number> = {
+  totalAmount: (n) => n.totalAmount,
+  paidAmount: (n) => n.paidAmount,
+  debtAmount: (n) => n.debtAmount,
+  receiptDate: (n) => new Date(n.receiptDate).getTime(),
 };
 
 export default function PurchaseReceiptPage() {
@@ -67,11 +83,29 @@ export default function PurchaseReceiptPage() {
   const [paidAmount, setPaidAmount] = useState("0");
   const [noteText, setNoteText] = useState("");
   const [rows, setRows] = useState<DraftRow[]>([{ ...EMPTY_ROW }]);
-  const minimumReceiptDate = minimumReceiptDateTime();
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const maxReceiptDate = currentReceiptDateTime();
 
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.supplierId, supplier.supplierName])), [suppliers]);
   const productById = useMemo(() => new Map(products.map((product) => [product.productId, product])), [products]);
   const totalAmount = rows.reduce((total, row) => total + (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0), 0);
+
+  const sortedNotes = useMemo(() => {
+    if (!sortField) return notes;
+    const accessor = SORT_ACCESSOR[sortField];
+    const sorted = [...notes].sort((a, b) => accessor(a) - accessor(b));
+    return sortDir === "asc" ? sorted : sorted.reverse();
+  }, [notes, sortField, sortDir]);
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field);
+      setSortDir("asc");
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    }
+  }
 
   const loadNotes = useCallback(async () => {
     setIsLoading(true);
@@ -102,7 +136,7 @@ export default function PurchaseReceiptPage() {
   function resetForm() {
     setEditingId(null);
     setSupplierId(suppliers[0]?.supplierId ?? "");
-    setReceiptDate(minimumReceiptDateTime());
+    setReceiptDate(currentReceiptDateTime());
     setPaidAmount("0");
     setNoteText("");
     setRows([{ ...EMPTY_ROW }]);
@@ -156,14 +190,14 @@ export default function PurchaseReceiptPage() {
   }
 
   async function saveNote() {
-    const minimumReceiptTime = new Date(minimumReceiptDateTime()).getTime();
+    const nowTime = Date.now();
     const selectedReceiptTime = receiptDate ? new Date(receiptDate).getTime() : Number.NaN;
     if (!supplierId) {
       setFormError("Vui lòng chọn nhà cung cấp.");
       return;
     }
-    if (!receiptDate || !Number.isFinite(selectedReceiptTime) || (!editingId && selectedReceiptTime < minimumReceiptTime)) {
-      setFormError("Ngày nhập phải từ thời điểm hiện tại trở đi.");
+    if (!receiptDate || !Number.isFinite(selectedReceiptTime) || selectedReceiptTime > nowTime) {
+      setFormError("Ngày nhập không được ở tương lai.");
       return;
     }
     const today = localDateToday();
@@ -223,40 +257,47 @@ export default function PurchaseReceiptPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Phiếu nhập hàng</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Phiếu nhập hàng</h1>
+
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={status} onValueChange={(value) => { setStatus(value as ApiNoteStatus | "ALL"); setPage(0); }}>
+          <TabsList className="h-auto flex-wrap">
+            {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((tab) => (
+              <TabsTrigger key={tab} value={tab}>
+                {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <Button onClick={() => { resetForm(); setError(null); setFormError(null); setDialogOpen(true); }} disabled={!suppliers.length || !products.length}>
           <Plus className="size-4" /> Tạo phiếu nhập
         </Button>
       </div>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
-      <div className="flex flex-wrap gap-2">
-        {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((tab) => (
-          <Button key={tab} variant={status === tab ? "default" : "outline"} size="sm" onClick={() => { setStatus(tab); setPage(0); }}>
-            {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
-          </Button>
-        ))}
-      </div>
-
       <Card><CardContent className="p-0">
         <Table>
           <TableHeader><TableRow>
-            <TableHead>Mã phiếu</TableHead><TableHead>Nhà cung cấp</TableHead><TableHead>Tổng tiền</TableHead>
-            <TableHead>Đã trả</TableHead><TableHead>Còn nợ</TableHead><TableHead>Trạng thái</TableHead><TableHead>Ngày nhập</TableHead><TableHead className="text-right">Thao tác</TableHead>
+            <TableHead>Mã phiếu</TableHead><TableHead>Nhà cung cấp</TableHead>
+            <SortableTableHead label="Tổng tiền" field="totalAmount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+            <SortableTableHead label="Đã trả" field="paidAmount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+            <SortableTableHead label="Còn nợ" field="debtAmount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+            <TableHead>Trạng thái</TableHead>
+            <SortableTableHead label="Ngày nhập" field="receiptDate" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+            <TableHead className="text-right">Thao tác</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {isLoading ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Đang tải phiếu nhập…</TableCell></TableRow>
-              : notes.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Chưa có phiếu nhập</TableCell></TableRow>
-              : notes.map((stockInNote) => <TableRow key={stockInNote.noteId}>
+              : sortedNotes.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Chưa có phiếu nhập</TableCell></TableRow>
+              : sortedNotes.map((stockInNote) => <TableRow key={stockInNote.noteId}>
                 <TableCell className="font-medium">{stockInNote.code}</TableCell>
                 <TableCell>{supplierNames.get(stockInNote.supplierId) ?? stockInNote.supplierId}</TableCell>
                 <TableCell>{formatVND(stockInNote.totalAmount)}</TableCell>
                 <TableCell>{formatVND(stockInNote.paidAmount)}</TableCell>
                 <TableCell>{formatVND(stockInNote.debtAmount)}</TableCell>
                 <TableCell><Badge className={STATUS_CLASS[stockInNote.status]}>{STATUS_LABEL[stockInNote.status]}</Badge></TableCell>
-                <TableCell>{formatDate(stockInNote.receiptDate)}</TableCell>
+                <TableCell>{formatDateTime(stockInNote.receiptDate)}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" onClick={() => void viewDetails(stockInNote)}>Xem</Button>
@@ -281,7 +322,7 @@ export default function PurchaseReceiptPage() {
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-2xl overflow-y-auto">
           {detail && <>
-            <SheetHeader><SheetTitle>{detail.note.code}</SheetTitle><SheetDescription>{supplierNames.get(detail.note.supplierId) ?? detail.note.supplierId} · {formatDate(detail.note.receiptDate)}</SheetDescription></SheetHeader>
+            <SheetHeader><SheetTitle>{detail.note.code}</SheetTitle><SheetDescription>{supplierNames.get(detail.note.supplierId) ?? detail.note.supplierId} · {formatDateTime(detail.note.receiptDate)}</SheetDescription></SheetHeader>
             <div className="px-4">
               <Table><TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Số lượng</TableHead><TableHead>Đơn vị</TableHead><TableHead>Đơn giá</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
                 <TableBody>{detail.items.map((item) => <TableRow key={item.itemId}>
@@ -310,9 +351,9 @@ export default function PurchaseReceiptPage() {
                   {suppliers.map((supplier) => <SelectItem key={supplier.supplierId} value={supplier.supplierId}>{supplier.supplierName}</SelectItem>)}
                 </SelectContent></Select>
               </div>
-              <div className="grid gap-2"><Label>Ngày nhập*</Label><Input type="datetime-local" required min={editingId ? undefined : minimumReceiptDate} value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} /></div>
+              <div className="grid gap-2"><Label>Ngày nhập*</Label><DateTimePicker value={receiptDate} onChange={setReceiptDate} maxDate={new Date(maxReceiptDate)} /></div>
               <div className="grid gap-2"><Label>Số tiền đã trả</Label><Input type="number" min="0" step="0.01" value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} /></div>
-              <div className="grid gap-2"><Label>Ghi chú</Label><Input value={noteText} onChange={(event) => setNoteText(event.target.value)} /></div>
+              <div className="grid gap-2"><Label>Ghi chú</Label><Textarea className="min-h-9" value={noteText} onChange={(event) => setNoteText(event.target.value)} /></div>
             </div>
             <div className="flex items-center justify-between"><h2 className="font-medium">Sản phẩm nhập</h2><Button type="button" size="sm" variant="outline" onClick={() => setRows((current) => [...current, { ...EMPTY_ROW }])}><Plus className="size-4" /> Thêm dòng</Button></div>
             <div className="grid gap-3">
@@ -327,10 +368,10 @@ export default function PurchaseReceiptPage() {
                   </SelectContent></Select></div>
                   <div className="grid gap-1"><Label>Số lượng*</Label><Input type="number" min="0.01" step="0.01" required value={row.quantity} onChange={(event) => updateRow(index, { quantity: event.target.value })} /></div>
                   <div className="grid gap-1"><Label>Đơn giá*</Label><Input type="number" min="0.01" step="0.01" required value={row.unitPrice} onChange={(event) => updateRow(index, { unitPrice: event.target.value })} /></div>
-                  <div className="grid gap-1 sm:col-span-2"><Label>Hạn sử dụng*</Label><Input type="date" required min={localDateToday()} value={row.expiryDate} onChange={(event) => updateRow(index, { expiryDate: event.target.value })} /></div>
+                  <div className="grid gap-1 sm:col-span-2"><Label>Hạn sử dụng*</Label><DatePicker value={row.expiryDate} onChange={(value) => updateRow(index, { expiryDate: value })} minDate={new Date(localDateToday())} /></div>
                   <div className="sm:col-span-4 flex items-center justify-between text-sm text-muted-foreground">
                     <span>Thành tiền: {formatVND((Number(row.quantity) || 0) * (Number(row.unitPrice) || 0))}</span>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={rows.length === 1} aria-label="Xóa dòng"><Trash2 className="size-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={rows.length === 1} aria-label="Xóa dòng"><Trash2 className="size-4" /></Button>
                   </div>
                 </div>;
               })}

@@ -46,7 +46,7 @@ export default function CommentManagement() {
         setRepliesByParentId(replies);
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load comments. Please try again.");
+        if (!cancelled) setError("Không thể tải bình luận. Vui lòng thử lại.");
       });
 
     return () => {
@@ -64,7 +64,7 @@ export default function CommentManagement() {
       setRepliesByParentId((current) => ({ ...current, [comment.id]: reply }));
       setDrafts((current) => ({ ...current, [comment.id]: "" }));
     } catch {
-      setError("Failed to post reply. Please try again.");
+      setError("Không thể gửi phản hồi. Vui lòng thử lại.");
     } finally {
       setIsSubmitting((current) => ({ ...current, [comment.id]: false }));
     }
@@ -72,10 +72,10 @@ export default function CommentManagement() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Comment Management" description="View and reply to comments left on your recipes." />
+      <PageHeader title="Quản lý bình luận" description="Xem và phản hồi các bình luận trên công thức của bạn." />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4">
-        {comments.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
+        {comments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận nào.</p>}
         {comments.map((comment) => {
           const recipe = recipes.find((item) => item.id === comment.recipeId);
           const reply = repliesByParentId[comment.id];
@@ -84,23 +84,23 @@ export default function CommentManagement() {
               <CardContent className="space-y-3 p-4">
                 <div>
                   <p className="text-xs text-muted-foreground">{recipe?.title}</p>
-                  <p className="text-sm font-medium">{comment.user?.full_name ?? `User ${comment.userId}`}</p>
+                  <p className="text-sm font-medium">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{comment.content}</p>
                 </div>
                 {reply ? (
                   <div className="rounded-lg bg-muted p-3 text-sm">
-                    <p className="font-medium">Your reply</p>
+                    <p className="font-medium">Phản hồi của bạn</p>
                     <p className="mt-1 text-muted-foreground">{reply.content}</p>
                   </div>
                 ) : (
                   <div className="flex gap-2">
                     <Textarea
-                      placeholder="Write a reply..."
+                      placeholder="Viết phản hồi..."
                       value={drafts[comment.id] ?? ""}
                       onChange={(event) => setDrafts((current) => ({ ...current, [comment.id]: event.target.value }))}
                     />
                     <Button size="sm" disabled={isSubmitting[comment.id]} onClick={() => handleReply(comment)}>
-                      Reply
+                      Phản hồi
                     </Button>
                   </div>
                 )}

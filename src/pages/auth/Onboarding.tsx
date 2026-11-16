@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced", "professional"] as const;
 const INTEREST_OPTIONS = ["bread", "pastry", "cakes", "cookies", "sourdough", "chocolate", "glutenFree", "vegan"] as const;
@@ -53,7 +53,7 @@ export default function Onboarding() {
   });
 
   if (!user || user.onboardingCompleted !== false) {
-    return <Navigate to={ROUTES.dashboard} replace />;
+    return <Navigate to={user ? dashboardPathForRole(user.role) : ROUTES.dashboard} replace />;
   }
 
   function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
@@ -73,8 +73,8 @@ export default function Onboarding() {
   async function finish(payload: Parameters<typeof completeOnboarding>[0]) {
     setFormError(null);
     try {
-      await completeOnboarding(payload);
-      navigate(ROUTES.dashboard, { replace: true });
+      const updatedUser = await completeOnboarding(payload);
+      navigate(dashboardPathForRole(updatedUser.role), { replace: true });
     } catch {
       setFormError("errors.saveFailed");
     }

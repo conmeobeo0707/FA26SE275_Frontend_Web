@@ -11,21 +11,19 @@ async function upload(path: string, file: File): Promise<Media> {
 }
 
 export const mediaService = {
-  async uploadImage(file: File): Promise<Media> {
+  // `POST /api/v1/media/images` takes a repeatable multipart field `files` and returns `Media[]`
+  // (changed from a single `file` -> `Media`). Videos are still a single `file` -> `Media`.
+  async uploadImages(files: File[]): Promise<Media[]> {
     const formData = new FormData();
-    // The backend image endpoint accepts a list under the `files` part,
-    // even when the user uploads only one image.
-    formData.append("files", file);
-    const res = await api.post<ApiEnvelope<Media[]>>(
-      "/api/v1/media/images",
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } },
-    );
-    const uploadedMedia = res.data.data?.[0];
-    if (!uploadedMedia) {
-      throw new Error("The image upload response did not contain an uploaded image.");
-    }
-    return uploadedMedia;
+    files.forEach((file) => formData.append("files", file));
+    const res = await api.post<ApiEnvelope<Media[]>>("/api/v1/media/images", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data.data;
+  },
+
+  async uploadImage(file: File): Promise<Media> {
+    return upload("/api/v1/media/images", file);
   },
 
   async uploadVideo(file: File): Promise<Media> {

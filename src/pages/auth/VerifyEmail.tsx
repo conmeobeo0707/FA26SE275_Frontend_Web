@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { CheckCircle2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { IconCircle } from "@/components/common/IconCircle";
 import { OtpInput } from "@/components/common/OtpInput";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
@@ -112,9 +113,7 @@ export default function VerifyEmail() {
   return (
     <Card>
       <CardHeader className="items-center text-center">
-        <div className="mb-2 flex size-12 items-center justify-center justify-self-center rounded-full bg-muted text-primary">
-          <Mail className="size-6" aria-hidden="true" />
-        </div>
+        <IconCircle icon={Mail} size="lg" tone="mutedPrimary" className="mb-2 justify-self-center" />
         <CardTitle>{t("verify.title")}</CardTitle>
         <CardDescription>{t("verify.description", { email: maskEmail(pending?.email ?? "") })}</CardDescription>
       </CardHeader>

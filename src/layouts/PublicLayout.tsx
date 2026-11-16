@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 export function PublicLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { t } = useTranslation();
 
   return (
@@ -19,7 +19,7 @@ export function PublicLayout() {
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
               <Button asChild>
-                <Link to={ROUTES.dashboard}>{t("nav.dashboard")}</Link>
+                <Link to={user ? dashboardPathForRole(user.role) : ROUTES.dashboard}>{t("nav.dashboard")}</Link>
               </Button>
             ) : (
               <>

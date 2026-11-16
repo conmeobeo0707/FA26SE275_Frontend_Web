@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES } from "@/config/routes";
+import { ROUTES, dashboardPathForRole } from "@/config/routes";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const createLoginSchema = (t: TFunction<"auth">) =>
@@ -44,12 +44,11 @@ function writeRememberedEmail(email: string | null): void {
 
 export default function Login() {
   const { t } = useTranslation("auth");
-  const { login, loginWithGoogle } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const loginSchema = useMemo(() => createLoginSchema(t), [t]);
 
@@ -61,29 +60,16 @@ export default function Login() {
     })(),
   });
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? ROUTES.dashboard;
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
 
   async function onSubmit(values: LoginFormValues) {
     setFormError(null);
     try {
-      await login(values);
+      const loggedInUser = await login(values);
       writeRememberedEmail(values.rememberMe ? values.email : null);
-      navigate(from ?? ROUTES.dashboard, { replace: true });
+      navigate(from ?? dashboardPathForRole(loggedInUser.role), { replace: true });
     } catch (error) {
       setFormError(getAuthErrorMessage(error, t, "errors.loginFailed"));
-    }
-  }
-
-  async function onGoogleLogin() {
-    setFormError(null);
-    setIsGoogleLoading(true);
-    try {
-      await loginWithGoogle();
-      navigate(from, { replace: true });
-    } catch (error) {
-      setFormError(getAuthErrorMessage(error, t, "errors.googleFailed"));
-    } finally {
-      setIsGoogleLoading(false);
     }
   }
 
@@ -174,40 +160,6 @@ export default function Login() {
             </Button>
           </form>
         </Form>
-
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <div className="h-px flex-1 bg-border" />
-          <span>{t("login.or")}</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={onGoogleLogin}
-          disabled={isGoogleLoading || form.formState.isSubmitting}
-        >
-          <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.86c2.26-2.08 3.59-5.15 3.59-8.8Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.86-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56V6.63H1.29a12 12 0 0 0 0 10.74l3.98-3.09Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.75c1.76 0 3.35.61 4.6 1.8l3.42-3.42C17.94 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.63l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75Z"
-            />
-          </svg>
-          {isGoogleLoading ? t("login.googleConnecting") : t("login.google")}
-        </Button>
 
         <p className="text-center text-sm text-muted-foreground">
           {t("login.noAccount")}{" "}

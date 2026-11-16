@@ -39,7 +39,6 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<User>;
-  loginWithGoogle: () => Promise<User>;
   register: (payload: RegisterPayload) => Promise<PendingVerification>;
   verifyEmail: (code: string) => Promise<void>;
   resendVerificationCode: () => Promise<PendingVerification>;

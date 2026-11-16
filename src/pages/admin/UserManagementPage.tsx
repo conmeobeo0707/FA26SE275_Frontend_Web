@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
+import { formatDate } from "@/lib/format"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -65,27 +67,26 @@ interface User {
 }
 
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: "Admin",
-  MANAGER: "Manager",
-  STAFF: "Staff",
-  BAKER_STAFF: "BakerStaff",
+  ADMIN: "Quản trị viên",
+  MANAGER: "Quản lý",
+  STAFF: "Nhân viên",
+  BAKER_STAFF: "Thợ làm bánh",
   CUSTOMER: "Khách hàng",
 }
 
 const ROLE_BADGE_CLASS: Record<UserRole, string> = {
-  ADMIN: "bg-red-500/10 text-red-600 border border-red-500/30",
-  MANAGER: "bg-purple-500/10 text-purple-600 border border-purple-500/30",
-  STAFF: "bg-green-500/10 text-green-600 border border-green-500/30",
-  BAKER_STAFF: "bg-amber-500/10 text-amber-600 border border-amber-500/30",
-  CUSTOMER: "bg-blue-500/10 text-blue-600 border border-blue-500/30",
+  ADMIN: STATUS_TONE_CLASS.danger,
+  MANAGER: STATUS_TONE_CLASS.active,
+  STAFF: STATUS_TONE_CLASS.success,
+  BAKER_STAFF: STATUS_TONE_CLASS.warning,
+  CUSTOMER: STATUS_TONE_CLASS.info,
 }
 
 const STATUS_BADGE_CLASS: Record<UserStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  inactive: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  inactive: STATUS_TONE_CLASS.danger,
 }
 
 // ─── MOCK DATA ───
@@ -206,10 +207,10 @@ export default function UserManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả vai trò</SelectItem>
-            <SelectItem value="ADMIN">Admin</SelectItem>
-            <SelectItem value="MANAGER">Manager</SelectItem>
-            <SelectItem value="STAFF">Staff</SelectItem>
-            <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+            <SelectItem value="ADMIN">Quản trị viên</SelectItem>
+            <SelectItem value="MANAGER">Quản lý</SelectItem>
+            <SelectItem value="STAFF">Nhân viên</SelectItem>
+            <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
             <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
           </SelectContent>
         </Select>
@@ -234,15 +235,9 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, row) => (
-                <div key={row} className="flex gap-4">
-                  {Array.from({ length: 8 }).map((__, col) => (
-                    <Skeleton key={col} className="h-8 flex-1" />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <TableRowsSkeleton
+              columns={["avatar", "text", "text", "text", "badge", "badge", "text", "actions"]}
+            />
           ) : isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />
@@ -373,10 +368,10 @@ export default function UserManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ADMIN">Admin</SelectItem>
-                  <SelectItem value="MANAGER">Manager</SelectItem>
-                  <SelectItem value="STAFF">Staff</SelectItem>
-                  <SelectItem value="BAKER_STAFF">BakerStaff</SelectItem>
+                  <SelectItem value="ADMIN">Quản trị viên</SelectItem>
+                  <SelectItem value="MANAGER">Quản lý</SelectItem>
+                  <SelectItem value="STAFF">Nhân viên</SelectItem>
+                  <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
                   <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
                 </SelectContent>
               </Select>

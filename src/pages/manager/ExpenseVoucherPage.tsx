@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { parseIsoWeekValue, toIsoWeekValue, WeekPicker } from "@/components/common/WeekPicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -37,8 +39,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Table,
@@ -48,18 +50,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { getApiErrorMessage } from "@/lib/apiError"
+import { formatDate, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
-import type { ApiExpenseCategory, ApiExpenseVoucher } from "@/types"
+import type { ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // The backend's expense voucher has only two states — ACTIVE (every voucher
 // is recorded as active the moment it's created, there's no draft/approval
 // step) and CANCELLED. The old mock's draft→approve workflow doesn't exist
 // on the server, so it's dropped rather than faked.
 type VoucherStatus = "active" | "cancelled"
-
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
-const formatDate = (s: string) => new Date(s).toLocaleDateString("vi-VN")
 const toUiStatus = (status: ApiExpenseVoucher["status"]): VoucherStatus => (status === "CANCELLED" ? "cancelled" : "active")
 
 const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
@@ -68,16 +70,42 @@ const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
   { value: "cancelled", label: "Đã hủy" },
 ]
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
-  active: "bg-green-500/10 text-green-600 border border-green-500/30",
-  cancelled: "bg-red-500/10 text-red-600 border border-red-500/30",
+  active: STATUS_TONE_CLASS.success,
+  cancelled: STATUS_TONE_CLASS.danger,
 }
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   active: "Hoạt động",
   cancelled: "Đã hủy",
 }
 
+const CATEGORY_TYPE_LABEL: Record<ExpenseCategoryType, string> = {
+  SALARY: "Lương",
+  RENT: "Thuê mặt bằng",
+  MARKETING: "Marketing",
+  SHIPPING: "Vận chuyển",
+  UTILITY: "Tiện ích",
+  OTHER: "Khác",
+}
+
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 const YEARS = [2025, 2026]
+const CATEGORY_NAME_MAX = 150
+const CANCEL_REASON_MAX = 500
+
+type FilterMode = "year" | "month" | "week"
+
+const pad2 = (n: number) => String(n).padStart(2, "0")
+
+/** `"yyyy-MM"` keys for every month `report-detail` needs to cover `[from, toExclusive)`. */
+function monthKeysInRange(from: Date, toExclusive: Date): string[] {
+  const keys: string[] = []
+  const cur = new Date(from.getFullYear(), from.getMonth(), 1)
+  while (cur < toExclusive) {
+    keys.push(`${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}`)
+    cur.setMonth(cur.getMonth() + 1)
+  }
+  return keys
+}
 
 interface VoucherFormState {
   categoryId: string
@@ -87,12 +115,29 @@ interface VoucherFormState {
 
 const EMPTY_FORM: VoucherFormState = { categoryId: "", amount: "", description: "" }
 
+interface CategoryFormState {
+  name: string
+  type: ExpenseCategoryType
+}
+
+const EMPTY_CATEGORY_FORM: CategoryFormState = { name: "", type: "OTHER" }
+
+type SortField = "amount" | "createdAt"
+
+const SORT_ACCESSOR: Record<SortField, (v: ApiExpenseVoucher) => number> = {
+  amount: (v) => v.amount,
+  createdAt: (v) => new Date(v.createdAt).getTime(),
+}
+
 export default function ExpenseVoucherPage() {
+  const [filterMode, setFilterMode] = useState<FilterMode>("year")
   const [month, setMonth] = useState(new Date().getMonth() + 1)
   const [year, setYear] = useState(new Date().getFullYear())
+  const [weekValue, setWeekValue] = useState(() => toIsoWeekValue(new Date()))
   const [statusTab, setStatusTab] = useState<VoucherStatus | "all">("all")
 
   const [categories, setCategories] = useState<ApiExpenseCategory[]>([])
+  const [categoriesError, setCategoriesError] = useState<string | null>(null)
   const [vouchers, setVouchers] = useState<ApiExpenseVoucher[]>([])
   const [totalApproved, setTotalApproved] = useState(0)
   const [totalsByCategory, setTotalsByCategory] = useState<{ name: string; total: number }[]>([])
@@ -105,29 +150,73 @@ export default function ExpenseVoucherPage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const [cancelTarget, setCancelTarget] = useState<ApiExpenseVoucher | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
   const [viewTarget, setViewTarget] = useState<ApiExpenseVoucher | null>(null)
 
-  const monthKey = `${year}-${String(month).padStart(2, "0")}`
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<ApiExpenseCategory | null>(null)
+  const [categoryForm, setCategoryForm] = useState<CategoryFormState>(EMPTY_CATEGORY_FORM)
+  const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [isSavingCategory, setIsSavingCategory] = useState(false)
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<ApiExpenseCategory | null>(null)
+
+  function periodRange(): { from: Date; to: Date; label: string } {
+    if (filterMode === "year") {
+      return { from: new Date(year, 0, 1), to: new Date(year + 1, 0, 1), label: `năm ${year}` }
+    }
+    if (filterMode === "week") {
+      const from = parseIsoWeekValue(weekValue) ?? new Date()
+      const to = new Date(from)
+      to.setDate(to.getDate() + 7)
+      const [wy, ww] = weekValue.split("-W")
+      return { from, to, label: `tuần ${ww}/${wy}` }
+    }
+    return { from: new Date(year, month - 1, 1), to: new Date(year, month, 1), label: `T${month}` }
+  }
+
+  async function loadCategories() {
+    try {
+      setCategories(await expenseCategoryService.list())
+      setCategoriesError(null)
+    } catch (e) {
+      setCategoriesError(getApiErrorMessage(e, "Không tải được danh mục chi."))
+    }
+  }
 
   useEffect(() => {
-    expenseCategoryService.list().then(setCategories).catch(() => setCategories([]))
+    loadCategories()
   }, [])
 
   async function loadPeriod() {
     setIsLoading(true)
     setError(null)
     try {
-      const [detailPage, report] = await Promise.all([
-        expenseVoucherService.reportDetail(monthKey, undefined, { size: 200 }),
-        expenseVoucherService.report(monthKey),
-      ])
-      setVouchers(detailPage.content)
-      setTotalApproved(report.totalAmount)
-      setTotalsByCategory(
-        report.categories.map((c) => ({ name: c.categoryName, total: c.totalAmount })).filter((row) => row.total > 0),
+      const { from, to } = periodRange()
+      const pages = await Promise.all(
+        monthKeysInRange(from, to).map((key) => expenseVoucherService.reportDetail(key, undefined, { size: 200 })),
       )
+      const merged = new Map<string, ApiExpenseVoucher>()
+      pages.forEach((p) => p.content.forEach((v) => merged.set(v.id, v)))
+      const inRange = [...merged.values()].filter((v) => {
+        const createdAt = new Date(v.createdAt)
+        return createdAt >= from && createdAt < to
+      })
+      setVouchers(inRange)
+
+      const byCategory = new Map<string, number>()
+      let total = 0
+      inRange.forEach((v) => {
+        if (v.status !== "ACTIVE") return
+        total += v.amount
+        byCategory.set(v.expenseCategoryName, (byCategory.get(v.expenseCategoryName) ?? 0) + v.amount)
+      })
+      setTotalApproved(total)
+      setTotalsByCategory([...byCategory.entries()].map(([name, categoryTotal]) => ({ name, total: categoryTotal })))
     } catch {
-      setError("Failed to load expense vouchers. Please try again.")
+      setError("Không thể tải danh sách phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsLoading(false)
     }
@@ -136,12 +225,28 @@ export default function ExpenseVoucherPage() {
   useEffect(() => {
     loadPeriod()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthKey])
+  }, [filterMode, year, month, weekValue])
 
   const filteredVouchers = useMemo(
     () => (statusTab === "all" ? vouchers : vouchers.filter((v) => toUiStatus(v.status) === statusTab)),
     [vouchers, statusTab],
   )
+
+  const sortedVouchers = useMemo(() => {
+    if (!sortField) return filteredVouchers
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...filteredVouchers].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [filteredVouchers, sortField, sortDir])
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
 
   function openCreateDialog() {
     setEditingVoucher(null)
@@ -172,21 +277,70 @@ export default function ExpenseVoucherPage() {
       setDialogOpen(false)
       await loadPeriod()
     } catch {
-      setError("Failed to save expense voucher. Please try again.")
+      setError("Không thể lưu phiếu chi. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
+  }
+
+  function openCancelDialog(voucher: ApiExpenseVoucher) {
+    setCancelTarget(voucher)
+    setCancelReason("")
   }
 
   async function handleConfirmCancel() {
     if (!cancelTarget) return
     setError(null)
     try {
-      await expenseVoucherService.cancel(cancelTarget.id)
+      const reason = cancelReason.trim()
+      await expenseVoucherService.cancel(cancelTarget.id, reason ? { cancelReason: reason } : undefined)
       setCancelTarget(null)
       await loadPeriod()
     } catch {
-      setError("Failed to cancel expense voucher. Please try again.")
+      setError("Không thể hủy phiếu chi. Vui lòng thử lại.")
+    }
+  }
+
+  function openCategoryDialog(category: ApiExpenseCategory | null) {
+    setEditingCategory(category)
+    setCategoryForm(category ? { name: category.name, type: category.type } : EMPTY_CATEGORY_FORM)
+    setCategoryError(null)
+    setCategoryDialogOpen(true)
+  }
+
+  async function handleSaveCategory() {
+    const name = categoryForm.name.trim()
+    if (!name) return setCategoryError("Tên danh mục không được để trống.")
+    if (name.length > CATEGORY_NAME_MAX) return setCategoryError(`Tên danh mục tối đa ${CATEGORY_NAME_MAX} ký tự.`)
+    setIsSavingCategory(true)
+    setCategoryError(null)
+    try {
+      const payload = { name, type: categoryForm.type }
+      if (editingCategory) await expenseCategoryService.update(editingCategory.id, payload)
+      else await expenseCategoryService.create(payload)
+      setCategoryDialogOpen(false)
+      await loadCategories()
+    } catch (e) {
+      setCategoryError(getApiErrorMessage(e, "Không lưu được danh mục.", { 409: "Tên danh mục đã tồn tại." }))
+    } finally {
+      setIsSavingCategory(false)
+    }
+  }
+
+  async function handleDeleteCategory() {
+    if (!deleteCategoryTarget) return
+    setCategoriesError(null)
+    try {
+      await expenseCategoryService.remove(deleteCategoryTarget.id)
+      setDeleteCategoryTarget(null)
+      await loadCategories()
+    } catch (e) {
+      setDeleteCategoryTarget(null)
+      setCategoriesError(
+        getApiErrorMessage(e, "Không xóa được danh mục.", {
+          400: "Không thể xóa danh mục đang có phiếu chi tham chiếu.",
+        }),
+      )
     }
   }
 
@@ -194,14 +348,11 @@ export default function ExpenseVoucherPage() {
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
-          <Button onClick={openCreateDialog}>Tạo phiếu chi</Button>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
         <Card className="w-full lg:w-80">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Tổng chi T{month}: <span className="text-foreground">{formatVND(totalApproved)}</span>
+              Tổng chi {periodRange().label}: <span className="text-foreground">{formatVND(totalApproved)}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1 text-sm">
@@ -219,96 +370,172 @@ export default function ExpenseVoucherPage() {
         </Card>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-          <SelectTrigger className="w-full sm:w-32">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MONTHS.map((m) => (
-              <SelectItem key={m} value={String(m)}>Tháng {m}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-          <SelectTrigger className="w-full sm:w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {YEARS.map((y) => (
-              <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as VoucherStatus | "all")}>
-          <TabsList>
-            {STATUS_TABS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <Tabs defaultValue="vouchers">
+        <TabsList>
+          <TabsTrigger value="vouchers">Phiếu chi</TabsTrigger>
+          <TabsTrigger value="categories">Danh mục chi</TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
+        <TabsContent value="vouchers" className="mt-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Select value={filterMode} onValueChange={(v) => setFilterMode(v as FilterMode)}>
+                <SelectTrigger className="w-full sm:w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="month">Theo tháng</SelectItem>
+                  <SelectItem value="week">Theo tuần</SelectItem>
+                  <SelectItem value="year">Theo năm</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {filterMode === "month" && (
+                <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+                  <SelectTrigger className="w-full sm:w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTHS.map((m) => (
+                      <SelectItem key={m} value={String(m)}>Tháng {m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {filterMode === "week" && (
+                <WeekPicker className="sm:w-44" value={weekValue} onChange={setWeekValue} />
+              )}
+
+              {filterMode !== "week" && (
+                <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                  <SelectTrigger className="w-full sm:w-28">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {YEARS.map((y) => (
+                      <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as VoucherStatus | "all")}>
+                <TabsList>
+                  {STATUS_TABS.map((tab) => (
+                    <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
             </div>
-          ) : filteredVouchers.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Chưa có phiếu chi nào trong kỳ</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mã PC</TableHead>
-                  <TableHead>Danh mục</TableHead>
-                  <TableHead>Số tiền</TableHead>
-                  <TableHead>Mô tả</TableHead>
-                  <TableHead>TT</TableHead>
-                  <TableHead>Người tạo</TableHead>
-                  <TableHead>Ngày</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredVouchers.map((voucher) => {
-                  const status = toUiStatus(voucher.status)
-                  return (
-                    <TableRow key={voucher.id}>
-                      <TableCell className="font-medium">{voucher.code}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{voucher.expenseCategoryName}</Badge>
-                      </TableCell>
-                      <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
-                      <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.reason}</TableCell>
-                      <TableCell>
-                        <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{voucher.createdBy}</TableCell>
-                      <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
-                      <TableCell className="text-right">
-                        {status === "active" ? (
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
-                            <Button variant="ghost" size="sm" onClick={() => setCancelTarget(voucher)}>Hủy</Button>
-                          </div>
-                        ) : (
-                          <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
-                        )}
-                      </TableCell>
+            <Button onClick={openCreateDialog}>Tạo phiếu chi</Button>
+          </div>
+
+          <Card>
+            <CardContent className="p-0">
+              {isLoading ? (
+                <TableRowsSkeleton
+                  columns={["text", "badge", "text", "text", "badge", "text", "text", "actions"]}
+                  rows={4}
+                />
+              ) : filteredVouchers.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-16 text-center">
+                  <p className="text-sm text-muted-foreground">Chưa có phiếu chi nào trong kỳ</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Mã PC</TableHead>
+                      <TableHead>Danh mục</TableHead>
+                      <SortableTableHead label="Số tiền" field="amount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                      <TableHead>Mô tả</TableHead>
+                      <TableHead>TT</TableHead>
+                      <TableHead>Người tạo</TableHead>
+                      <SortableTableHead label="Ngày" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                      <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedVouchers.map((voucher) => {
+                      const status = toUiStatus(voucher.status)
+                      return (
+                        <TableRow key={voucher.id}>
+                          <TableCell className="font-medium">{voucher.code}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{voucher.expenseCategoryName}</Badge>
+                          </TableCell>
+                          <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
+                          <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.reason}</TableCell>
+                          <TableCell>
+                            <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{voucher.createdBy}</TableCell>
+                          <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
+                              {status === "active" && (
+                                <>
+                                  <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
+                                  <Button variant="ghost" size="sm" onClick={() => openCancelDialog(voucher)}>Hủy</Button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categories" className="mt-4 flex flex-col gap-4">
+          {categoriesError && <p className="text-sm text-destructive">{categoriesError}</p>}
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Quản lý danh mục chi dùng khi tạo phiếu chi.</p>
+            <Button onClick={() => openCategoryDialog(null)}>Thêm danh mục</Button>
+          </div>
+          <Card>
+            <CardContent className="p-0">
+              {categories.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-16 text-center">
+                  <p className="text-sm text-muted-foreground">Chưa có danh mục chi nào</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tên</TableHead>
+                      <TableHead>Loại</TableHead>
+                      <TableHead>Ngày tạo</TableHead>
+                      <TableHead className="text-right">Thao tác</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {categories.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{CATEGORY_TYPE_LABEL[c.type]}</Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{formatDate(c.createdAt)}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => openCategoryDialog(c)}>Sửa</Button>
+                          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleteCategoryTarget(c)}>Xóa</Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
@@ -348,11 +575,22 @@ export default function ExpenseVoucherPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hủy phiếu chi {cancelTarget?.code}?</AlertDialogTitle>
-            <AlertDialogDescription>Phiếu chi sẽ chuyển sang trạng thái đã hủy.</AlertDialogDescription>
+            <AlertDialogDescription>Phiếu chi sẽ chuyển sang trạng thái đã hủy. Lý do hủy là tùy chọn.</AlertDialogDescription>
           </AlertDialogHeader>
+          <Textarea
+            placeholder="Lý do hủy (tối đa 500 ký tự)"
+            maxLength={CANCEL_REASON_MAX}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+          />
+          <p className="text-right text-xs text-muted-foreground">
+            {cancelReason.length}/{CANCEL_REASON_MAX}
+          </p>
           <AlertDialogFooter>
             <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmCancel}>Xác nhận hủy</AlertDialogAction>
+            <Button variant="destructive" onClick={handleConfirmCancel}>
+              Xác nhận hủy
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -376,6 +614,54 @@ export default function ExpenseVoucherPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingCategory ? "Sửa danh mục chi" : "Thêm danh mục chi"}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            {categoryError && <p className="text-sm text-destructive">{categoryError}</p>}
+            <div className="grid gap-2">
+              <Label htmlFor="ec-name">Tên danh mục</Label>
+              <Input
+                id="ec-name"
+                maxLength={CATEGORY_NAME_MAX}
+                value={categoryForm.name}
+                onChange={(e) => setCategoryForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Loại</Label>
+              <Select value={categoryForm.type} onValueChange={(v) => setCategoryForm((f) => ({ ...f, type: v as ExpenseCategoryType }))}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(CATEGORY_TYPE_LABEL) as ExpenseCategoryType[]).map((t) => (
+                    <SelectItem key={t} value={t}>{CATEGORY_TYPE_LABEL[t]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={isSavingCategory} onClick={() => setCategoryDialogOpen(false)}>Đóng</Button>
+            <Button disabled={isSavingCategory} onClick={handleSaveCategory}>{isSavingCategory ? "Đang lưu…" : "Lưu"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!deleteCategoryTarget} onOpenChange={(open) => !open && setDeleteCategoryTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa danh mục “{deleteCategoryTarget?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>Thao tác này không thể hoàn tác.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Đóng</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteCategory}>Xóa</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

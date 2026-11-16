@@ -14,24 +14,24 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Settings" description="Manage your account preferences." />
+      <PageHeader title="Cài đặt" description="Quản lý tùy chọn tài khoản của bạn." />
 
       <Tabs defaultValue="account">
         <TabsList>
-          <TabsTrigger value="account">Account</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="security">Security</TabsTrigger>
+          <TabsTrigger value="account">Tài khoản</TabsTrigger>
+          <TabsTrigger value="notifications">Thông báo</TabsTrigger>
+          <TabsTrigger value="security">Bảo mật</TabsTrigger>
         </TabsList>
 
         <TabsContent value="account" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Account details</CardTitle>
-              <CardDescription>These are read-only until backend integration is wired up.</CardDescription>
+              <CardTitle className="text-base">Thông tin tài khoản</CardTitle>
+              <CardDescription>Các thông tin này chỉ xem được cho đến khi tích hợp backend hoàn tất.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Name</Label>
+                <Label>Họ và tên</Label>
                 <Input defaultValue={user.name} disabled />
               </div>
               <div className="space-y-2">
@@ -39,7 +39,7 @@ export default function Settings() {
                 <Input defaultValue={user.email} disabled />
               </div>
               <div className="space-y-2">
-                <Label>Role</Label>
+                <Label>Vai trò</Label>
                 <Input defaultValue={user.role} disabled className="capitalize" />
               </div>
             </CardContent>
@@ -49,11 +49,11 @@ export default function Settings() {
         <TabsContent value="notifications" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Notification preferences</CardTitle>
-              <CardDescription>Choose what you want to be notified about.</CardDescription>
+              <CardTitle className="text-base">Tùy chọn thông báo</CardTitle>
+              <CardDescription>Chọn những gì bạn muốn được thông báo.</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">Notification preference controls are coming soon.</p>
+              <p className="text-sm text-muted-foreground">Tính năng tùy chọn thông báo sẽ sớm ra mắt.</p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -61,15 +61,15 @@ export default function Settings() {
         <TabsContent value="security" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Security</CardTitle>
-              <CardDescription>Manage password and session settings.</CardDescription>
+              <CardTitle className="text-base">Bảo mật</CardTitle>
+              <CardDescription>Quản lý mật khẩu và cài đặt phiên đăng nhập.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">Password management will be available once real auth is connected.</p>
+              <p className="text-sm text-muted-foreground">Quản lý mật khẩu sẽ khả dụng khi xác thực thực tế được kết nối.</p>
               <Separator />
               <Button variant="destructive" onClick={logout}>
                 <LogOut className="h-4 w-4" />
-                Log out of this device
+                Đăng xuất khỏi thiết bị này
               </Button>
             </CardContent>
           </Card>

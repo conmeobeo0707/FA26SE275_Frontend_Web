@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Bell, CheckCheck, MessageCircle, Package, Star } from "lucide-react";
+import { Bell, CheckCheck, FileText, MessageCircle, Package, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
 import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
@@ -12,6 +13,7 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   ORDER: Package,
   COMMENT: MessageCircle,
   RATING: Star,
+  REQUEST_QUOTE: FileText,
 };
 
 const PAGE_SIZE = 50;
@@ -28,7 +30,7 @@ export default function Notifications() {
         if (!cancelled) setNotifications(page.content);
       })
       .catch(() => {
-        if (!cancelled) setError("Failed to load notifications. Please try again.");
+        if (!cancelled) setError("Không thể tải thông báo. Vui lòng thử lại.");
       });
     return () => {
       cancelled = true;
@@ -43,7 +45,7 @@ export default function Notifications() {
       const updated = await notificationService.markRead(notification.id);
       setNotifications((current) => current.map((item) => (item.id === updated.id ? updated : item)));
     } catch {
-      setError("Failed to mark notification as read.");
+      setError("Không thể đánh dấu thông báo đã đọc.");
     }
   }
 
@@ -52,20 +54,20 @@ export default function Notifications() {
       await notificationService.markAllRead();
       setNotifications((current) => current.map((item) => ({ ...item, read: true })));
     } catch {
-      setError("Failed to mark all notifications as read.");
+      setError("Không thể đánh dấu tất cả thông báo đã đọc.");
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Notifications"
-        description="Stay up to date with activity on your account."
+        title="Thông báo"
+        description="Cập nhật các hoạt động mới nhất trên tài khoản của bạn."
         actions={
           unreadCount > 0 ? (
             <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
               <CheckCheck className="h-4 w-4" />
-              Mark all as read
+              Đánh dấu tất cả đã đọc
             </Button>
           ) : undefined
         }
@@ -74,10 +76,10 @@ export default function Notifications() {
       <Card>
         <CardContent className="divide-y p-0">
           {notifications.length === 0 && (
-            <p className="p-4 text-sm text-muted-foreground">No notifications yet.</p>
+            <p className="p-4 text-sm text-muted-foreground">Chưa có thông báo nào.</p>
           )}
           {notifications.map((notification) => {
-            const Icon = ICONS[notification.refType];
+            const Icon = ICONS[notification.refType] ?? Bell;
             return (
               <button
                 key={notification.id}
@@ -88,15 +90,13 @@ export default function Notifications() {
                   !notification.read && "bg-primary/5",
                 )}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
+                <IconCircle icon={Icon} size="sm" tone="muted" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{notification.title}</p>
                     {!notification.read && (
-                      <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                        New
+                      <Badge variant="secondary" className="h-4 px-1.5 text-xs">
+                        Mới
                       </Badge>
                     )}
                   </div>

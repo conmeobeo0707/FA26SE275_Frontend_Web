@@ -13,3 +13,36 @@ export interface ApiSupplier {
   address: string | null;
   createdAt: string;
 }
+
+// --- Supplier payments (`/api/suppliers/{supplierId}/payments`) ---
+
+export interface SupplierPaymentAllocationRequest {
+  stockInNoteId: string;
+  amount: number;
+}
+
+export interface SupplierPaymentCreateRequest {
+  amount: number;
+  details: SupplierPaymentAllocationRequest[];
+}
+
+export interface ApiSupplierPayment {
+  id: string;
+  code: string;
+  supplierId: string;
+  amount: number;
+  createdAt: string;
+  createdBy: string;
+}
+
+export interface ApiSupplierPaymentAllocation {
+  id: string;
+  stockInNoteId: string;
+  stockInNoteCode: string;
+  amount: number;
+}
+
+export interface ApiSupplierPaymentDetail {
+  payment: ApiSupplierPayment;
+  details: ApiSupplierPaymentAllocation[];
+}

@@ -17,7 +17,7 @@ export function AdminDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-base">Recent reports</CardTitle>
+            <CardTitle className="text-base">Báo cáo gần đây</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {recentReports.map((report) => (
@@ -34,7 +34,7 @@ export function AdminDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent users</CardTitle>
+            <CardTitle className="text-base">Tài khoản gần đây</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {recentUsers.map((user) => (
@@ -54,7 +54,7 @@ export function AdminDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">AI moderation overview</CardTitle>
+          <CardTitle className="text-base">Tổng quan kiểm duyệt AI</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {aiModerationOverview.map((entry) => (
@@ -63,7 +63,7 @@ export function AdminDashboard() {
                 <p className="truncate text-sm font-medium">{entry.item}</p>
                 <p className="text-xs text-muted-foreground">{entry.action}</p>
               </div>
-              <Badge variant="outline">{Math.round(entry.confidence * 100)}% confidence</Badge>
+              <Badge variant="outline">Độ tin cậy {Math.round(entry.confidence * 100)}%</Badge>
             </div>
           ))}
         </CardContent>

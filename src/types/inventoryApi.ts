@@ -71,52 +71,6 @@ export interface ApiStockLot {
   createdAt: string;
 }
 
-export interface ApiStockTransaction {
-  id: string;
-  stockLotId: string;
-  productId: string;
-  transactionType: ApiStockTransactionType;
-  quantityChange: number;
-  balanceAfter: number;
-  refType: ApiStockTransactionRefType;
-  refId: string;
-  createdBy: string | null;
-  createdAt: string;
-}
-
-// --- Supplier payments ---
-
-export interface SupplierPaymentAllocationRequest {
-  stockInNoteId: string;
-  amount: number;
-}
-
-export interface SupplierPaymentCreateRequest {
-  amount: number;
-  details: SupplierPaymentAllocationRequest[];
-}
-
-export interface ApiSupplierPayment {
-  id: string;
-  code: string;
-  supplierId: string;
-  amount: number;
-  createdAt: string;
-  createdBy: string | null;
-}
-
-export interface ApiSupplierPaymentAllocation {
-  id: string;
-  stockInNoteId: string;
-  stockInNoteCode: string | null;
-  amount: number;
-}
-
-export interface ApiSupplierPaymentDetail {
-  payment: ApiSupplierPayment;
-  details: ApiSupplierPaymentAllocation[];
-}
-
 // --- Stock in ---
 
 export interface StockInItemRequest {

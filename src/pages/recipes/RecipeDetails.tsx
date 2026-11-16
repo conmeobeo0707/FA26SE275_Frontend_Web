@@ -12,6 +12,7 @@ import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { recipeCommentService } from "@/services/recipeCommentService";
 import { recipeRatingService } from "@/services/recipeRatingService";
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters";
+import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import { ROUTES } from "@/config/routes";
 import type { ApiRecipe, ApiRecipeComment } from "@/types";
 
@@ -74,10 +75,26 @@ export default function RecipeDetails() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-8 w-1/2" />
-        <Skeleton className="h-24 w-full" />
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-64 w-full rounded-xl sm:h-80" />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-7 w-64" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+            <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+            <Skeleton className="mt-2 h-4 w-2/3 max-w-2xl" />
+            <div className="mt-3 flex items-center gap-4">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Skeleton className="h-9 w-24" />
+            <Skeleton className="h-9 w-24" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -85,9 +102,9 @@ export default function RecipeDetails() {
   if (notFound || !recipe) {
     return (
       <div className="py-16 text-center">
-        <p className="text-sm text-muted-foreground">Recipe not found.</p>
+        <p className="text-sm text-muted-foreground">Không tìm thấy công thức.</p>
         <Button asChild variant="link">
-          <Link to={ROUTES.recipes}>Back to recipes</Link>
+          <Link to={ROUTES.recipes}>Quay lại danh sách công thức</Link>
         </Button>
       </div>
     );
@@ -120,32 +137,32 @@ export default function RecipeDetails() {
             {durationMinutes > 0 && (
               <span className="flex items-center gap-1">
                 <Clock className="h-4 w-4" />
-                {durationMinutes} min
+                {durationMinutes} phút
               </span>
             )}
             <span className="flex items-center gap-1">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              {rating ? `${rating.average.toFixed(1)} (${rating.count} ratings)` : "No ratings yet"}
+              <Star className={`h-4 w-4 ${RATING_STAR_CLASS}`} />
+              {rating ? `${rating.average.toFixed(1)} (${rating.count} lượt đánh giá)` : "Chưa có đánh giá"}
             </span>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button variant="outline">
             <Heart className="h-4 w-4" />
-            Save
+            Lưu
           </Button>
           <Button variant="outline">
             <Flag className="h-4 w-4" />
-            Report
+            Báo cáo
           </Button>
         </div>
       </div>
 
       <Tabs defaultValue="steps">
         <TabsList>
-          <TabsTrigger value="steps">Steps</TabsTrigger>
-          <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
-          <TabsTrigger value="comments">Comments ({comments.length})</TabsTrigger>
+          <TabsTrigger value="steps">Các bước</TabsTrigger>
+          <TabsTrigger value="ingredients">Nguyên liệu</TabsTrigger>
+          <TabsTrigger value="comments">Bình luận ({comments.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="steps" className="mt-4 space-y-3">
@@ -155,7 +172,7 @@ export default function RecipeDetails() {
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
                   {step.stepNumber}
                 </span>
-                <CardTitle className="text-base">Step {step.stepNumber}</CardTitle>
+                <CardTitle className="text-base">Bước {step.stepNumber}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">{step.instruction}</p>
@@ -179,17 +196,17 @@ export default function RecipeDetails() {
         </TabsContent>
 
         <TabsContent value="comments" className="mt-4 space-y-3">
-          {comments.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
+          {comments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận nào.</p>}
           {comments.map((comment) => (
             <Card key={comment.id}>
               <CardContent className="flex gap-3 py-4">
                 <Avatar size="sm">
-                  <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "User"} />
+                  <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "Người dùng"} />
                   <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">
-                    {comment.user?.full_name ?? `User ${comment.userId}`}
+                    {comment.user?.full_name ?? `Người dùng ${comment.userId}`}
                   </p>
                   <p className="text-sm">{comment.content}</p>
                 </div>

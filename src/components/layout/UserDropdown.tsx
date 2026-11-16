@@ -52,16 +52,16 @@ export function UserDropdown() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate(ROUTES.profile)}>
           <UserIcon className="h-4 w-4" />
-          Profile
+          Hồ sơ
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate(ROUTES.settings)}>
           <Settings className="h-4 w-4" />
-          Settings
+          Cài đặt
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={handleLogout}>
           <LogOut className="h-4 w-4" />
-          Log out
+          Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
