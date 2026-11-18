@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useState, type ReactNod
 import { AUTH_FORCED_LOGOUT_EVENT } from "@/services/api";
 import { authService } from "@/services/authService";
 import { userService } from "@/services/userService";
+import { connectNotificationSocket, disconnectNotificationSocket } from "@/services/notificationSocket";
 import type {
   AuthContextValue,
   LoginCredentials,
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     setUser(cachedUser);
+    connectNotificationSocket();
     userService
       .getMe()
       .then(setUser)
@@ -35,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // getMe() failing means the session is no longer valid server-side —
         // keeping the stale cached user would let a dead/invalid role in.
         authService.logout();
+        disconnectNotificationSocket();
         setUser(null);
       })
       .finally(() => setIsLoading(false));
@@ -46,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // this just drops the user so <ProtectedRoute> redirects to /login.
     function handleForcedLogout() {
       authService.clearLocalSession();
+      disconnectNotificationSocket();
       setUser(null);
     }
     window.addEventListener(AUTH_FORCED_LOGOUT_EVENT, handleForcedLogout);
@@ -55,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (credentials: LoginCredentials) => {
     const loggedInUser = await authService.login(credentials);
     setUser(loggedInUser);
+    connectNotificationSocket();
     return loggedInUser;
   }, []);
 
@@ -70,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     authService.logout();
+    disconnectNotificationSocket();
     setUser(null);
   }, []);
 
