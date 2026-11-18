@@ -18,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Skeleton } from "@/components/ui/skeleton"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
@@ -252,11 +252,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="flex flex-col gap-2 p-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
           ) : suppliers.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">Không tìm thấy nhà cung cấp nào</div>
           ) : (

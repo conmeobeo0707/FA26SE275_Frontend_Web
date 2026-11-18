@@ -491,7 +491,7 @@ export default function ReceiptVoucherPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Người tạo</span>
-                  <span>{viewTarget.createdBy}</span>
+                  <span>{viewTarget.createdBy?.fullName ?? "—"}</span>
                 </div>
                 <p className="text-muted-foreground">{viewTarget.note ?? "—"}</p>
               </div>

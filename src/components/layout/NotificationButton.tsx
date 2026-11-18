@@ -1,20 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { notificationService } from "@/services/notificationService";
+import { useNotificationStore } from "@/stores/notificationStore";
 import { ROUTES } from "@/config/routes";
 
 export function NotificationButton() {
   const navigate = useNavigate();
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = useNotificationStore((state) => state.unreadCount);
+  const setUnreadCount = useNotificationStore((state) => state.setUnreadCount);
 
   useEffect(() => {
+    // Baseline from REST; live updates after this come from the WebSocket
+    // push in notificationSocket.ts via the store.
     notificationService
       .unreadCount()
       .then(({ unreadCount: count }) => setUnreadCount(count))
       .catch(() => setUnreadCount(0));
-  }, []);
+  }, [setUnreadCount]);
 
   return (
     <Button

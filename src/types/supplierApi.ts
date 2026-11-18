@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export interface SupplierRequest {
   supplierName: string;
   phoneNumber?: string;
@@ -32,7 +34,7 @@ export interface ApiSupplierPayment {
   supplierId: string;
   amount: number;
   createdAt: string;
-  createdBy: string;
+  createdBy: ApiActorSummary;
 }
 
 export interface ApiSupplierPaymentAllocation {

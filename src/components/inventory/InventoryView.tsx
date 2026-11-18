@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Select,
   SelectContent,
@@ -195,7 +196,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">Đang tải tồn kho…</p>
+            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "text", "text", "text", "badge", "text"]} />
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>

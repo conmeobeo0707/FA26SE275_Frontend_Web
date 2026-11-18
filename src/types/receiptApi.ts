@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export const ApiReceiptCategoryType = {
   Sale: "SALE",
   Settlement: "SETTLEMENT",
@@ -27,7 +29,8 @@ export interface ApiReceiptVoucher {
   paymentId: string | null;
   amount: number;
   note: string | null;
-  createdBy: string;
+  /** Null for system-generated vouchers (e.g. auto-created from a customer payment). */
+  createdBy: ApiActorSummary | null;
   createdAt: string;
 }
 

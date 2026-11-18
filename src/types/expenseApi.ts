@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export const ExpenseCategoryType = {
   Salary: "SALARY",
   Rent: "RENT",
@@ -36,7 +38,7 @@ export interface ApiExpenseVoucher {
   amount: number;
   reason?: string;
   status: ApiExpenseVoucherStatus;
-  createdBy: string;
+  createdBy: ApiActorSummary;
   createdAt: string;
 }
 

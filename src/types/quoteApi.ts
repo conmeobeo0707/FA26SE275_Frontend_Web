@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export const ApiRequestQuoteStatus = {
   Pending: "PENDING",
   InProgress: "IN_PROGRESS",
@@ -15,7 +17,7 @@ export interface ApiRequestQuoteSummary {
   contactName: string | null;
   status: ApiRequestQuoteStatus;
   itemCount: number;
-  handledBy: string | null;
+  handledBy: ApiActorSummary | null;
   createdAt: string;
 }
 
@@ -35,7 +37,7 @@ export interface ApiRequestQuote {
   contactName: string | null;
   content: string | null;
   status: ApiRequestQuoteStatus;
-  handledBy: string | null;
+  handledBy: ApiActorSummary | null;
   handledAt: string | null;
   rejectReason: string | null;
   resultNote: string | null;

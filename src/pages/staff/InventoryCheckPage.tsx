@@ -4,19 +4,51 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { productApiService } from "@/services/productApiService";
 import { stocktakeService } from "@/services/stocktakeService";
 import { formatDateTime } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
-import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus, CountedProduct } from "@/types";
+import type {
+  ApiProduct,
+  ApiStocktakeDetail,
+  ApiStocktakeNote,
+  ApiStocktakeStatus,
+  CountedProduct,
+} from "@/types";
 
 const PAGE_SIZE = 10;
-const STATUS_LABEL: Record<ApiStocktakeStatus, string> = { DRAFT: "Đang kiểm", COMPLETED: "Hoàn thành", CANCELLED: "Đã hủy" };
+const STATUS_LABEL: Record<ApiStocktakeStatus, string> = {
+  DRAFT: "Đang kiểm",
+  COMPLETED: "Hoàn thành",
+  CANCELLED: "Đã hủy",
+};
 const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
   DRAFT: STATUS_TONE_CLASS.info,
   COMPLETED: STATUS_TONE_CLASS.success,
@@ -33,21 +65,41 @@ export default function InventoryCheckPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [detail, setDetail] = useState<ApiStocktakeDetail | null>(null);
-  const [pendingStocktakeAction, setPendingStocktakeAction] = useState<"complete" | "cancel" | null>(null);
-  const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [pendingStocktakeAction, setPendingStocktakeAction] = useState<
+    "complete" | "cancel" | null
+  >(null);
+  const [confirmationError, setConfirmationError] = useState<string | null>(
+    null,
+  );
   const [actualValues, setActualValues] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
-  const productsById = useMemo(() => new Map(products.map((product) => [product.productId, product])), [products]);
-  const countableProducts = useMemo(() => products.filter((product) => !product.combo && product.status === "ACTIVE"), [products]);
+  const productsById = useMemo(
+    () => new Map(products.map((product) => [product.productId, product])),
+    [products],
+  );
+  const countableProducts = useMemo(
+    () =>
+      products.filter(
+        (product) => !product.combo && product.status === "ACTIVE",
+      ),
+    [products],
+  );
 
   const loadNotes = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await stocktakeService.list({ status: status === "ALL" ? undefined : status, page, size: PAGE_SIZE, sort: "createdAt,desc" });
+      const result = await stocktakeService.list({
+        status: status === "ALL" ? undefined : status,
+        page,
+        size: PAGE_SIZE,
+        sort: "createdAt,desc",
+      });
       setNotes(result.content);
       setTotalPages(result.totalPages);
     } catch {
@@ -57,35 +109,45 @@ export default function InventoryCheckPage() {
     }
   }, [page, status]);
 
-  useEffect(() => { void loadNotes(); }, [loadNotes]);
   useEffect(() => {
-    productApiService.listAll({ sort: "name,asc" })
+    void loadNotes();
+  }, [loadNotes]);
+  useEffect(() => {
+    productApiService
+      .listAll({ sort: "name,asc" })
       .then((result) => setProducts(result))
       .catch(() => setError("Không thể tải danh sách sản phẩm."));
   }, []);
 
   function openDetail(stocktakeNote: ApiStocktakeNote) {
     setError(null);
-    stocktakeService.get(stocktakeNote.noteId).then((stocktakeDetail) => {
-      setDetail(stocktakeDetail);
-      const actuals: Record<string, string> = {};
-      const reasonValues: Record<string, string> = {};
-      const noteValues: Record<string, string> = {};
-      stocktakeDetail.products.forEach((product) => product.lots.forEach((lot) => {
-        actuals[lot.itemId] = lot.actualQuantity == null ? "" : String(lot.actualQuantity);
-        reasonValues[lot.itemId] = lot.reason ?? "";
-        noteValues[lot.itemId] = lot.note ?? "";
-      }));
-      setActualValues(actuals);
-      setReasons(reasonValues);
-      setItemNotes(noteValues);
-    }).catch(() => setError("Không thể tải chi tiết phiếu kiểm kê."));
+    stocktakeService
+      .get(stocktakeNote.noteId)
+      .then((stocktakeDetail) => {
+        setDetail(stocktakeDetail);
+        const actuals: Record<string, string> = {};
+        const reasonValues: Record<string, string> = {};
+        const noteValues: Record<string, string> = {};
+        stocktakeDetail.products.forEach((product) =>
+          product.lots.forEach((lot) => {
+            actuals[lot.itemId] =
+              lot.actualQuantity == null ? "" : String(lot.actualQuantity);
+            reasonValues[lot.itemId] = lot.reason ?? "";
+            noteValues[lot.itemId] = lot.note ?? "";
+          }),
+        );
+        setActualValues(actuals);
+        setReasons(reasonValues);
+        setItemNotes(noteValues);
+      })
+      .catch(() => setError("Không thể tải chi tiết phiếu kiểm kê."));
   }
 
   function toggleProduct(productId: string, checked: boolean) {
     setSelectedProductIds((current) => {
       const next = new Set(current);
-      if (checked) next.add(productId); else next.delete(productId);
+      if (checked) next.add(productId);
+      else next.delete(productId);
       return next;
     });
   }
@@ -98,18 +160,26 @@ export default function InventoryCheckPage() {
     setIsSaving(true);
     setError(null);
     try {
-      const created = await stocktakeService.create({ productIds: [...selectedProductIds] });
+      const created = await stocktakeService.create({
+        productIds: [...selectedProductIds],
+      });
       setCreateOpen(false);
       setSelectedProductIds(new Set());
       await loadNotes();
       setDetail(created);
       const actuals: Record<string, string> = {};
-      created.products.forEach((product) => product.lots.forEach((lot) => { actuals[lot.itemId] = ""; }));
+      created.products.forEach((product) =>
+        product.lots.forEach((lot) => {
+          actuals[lot.itemId] = "";
+        }),
+      );
       setActualValues(actuals);
       setReasons({});
       setItemNotes({});
     } catch {
-      setError("Không thể tạo phiếu kiểm kê. Kiểm tra sản phẩm có lô tồn và chưa bị khóa bởi phiên khác.");
+      setError(
+        "Không thể tạo phiếu kiểm kê. Kiểm tra sản phẩm có lô tồn và chưa bị khóa bởi phiên khác.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -133,17 +203,27 @@ export default function InventoryCheckPage() {
   async function saveCounts() {
     const countRequest = buildCountRequest();
     if (!detail || !countRequest) return;
-    if (Object.values(actualValues).some((value) => value === "" || Number(value) < 0 || !Number.isFinite(Number(value)))) {
+    if (
+      Object.values(actualValues).some(
+        (value) =>
+          value === "" || Number(value) < 0 || !Number.isFinite(Number(value)),
+      )
+    ) {
       setError("Nhập số lượng thực tế không âm cho tất cả các lô.");
       return;
     }
     setIsSaving(true);
     setError(null);
     try {
-      const updated = await stocktakeService.submitCounts(detail.note.noteId, countRequest);
+      const updated = await stocktakeService.submitCounts(
+        detail.note.noteId,
+        countRequest,
+      );
       setDetail(updated);
     } catch {
-      setError("Không thể lưu số đếm. Phiếu có thể đã đổi trạng thái hoặc dữ liệu lô không hợp lệ.");
+      setError(
+        "Không thể lưu số đếm. Phiếu có thể đã đổi trạng thái hoặc dữ liệu lô không hợp lệ.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -173,7 +253,8 @@ export default function InventoryCheckPage() {
     try {
       if (action === "complete") {
         const countRequest = buildCountRequest();
-        if (countRequest) await stocktakeService.submitCounts(detail.note.noteId, countRequest);
+        if (countRequest)
+          await stocktakeService.submitCounts(detail.note.noteId, countRequest);
         const completed = await stocktakeService.complete(detail.note.noteId);
         setDetail(completed);
       } else {
@@ -183,106 +264,371 @@ export default function InventoryCheckPage() {
       setPendingStocktakeAction(null);
       await loadNotes();
     } catch {
-      setConfirmationError(action === "complete"
-        ? "Không thể hoàn tất kiểm kê. Kiểm tra số đếm, lý do chênh lệch và trạng thái tồn kho."
-        : "Không thể hủy phiếu kiểm kê.");
+      setConfirmationError(
+        action === "complete"
+          ? "Không thể hoàn tất kiểm kê. Kiểm tra số đếm, lý do chênh lệch và trạng thái tồn kho."
+          : "Không thể hủy phiếu kiểm kê.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  const allProductsSelected = countableProducts.length > 0 && selectedProductIds.size === countableProducts.length;
+  const allProductsSelected =
+    countableProducts.length > 0 &&
+    selectedProductIds.size === countableProducts.length;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Kiểm kê kho</h1>
-        <Button onClick={() => { setSelectedProductIds(new Set()); setCreateOpen(true); }}>Tạo phiên kiểm kê</Button>
+        <Button
+          onClick={() => {
+            setSelectedProductIds(new Set());
+            setCreateOpen(true);
+          }}
+        >
+          Tạo phiên kiểm kê
+        </Button>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
-        {(["ALL", "DRAFT", "COMPLETED", "CANCELLED"] as const).map((tab) => <Button key={tab} size="sm" variant={status === tab ? "default" : "outline"} onClick={() => { setStatus(tab); setPage(0); }}>
-          {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
-        </Button>)}
+        {(["ALL", "DRAFT", "COMPLETED", "CANCELLED"] as const).map((tab) => (
+          <Button
+            key={tab}
+            size="sm"
+            variant={status === tab ? "default" : "outline"}
+            onClick={() => {
+              setStatus(tab);
+              setPage(0);
+            }}
+          >
+            {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
+          </Button>
+        ))}
       </div>
 
-      <Card><CardContent className="p-0"><Table>
-        <TableHeader><TableRow><TableHead>Mã phiếu</TableHead><TableHead>Ngày tạo</TableHead><TableHead>Sản phẩm</TableHead><TableHead>Trạng thái</TableHead><TableHead className="text-right">Chi tiết</TableHead></TableRow></TableHeader>
-        <TableBody>{isLoading ? <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Đang tải phiếu kiểm kê…</TableCell></TableRow>
-          : notes.length === 0 ? <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Chưa có phiếu kiểm kê</TableCell></TableRow>
-            : notes.map((stocktakeNote) => <TableRow key={stocktakeNote.noteId}>
-              <TableCell className="font-medium">{stocktakeNote.code}</TableCell><TableCell>{formatDateTime(stocktakeNote.stocktakeDate)}</TableCell>
-              <TableCell>{stocktakeNote.status === "DRAFT" ? "Đang kiểm kê" : "—"}</TableCell>
-              <TableCell><Badge className={STATUS_CLASS[stocktakeNote.status]}>{STATUS_LABEL[stocktakeNote.status]}</Badge></TableCell>
-              <TableCell className="text-right"><Button variant="ghost" size="sm" onClick={() => openDetail(stocktakeNote)}>Xem</Button></TableCell>
-            </TableRow>)}
-        </TableBody>
-      </Table></CardContent></Card>
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <TableRowsSkeleton
+              columns={["text", "text", "text", "badge", "actions"]}
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mã phiếu</TableHead>
+                  <TableHead>Ngày tạo</TableHead>
+                  <TableHead>Sản phẩm</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Chi tiết</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {notes.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      className="py-12 text-center text-muted-foreground"
+                    >
+                      Chưa có phiếu kiểm kê
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  notes.map((stocktakeNote) => (
+                    <TableRow key={stocktakeNote.noteId}>
+                      <TableCell className="font-medium">
+                        {stocktakeNote.code}
+                      </TableCell>
+                      <TableCell>
+                        {formatDateTime(stocktakeNote.stocktakeDate)}
+                      </TableCell>
+                      <TableCell>
+                        {stocktakeNote.status === "DRAFT"
+                          ? "Đang kiểm kê"
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={STATUS_CLASS[stocktakeNote.status]}>
+                          {STATUS_LABEL[stocktakeNote.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openDetail(stocktakeNote)}
+                        >
+                          Xem
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-      {totalPages > 1 && <div className="flex items-center justify-end gap-3"><span className="text-sm text-muted-foreground">Trang {page + 1}/{totalPages}</span>
-        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Trước</Button>
-        <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((current) => current + 1)}>Sau</Button>
-      </div>}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-3">
+          <span className="text-sm text-muted-foreground">
+            Trang {page + 1}/{totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page === 0}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Trước
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page + 1 >= totalPages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Sau
+          </Button>
+        </div>
+      )}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-xl">
-          <DialogHeader><DialogTitle>Tạo phiên kiểm kê</DialogTitle><DialogDescription>Chọn sản phẩm. Hệ thống sẽ chụp danh sách lô hiện tại để nhân viên đếm.</DialogDescription></DialogHeader>
-          <div className="flex items-center gap-2 border-b pb-2"><Checkbox checked={allProductsSelected} onCheckedChange={(checked) => setSelectedProductIds(checked ? new Set(countableProducts.map((product) => product.productId)) : new Set())} /><Label>Chọn tất cả sản phẩm ({countableProducts.length})</Label></div>
-          <div className="max-h-72 overflow-y-auto">
-            {countableProducts.map((product) => <label key={product.productId} className="flex items-center gap-3 border-b py-2 text-sm">
-              <Checkbox checked={selectedProductIds.has(product.productId)} onCheckedChange={(checked) => toggleProduct(product.productId, Boolean(checked))} />
-              <span>{product.name} <span className="text-muted-foreground">· {product.sku}</span></span>
-            </label>)}
+          <DialogHeader>
+            <DialogTitle>Tạo phiên kiểm kê</DialogTitle>
+            <DialogDescription>
+              Chọn sản phẩm. Hệ thống sẽ chụp danh sách lô hiện tại để nhân viên
+              đếm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2 border-b pb-2">
+            <Checkbox
+              checked={allProductsSelected}
+              onCheckedChange={(checked) =>
+                setSelectedProductIds(
+                  checked
+                    ? new Set(
+                        countableProducts.map((product) => product.productId),
+                      )
+                    : new Set(),
+                )
+              }
+            />
+            <Label>Chọn tất cả sản phẩm ({countableProducts.length})</Label>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>Đóng</Button><Button onClick={() => void createStocktake()} disabled={isSaving}>{isSaving ? "Đang tạo…" : "Tạo phiên"}</Button></DialogFooter>
+          <div className="max-h-72 overflow-y-auto">
+            {countableProducts.map((product) => (
+              <label
+                key={product.productId}
+                className="flex items-center gap-3 border-b py-2 text-sm"
+              >
+                <Checkbox
+                  checked={selectedProductIds.has(product.productId)}
+                  onCheckedChange={(checked) =>
+                    toggleProduct(product.productId, Boolean(checked))
+                  }
+                />
+                <span>
+                  {product.name}{" "}
+                  <span className="text-muted-foreground">· {product.sku}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Đóng
+            </Button>
+            <Button onClick={() => void createStocktake()} disabled={isSaving}>
+              {isSaving ? "Đang tạo…" : "Tạo phiên"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-4xl overflow-y-auto">
-          {detail && <>
-            <SheetHeader><SheetTitle>{detail.note.code}</SheetTitle><SheetDescription>{formatDateTime(detail.note.stocktakeDate)} · {STATUS_LABEL[detail.note.status]}</SheetDescription></SheetHeader>
-            <div className="px-4">
-              {detail.products.map((productLots) => {
-                const product = productsById.get(productLots.productId);
-                const baseUnit = product?.units.find((unit) => unit.base) ?? product?.units[0];
-                return <section key={productLots.productId} className="mb-6">
-                  <h2 className="mb-2 font-semibold">{product?.name ?? productLots.productId} <span className="text-sm font-normal text-muted-foreground">({baseUnit?.unitName ?? "đơn vị cơ sở"})</span></h2>
-                  <Table><TableHeader><TableRow><TableHead>Mã lô</TableHead><TableHead>Tồn hệ thống</TableHead><TableHead>Thực tế</TableHead><TableHead>Chênh lệch</TableHead><TableHead>Lý do chênh lệch</TableHead><TableHead>Ghi chú</TableHead></TableRow></TableHeader>
-                    <TableBody>{productLots.lots.map((lot) => {
-                      const difference = actualValues[lot.itemId] === undefined || actualValues[lot.itemId] === "" ? null : Number(actualValues[lot.itemId]) - lot.systemQuantity;
-                      return <TableRow key={lot.itemId}>
-                        <TableCell className="font-mono text-xs">{lot.lotId}</TableCell><TableCell>{lot.systemQuantity}</TableCell>
-                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="w-28" type="number" min="0" step="0.01" value={actualValues[lot.itemId] ?? ""} onChange={(event) => setActualValues((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.actualQuantity}</TableCell>
-                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={reasons[lot.itemId] ?? ""} onChange={(event) => setReasons((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.reason ?? "—"}</TableCell>
-                        <TableCell>{detail.note.status === "DRAFT" ? <Input className="min-w-40" value={itemNotes[lot.itemId] ?? ""} onChange={(event) => setItemNotes((current) => ({ ...current, [lot.itemId]: event.target.value }))} /> : lot.note ?? "—"}</TableCell>
-                        <TableCell className={difference === null ? "" : difference < 0 ? TREND_TONE_CLASS.down : difference > 0 ? TREND_TONE_CLASS.up : "text-muted-foreground"}>{difference ?? "—"}</TableCell>
-                      </TableRow>;
-                    })}</TableBody>
-                  </Table>
-                </section>;
-              })}
-            </div>
-            {detail.note.status === "DRAFT" && <SheetFooter className="flex-row justify-end gap-2">
-              <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
-              <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
-              <Button onClick={requestCompleteStocktake} disabled={isSaving}>Hoàn tất kiểm kê</Button>
-            </SheetFooter>}
-          </>}
+          {detail && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{detail.note.code}</SheetTitle>
+                <SheetDescription>
+                  {formatDateTime(detail.note.stocktakeDate)} ·{" "}
+                  {STATUS_LABEL[detail.note.status]}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="px-4">
+                {detail.products.map((productLots) => {
+                  const product = productsById.get(productLots.productId);
+                  const baseUnit =
+                    product?.units.find((unit) => unit.base) ??
+                    product?.units[0];
+                  return (
+                    <section key={productLots.productId} className="mb-6">
+                      <h2 className="mb-2 font-semibold">
+                        {product?.name ?? productLots.productId}{" "}
+                        <span className="text-sm font-normal text-muted-foreground">
+                          ({baseUnit?.unitName ?? "đơn vị cơ sở"})
+                        </span>
+                      </h2>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Mã lô</TableHead>
+                            <TableHead>Tồn hệ thống</TableHead>
+                            <TableHead>Thực tế</TableHead>
+                            <TableHead>Chênh lệch</TableHead>
+                            <TableHead>Lý do chênh lệch</TableHead>
+                            <TableHead>Ghi chú</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {productLots.lots.map((lot) => {
+                            const difference =
+                              actualValues[lot.itemId] === undefined ||
+                              actualValues[lot.itemId] === ""
+                                ? null
+                                : Number(actualValues[lot.itemId]) -
+                                  lot.systemQuantity;
+                            return (
+                              <TableRow key={lot.itemId}>
+                                <TableCell className="font-mono text-xs">
+                                  {lot.lotId}
+                                </TableCell>
+                                <TableCell>{lot.systemQuantity}</TableCell>
+                                <TableCell>
+                                  {detail.note.status === "DRAFT" ? (
+                                    <Input
+                                      className="w-28"
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={actualValues[lot.itemId] ?? ""}
+                                      onChange={(event) =>
+                                        setActualValues((current) => ({
+                                          ...current,
+                                          [lot.itemId]: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  ) : (
+                                    lot.actualQuantity
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {detail.note.status === "DRAFT" ? (
+                                    <Input
+                                      className="min-w-40"
+                                      value={reasons[lot.itemId] ?? ""}
+                                      onChange={(event) =>
+                                        setReasons((current) => ({
+                                          ...current,
+                                          [lot.itemId]: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  ) : (
+                                    (lot.reason ?? "—")
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {detail.note.status === "DRAFT" ? (
+                                    <Input
+                                      className="min-w-40"
+                                      value={itemNotes[lot.itemId] ?? ""}
+                                      onChange={(event) =>
+                                        setItemNotes((current) => ({
+                                          ...current,
+                                          [lot.itemId]: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  ) : (
+                                    (lot.note ?? "—")
+                                  )}
+                                </TableCell>
+                                <TableCell
+                                  className={
+                                    difference === null
+                                      ? ""
+                                      : difference < 0
+                                        ? TREND_TONE_CLASS.down
+                                        : difference > 0
+                                          ? TREND_TONE_CLASS.up
+                                          : "text-muted-foreground"
+                                  }
+                                >
+                                  {difference ?? "—"}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </section>
+                  );
+                })}
+              </div>
+              {detail.note.status === "DRAFT" && (
+                <SheetFooter className="flex-row justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => void saveCounts()}
+                    disabled={isSaving}
+                  >
+                    Lưu số đếm
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={requestCancelStocktake}
+                    disabled={isSaving}
+                  >
+                    Hủy phiếu
+                  </Button>
+                  <Button
+                    onClick={requestCompleteStocktake}
+                    disabled={isSaving}
+                  >
+                    Hoàn tất kiểm kê
+                  </Button>
+                </SheetFooter>
+              )}
+            </>
+          )}
         </SheetContent>
       </Sheet>
       <ConfirmationDialog
         open={pendingStocktakeAction !== null}
-        title={pendingStocktakeAction === "complete" ? "Hoàn tất kiểm kê?" : "Hủy phiên kiểm kê?"}
-        description={pendingStocktakeAction === "complete"
-          ? `Xác nhận hoàn tất phiên ${detail?.note.code ?? ""}. Hệ thống sẽ áp dụng chênh lệch số đếm vào tồn kho.`
-          : `Xác nhận hủy phiên ${detail?.note.code ?? ""}. Phiếu đã hủy sẽ không thể hoàn tất.`}
-        confirmLabel={pendingStocktakeAction === "complete" ? "Hoàn tất kiểm kê" : "Hủy phiên"}
+        title={
+          pendingStocktakeAction === "complete"
+            ? "Hoàn tất kiểm kê?"
+            : "Hủy phiên kiểm kê?"
+        }
+        description={
+          pendingStocktakeAction === "complete"
+            ? `Xác nhận hoàn tất phiên ${detail?.note.code ?? ""}. Hệ thống sẽ áp dụng chênh lệch số đếm vào tồn kho.`
+            : `Xác nhận hủy phiên ${detail?.note.code ?? ""}. Phiếu đã hủy sẽ không thể hoàn tất.`
+        }
+        confirmLabel={
+          pendingStocktakeAction === "complete"
+            ? "Hoàn tất kiểm kê"
+            : "Hủy phiên"
+        }
         destructive={pendingStocktakeAction === "cancel"}
         isLoading={isSaving}
         error={confirmationError}
-        onOpenChange={(open) => { if (!open) setPendingStocktakeAction(null); }}
+        onOpenChange={(open) => {
+          if (!open) setPendingStocktakeAction(null);
+        }}
         onConfirm={() => void confirmStocktakeAction()}
       />
     </div>

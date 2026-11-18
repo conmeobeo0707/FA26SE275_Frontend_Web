@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker, type ChevronProps, type DayPickerProps } from "react-day-picker"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { DayPicker, type ChevronProps, type DayPickerProps, type DropdownProps } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
@@ -10,14 +10,32 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  captionLayout = "dropdown",
+  fixedWeeks = true,
+  startMonth = new Date(new Date().getFullYear() - 100, 0, 1),
+  endMonth = new Date(new Date().getFullYear() + 20, 11, 31),
   components: userComponents,
+  formatters: userFormatters,
   ...props
 }: CalendarProps) {
+  const defaultFormatters = {
+    // Numeric month label ("Tháng 01") instead of the spelled-out name
+    // ("Tháng Một") — keeps every option the same width so the dropdown
+    // never truncates or resizes when switching months.
+    formatMonthDropdown: (month: Date) => `Tháng ${String(month.getMonth() + 1).padStart(2, "0")}`,
+  }
+
+  const mergedFormatters = {
+    ...defaultFormatters,
+    ...userFormatters,
+  }
   const defaultClassNames = {
     months: "relative flex flex-col sm:flex-row gap-4",
     month: "w-full",
     month_caption: "relative mx-10 mb-1 flex h-9 items-center justify-center z-20",
-    caption_label: "text-sm font-medium",
+    caption_label: "flex items-center gap-1 px-2 text-sm font-medium",
+    chevron: "shrink-0 text-muted-foreground/80",
+    dropdowns: "flex items-center gap-1.5",
     nav: "absolute top-0 flex w-full justify-between z-10",
     button_previous: cn(
       buttonVariants({ variant: "ghost", size: "icon-sm" }),
@@ -59,7 +77,41 @@ function Calendar({
       if (props.orientation === "left") {
         return <ChevronLeft size={16} strokeWidth={2} {...props} aria-hidden="true" />
       }
+      if (props.orientation === "down") {
+        return <ChevronDown size={14} strokeWidth={2} {...props} aria-hidden="true" />
+      }
       return <ChevronRight size={16} strokeWidth={2} {...props} aria-hidden="true" />
+    },
+    // Fixed width per dropdown (month vs. year) so the caption never reflows
+    // horizontally as the selected month/year changes.
+    Dropdown: ({ options, className, value, ...selectProps }: DropdownProps) => {
+      const isYear = (options?.length ?? 0) > 12
+      const selectedLabel = options?.find((option) => option.value === value)?.label
+      return (
+        <span
+          data-disabled={selectProps.disabled}
+          className={cn(
+            "relative inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-input text-sm font-medium shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
+            isYear ? "w-20" : "w-24",
+          )}
+        >
+          <select
+            className={cn("absolute inset-0 cursor-pointer opacity-0", className)}
+            value={value}
+            {...selectProps}
+          >
+            {options?.map(({ value: optionValue, label, disabled }) => (
+              <option key={optionValue} value={optionValue} disabled={disabled}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <span className="pointer-events-none flex items-center justify-center gap-1 whitespace-nowrap px-1" aria-hidden="true">
+            <span className="whitespace-nowrap">{selectedLabel}</span>
+            <ChevronDown size={14} strokeWidth={2} className="shrink-0 text-muted-foreground/80" />
+          </span>
+        </span>
+      )
     },
   }
 
@@ -71,9 +123,14 @@ function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      captionLayout={captionLayout}
+      fixedWeeks={fixedWeeks}
+      startMonth={startMonth}
+      endMonth={endMonth}
       className={cn("w-fit", className)}
       classNames={mergedClassNames}
       components={mergedComponents}
+      formatters={mergedFormatters}
       {...props}
     />
   )
