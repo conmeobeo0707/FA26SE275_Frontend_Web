@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export const ApiOrderStatus = {
   AwaitingPayment: "AWAITING_PAYMENT",
   Pending: "PENDING",
@@ -41,7 +43,7 @@ export interface ApiOrder {
   id: string;
   code: string;
   customerId: string;
-  createdBy: string;
+  createdBy: ApiActorSummary;
   status: ApiOrderStatus;
   paymentMethod: ApiOrderPaymentMethod;
   productsPrice: number;

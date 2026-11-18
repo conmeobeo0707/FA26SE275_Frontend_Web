@@ -48,6 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { productApiService } from "@/services/productApiService";
 import { stockInService } from "@/services/stockInService";
 import { supplierApiService } from "@/services/supplierApiService";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type {
@@ -303,22 +304,21 @@ export default function PurchaseReceiptPage() {
       setFormError("Vui lòng chọn nhà cung cấp.");
       return;
     }
-    // if (
-    //   !receiptDate ||
-    //   !Number.isFinite(selectedReceiptTime) ||
-    //   selectedReceiptTime > nowTime
-    // ) {
-    //   setFormError("Ngày nhập không được ở tương lai.");
-    //   return;
-    // }
-    // const today = localDateToday();
+    if (
+      receiptDate &&
+      (!Number.isFinite(selectedReceiptTime) || selectedReceiptTime > nowTime)
+    ) {
+      setFormError("Ngày nhập không được ở tương lai.");
+      return;
+    }
+    const today = localDateToday();
     if (
       rows.some(
         (row) =>
           !row.productId ||
           !row.unitId ||
           !row.expiryDate ||
-          // row.expiryDate < today ||
+          row.expiryDate < today ||
           !Number.isFinite(Number(row.quantity)) ||
           Number(row.quantity) <= 0 ||
           !Number.isFinite(Number(row.unitPrice)) ||
@@ -328,6 +328,10 @@ export default function PurchaseReceiptPage() {
       setFormError(
         "Mỗi dòng cần có sản phẩm, đơn vị, hạn sử dụng từ hôm nay trở đi, số lượng lớn hơn 0 và đơn giá lớn hơn 0.",
       );
+      return;
+    }
+    if (Number(paidAmount) > totalAmount) {
+      setFormError("Số tiền đã trả không được vượt quá tổng tiền hàng.");
       return;
     }
     const items: StockInItemRequest[] = rows.map((row) => ({
@@ -353,9 +357,12 @@ export default function PurchaseReceiptPage() {
       else await stockInService.create(payload);
       setDialogOpen(false);
       await loadNotes();
-    } catch {
+    } catch (saveError) {
       setFormError(
-        "Không thể lưu phiếu nhập. Hãy kiểm tra dữ liệu nhập và trạng thái phiếu.",
+        getApiErrorMessage(
+          saveError,
+          "Không thể lưu phiếu nhập. Hãy kiểm tra dữ liệu nhập và trạng thái phiếu.",
+        ),
       );
     } finally {
       setIsSaving(false);
@@ -698,20 +705,20 @@ export default function PurchaseReceiptPage() {
                   </SelectContent>
                 </Select>
               </div>
-              {/* <div className="grid gap-2">
-                <Label>Ngày nhập*</Label>
+              <div className="grid gap-2">
+                <Label>Ngày nhập</Label>
                 <DateTimePicker
                   value={receiptDate}
                   onChange={setReceiptDate}
                   maxDate={new Date(maxReceiptDate)}
                 />
-              </div> */}
+              </div>
               <div className="grid gap-2">
                 <Label>Số tiền đã trả</Label>
                 <Input
                   type="number"
                   min="0"
-                  step="0.01"
+                  step="1000"
                   value={paidAmount}
                   onChange={(event) => setPaidAmount(event.target.value)}
                 />
@@ -746,7 +753,7 @@ export default function PurchaseReceiptPage() {
                     key={index}
                     className="grid items-end gap-2 rounded-md border p-3 sm:grid-cols-6"
                   >
-                    <div className="grid gap-1 sm:col-span-2">
+                    <div className="grid min-w-0 gap-1 sm:col-span-2">
                       <Label>Sản phẩm*</Label>
                       <Select
                         value={row.productId}
@@ -754,7 +761,7 @@ export default function PurchaseReceiptPage() {
                           updateRow(index, { productId: value })
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder="Chọn sản phẩm" />
                         </SelectTrigger>
                         <SelectContent>
@@ -773,7 +780,7 @@ export default function PurchaseReceiptPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid min-w-0 gap-1">
                       <Label>Đơn vị*</Label>
                       <Select
                         value={row.unitId}
@@ -782,7 +789,7 @@ export default function PurchaseReceiptPage() {
                         }
                         disabled={!product}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder="Đơn vị" />
                         </SelectTrigger>
                         <SelectContent>
@@ -800,12 +807,12 @@ export default function PurchaseReceiptPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid min-w-0 gap-1">
                       <Label>Số lượng*</Label>
                       <Input
                         type="number"
-                        min="0.01"
-                        step="0.01"
+                        min="0"
+                        step="1"
                         required
                         value={row.quantity}
                         onChange={(event) =>
@@ -813,12 +820,12 @@ export default function PurchaseReceiptPage() {
                         }
                       />
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid min-w-0 gap-1">
                       <Label>Đơn giá*</Label>
                       <Input
                         type="number"
-                        min="0.01"
-                        step="0.01"
+                        min="0"
+                        step="1000"
                         required
                         value={row.unitPrice}
                         onChange={(event) =>
@@ -826,7 +833,7 @@ export default function PurchaseReceiptPage() {
                         }
                       />
                     </div>
-                    <div className="grid gap-1 sm:col-span-2">
+                    <div className="grid min-w-0 gap-1 sm:col-span-2">
                       <Label>Hạn sử dụng*</Label>
                       <DatePicker
                         value={row.expiryDate}
