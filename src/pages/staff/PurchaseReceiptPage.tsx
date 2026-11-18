@@ -6,6 +6,7 @@ import {
 } from "@/components/common/SortableTableHead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { DatePicker } from "@/components/common/DatePicker";
@@ -585,29 +586,11 @@ export default function PurchaseReceiptPage() {
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">
-            Trang {page + 1}/{totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page === 0}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-2xl overflow-y-auto">

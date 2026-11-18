@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -301,19 +302,11 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Trang {page + 1} / {totalPages}
-          </span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

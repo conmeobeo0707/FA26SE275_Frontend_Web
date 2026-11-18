@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import {
@@ -368,29 +369,11 @@ export function StockOutManagementPage() {
           </Table>
         </CardContent>
       </Card>
-      {totalPages > 1 && (
-        <div className="flex justify-end items-center gap-3">
-          <span className="text-sm">
-            Trang {page + 1}/{totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-3xl overflow-y-auto">
           {detail && (

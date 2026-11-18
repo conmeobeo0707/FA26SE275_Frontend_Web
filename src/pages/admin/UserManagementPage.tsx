@@ -5,6 +5,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -308,17 +309,11 @@ export default function UserManagementPage() {
       </Card>
 
       {!isLoading && !isError && filteredUsers.length > 0 && (
-        <div className="flex items-center justify-end gap-3">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Trang {page} / {totalPages}
-          </span>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </Button>
-        </div>
+        <DataPagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

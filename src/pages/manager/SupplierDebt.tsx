@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -341,19 +342,11 @@ export default function SupplierDebt() {
                 )}
               </div>
             ))}
-            {historyPages > 1 && (
-              <div className="flex items-center justify-end gap-2 text-sm">
-                <span className="text-muted-foreground">
-                  {historyPage + 1} / {historyPages}
-                </span>
-                <Button variant="outline" size="sm" disabled={historyPage === 0} onClick={() => setHistoryPage((p) => p - 1)}>
-                  Trước
-                </Button>
-                <Button variant="outline" size="sm" disabled={historyPage + 1 >= historyPages} onClick={() => setHistoryPage((p) => p + 1)}>
-                  Sau
-                </Button>
-              </div>
-            )}
+            <DataPagination
+              page={historyPage + 1}
+              totalPages={historyPages}
+              onPageChange={(p) => setHistoryPage(p - 1)}
+            />
           </div>
         </SheetContent>
       </Sheet>
