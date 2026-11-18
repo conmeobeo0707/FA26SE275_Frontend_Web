@@ -120,7 +120,7 @@ Base path: `/api/v1/expense-vouchers`
 | GET | `/{id}` | path `id` | `ExpenseVoucherResponse` | same | Get voucher by id |
 | GET | `` | `Pageable` (page/size/sort) | `Page<ExpenseVoucherResponse>` | same | List vouchers, paged |
 | GET | `/report` | query `month?(yyyy-MM)`, `categoryId?` | `ExpenseReportResponse{month, categoryId, totalAmount, totalVouchers, categories: ExpenseCategorySummary[]}` where `ExpenseCategorySummary{categoryId, categoryName, categoryType, totalAmount, voucherCount}` | same | Aggregated expense report |
-| GET | `/report-detail` | query `month?`, `categoryId?`, `page=0`, `size=20` | `Page<ExpenseVoucherResponse>` (sorted by createdAt desc) | same | Drill-down voucher list behind a report |
+| GET | `/report-detail` | query `month?`, `categoryId?`, `page=0`, `size=20` | `Page<{response: ExpenseVoucherResponse, staffName}>` (sorted by createdAt desc) | same | Drill-down voucher list with the creator's name |
 
 ## 9. Notification — `notification/controller/NotificationController.java`
 Base path: `/api/v1/notifications`

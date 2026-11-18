@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Banknote, ClipboardCheck, PackageCheck, Plus, Search, Truck } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import {
@@ -14,7 +15,7 @@ import {
 import { DatePicker } from "@/components/common/DatePicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
@@ -34,6 +35,14 @@ import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 
 const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
+
+function getCurrentMonthRange() {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = String(today.getMonth() + 1).padStart(2, "0")
+  const day = String(today.getDate()).padStart(2, "0")
+  return { from: `${year}-${month}-01`, to: `${year}-${month}-${day}` }
+}
 
 const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
   AWAITING_PAYMENT: "Chờ thanh toán",
@@ -65,6 +74,8 @@ const PAYMENT_METHOD_BADGE_CLASS: Record<ApiOrderPaymentMethod, string> = {
   PAYOS: STATUS_TONE_CLASS.info,
 }
 
+const ORDER_BADGE_SHAPE_CLASS = "h-7 rounded-sm px-2.5 text-sm font-semibold"
+
 /** The only forward transition `PATCH /status` accepts from each status (CANCELLED goes through `/cancel`). */
 const NEXT_ORDER_STATUS: Partial<Record<ApiOrderStatus, { next: ApiOrderStatus; label: string }>> = {
   PENDING: { next: ApiOrderStatus.Confirmed, label: "Xác nhận đơn" },
@@ -81,16 +92,42 @@ const CANCELLABLE_STATUSES: ApiOrderStatus[] = [
   ApiOrderStatus.ReadyToShip,
 ]
 
-const STATUS_TABS: { value: ApiOrderStatus | "all"; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "AWAITING_PAYMENT", label: ORDER_STATUS_LABEL.AWAITING_PAYMENT },
-  { value: "PENDING", label: ORDER_STATUS_LABEL.PENDING },
-  { value: "CONFIRMED", label: ORDER_STATUS_LABEL.CONFIRMED },
-  { value: "READY_TO_SHIP", label: ORDER_STATUS_LABEL.READY_TO_SHIP },
-  { value: "SHIPPING", label: ORDER_STATUS_LABEL.SHIPPING },
-  { value: "DELIVERED", label: ORDER_STATUS_LABEL.DELIVERED },
-  { value: "CANCELLED", label: ORDER_STATUS_LABEL.CANCELLED },
+type VisibleOrderStatus = Exclude<ApiOrderStatus, "AWAITING_PAYMENT">
+type StatusTabValue = VisibleOrderStatus | "all"
+
+const VISIBLE_ORDER_STATUSES: VisibleOrderStatus[] = [
+  ApiOrderStatus.Pending,
+  ApiOrderStatus.Confirmed,
+  ApiOrderStatus.ReadyToShip,
+  ApiOrderStatus.Shipping,
+  ApiOrderStatus.Delivered,
+  ApiOrderStatus.Cancelled,
 ]
+
+const STATUS_TABS: { value: StatusTabValue; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  ...VISIBLE_ORDER_STATUSES.map((value) => ({ value, label: ORDER_STATUS_LABEL[value] })),
+]
+
+const STATUS_TAB_COUNT_CLASS: Record<StatusTabValue, string> = {
+  all: "bg-muted text-muted-foreground",
+  PENDING: "bg-warning/10 text-warning",
+  CONFIRMED: "bg-primary/10 text-primary",
+  READY_TO_SHIP: "bg-secondary/20 text-secondary-foreground",
+  SHIPPING: "bg-accent/15 text-accent",
+  DELIVERED: "bg-success/10 text-success",
+  CANCELLED: "bg-destructive/10 text-destructive",
+}
+
+const STATUS_TAB_DOT_CLASS: Record<StatusTabValue, string> = {
+  all: "bg-muted-foreground",
+  PENDING: "bg-warning",
+  CONFIRMED: "bg-primary",
+  READY_TO_SHIP: "bg-secondary-foreground",
+  SHIPPING: "bg-accent",
+  DELIVERED: "bg-success",
+  CANCELLED: "bg-destructive",
+}
 
 type SortField = "total" | "createdAt"
 
@@ -111,12 +148,31 @@ const SHIPMENT_STATUS_LABEL: Record<string, string> = {
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export function OrdersView() {
-  const [statusTab, setStatusTab] = useState<ApiOrderStatus | "all">("all")
+  const currentMonthRange = useMemo(getCurrentMonthRange, [])
+  const {
+    data: currentMonthRevenue,
+    isLoading: isCurrentMonthRevenueLoading,
+    error: currentMonthRevenueError,
+    refetch: refetchCurrentMonthRevenue,
+  } = useQuery({
+    queryKey: ["orders-current-month-revenue", currentMonthRange.from, currentMonthRange.to],
+    queryFn: () =>
+      staffOrderService.revenueReport({
+        type: "DAY",
+        from: currentMonthRange.from,
+        to: currentMonthRange.to,
+      }),
+  })
+  const [statusTab, setStatusTab] = useState<StatusTabValue>("all")
   const [paymentFilter, setPaymentFilter] = useState<ApiOrderPaymentMethod | "all">("all")
   const [page, setPage] = useState(0)
   const [orders, setOrders] = useState<ApiOrderSummary[]>([])
   const [totalElements, setTotalElements] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
+  const [statusCounts, setStatusCounts] = useState<Partial<Record<StatusTabValue, number>>>({})
+  const [isStatusCountsLoading, setIsStatusCountsLoading] = useState(true)
+  const [statusCountError, setStatusCountError] = useState<string | null>(null)
+  const statusCountRequestId = useRef(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -173,7 +229,11 @@ export function OrdersView() {
         page,
         size: PAGE_SIZE,
       })
-      setOrders(result.content)
+      setOrders(
+        statusTab === "all"
+          ? result.content.filter((order) => order.status !== ApiOrderStatus.AwaitingPayment)
+          : result.content,
+      )
       setTotalElements(result.totalElements)
       setTotalPages(result.totalPages)
     } catch (e) {
@@ -183,9 +243,44 @@ export function OrdersView() {
     }
   }, [statusTab, paymentFilter, page])
 
+  const loadStatusCounts = useCallback(async () => {
+    const requestId = ++statusCountRequestId.current
+    setIsStatusCountsLoading(true)
+    setStatusCountError(null)
+    try {
+      const counts: Partial<Record<StatusTabValue, number>> = {}
+      await Promise.all(
+        VISIBLE_ORDER_STATUSES.map(async (status) => {
+          const result = await staffOrderService.list({
+            status,
+            paymentMethod: paymentFilter === "all" ? undefined : paymentFilter,
+            page: 0,
+            size: 1,
+          })
+          counts[status] = result.totalElements
+        }),
+      )
+      counts.all = VISIBLE_ORDER_STATUSES.reduce(
+        (total, status) => total + (counts[status] ?? 0),
+        0,
+      )
+      if (requestId === statusCountRequestId.current) setStatusCounts(counts)
+    } catch (e) {
+      if (requestId === statusCountRequestId.current) {
+        setStatusCountError(getApiErrorMessage(e, "Không tải được số lượng đơn hàng theo trạng thái."))
+      }
+    } finally {
+      if (requestId === statusCountRequestId.current) setIsStatusCountsLoading(false)
+    }
+  }, [paymentFilter])
+
   useEffect(() => {
     loadOrders()
   }, [loadOrders])
+
+  useEffect(() => {
+    void loadStatusCounts()
+  }, [loadStatusCounts])
 
   const loadDetail = useCallback(async (id: string) => {
     setIsDetailLoading(true)
@@ -238,7 +333,7 @@ export function OrdersView() {
     setDetailError(null)
     try {
       await staffOrderService.updateStatus(order.id, { status: step.next })
-      await Promise.all([loadDetail(order.id), loadOrders()])
+      await Promise.all([loadDetail(order.id), loadOrders(), loadStatusCounts()])
     } catch (e) {
       setDetailError(
         getApiErrorMessage(e, "Không cập nhật được trạng thái đơn hàng.", {
@@ -259,7 +354,7 @@ export function OrdersView() {
       await staffOrderService.cancel(order.id, reason ? { reason } : undefined)
       setCancelOpen(false)
       setCancelReason("")
-      await Promise.all([loadDetail(order.id), loadOrders()])
+      await Promise.all([loadDetail(order.id), loadOrders(), loadStatusCounts()])
     } catch (e) {
       setDetailError(
         getApiErrorMessage(e, "Không hủy được đơn hàng.", {
@@ -274,31 +369,143 @@ export function OrdersView() {
 
   const nextStep = order ? NEXT_ORDER_STATUS[order.status] : undefined
   const canCancel = order ? CANCELLABLE_STATUSES.includes(order.status) : false
+  const ordersNeedingProcessing =
+    (statusCounts[ApiOrderStatus.Pending] ?? 0) +
+    (statusCounts[ApiOrderStatus.Confirmed] ?? 0) +
+    (statusCounts[ApiOrderStatus.ReadyToShip] ?? 0)
+  const displayStatusCount = (count: number) =>
+    isStatusCountsLoading ? "..." : statusCountError ? "—" : count.toLocaleString("vi-VN")
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Doanh thu tháng này</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
+              <Banknote aria-hidden="true" className="size-5 text-primary" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-primary">
+              {isCurrentMonthRevenueLoading
+                ? "..."
+                : currentMonthRevenue
+                  ? formatVND(currentMonthRevenue.totalRevenue)
+                  : "—"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Tính từ đầu tháng đến hôm nay</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-success/20 bg-success/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Đơn đã giao tháng này</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-success/10">
+              <PackageCheck aria-hidden="true" className="size-5 text-success" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-success">
+              {isCurrentMonthRevenueLoading
+                ? "..."
+                : currentMonthRevenue?.totalOrders.toLocaleString("vi-VN") ?? "—"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Đơn hoàn tất giao hàng trong tháng</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-warning/20 bg-warning/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Đơn cần xử lý</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-warning/10">
+              <ClipboardCheck aria-hidden="true" className="size-5 text-warning" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-warning">
+              {displayStatusCount(ordersNeedingProcessing)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Chờ xác nhận, đã xác nhận hoặc chờ giao</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-accent/20 bg-accent/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Đang vận chuyển</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-accent/10">
+              <Truck aria-hidden="true" className="size-5 text-accent" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-accent">
+              {displayStatusCount(statusCounts[ApiOrderStatus.Shipping] ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Đơn đang trên đường giao đến khách</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {currentMonthRevenueError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{getApiErrorMessage(currentMonthRevenueError, "Không tải được doanh thu tháng này.")}</p>
+          <Button variant="outline" size="sm" onClick={() => void refetchCurrentMonthRevenue()}>
+            Thử tải lại doanh thu
+          </Button>
+        </div>
+      )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Tabs
+        className="w-full"
         value={statusTab}
         onValueChange={(value) => {
-          setStatusTab(value as ApiOrderStatus | "all")
+          setStatusTab(value as StatusTabValue)
           setPage(0)
         }}
       >
-        <TabsList className="h-auto flex-wrap">
-          {STATUS_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <TabsList className="h-auto w-max min-w-full flex-wrap justify-start gap-2 rounded-none bg-transparent p-0">
+            {STATUS_TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className={`h-10 flex-none gap-2 rounded-none border px-3 text-base font-medium ${
+                  statusTab === tab.value
+                    ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 data-[state=active]:bg-primary/10"
+                    : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${statusTab === tab.value ? "bg-primary" : STATUS_TAB_DOT_CLASS[tab.value]}`}
+                />
+                {tab.label}
+                <span
+                  className={`inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                    statusTab === tab.value
+                      ? "border border-primary bg-primary text-primary-foreground"
+                      : STATUS_TAB_COUNT_CLASS[tab.value]
+                  }`}
+                >
+                  {isStatusCountsLoading ? "..." : statusCounts[tab.value]?.toLocaleString("vi-VN") ?? "—"}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </Tabs>
+      {statusCountError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{statusCountError}</p>
+          <Button variant="outline" size="sm" onClick={() => void loadStatusCounts()}>Tải lại số lượng</Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
@@ -377,10 +584,14 @@ export function OrdersView() {
                     <TableCell>{o.receiverName}</TableCell>
                     <TableCell>{formatVND(o.total)}</TableCell>
                     <TableCell>
-                      <Badge className={PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]}>{PAYMENT_METHOD_LABEL[o.paymentMethod]}</Badge>
+                      <Badge className={`${PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]} ${ORDER_BADGE_SHAPE_CLASS}`}>
+                        {PAYMENT_METHOD_LABEL[o.paymentMethod]}
+                      </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge className={ORDER_STATUS_BADGE_CLASS[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                      <Badge className={`${ORDER_STATUS_BADGE_CLASS[o.status]} ${ORDER_BADGE_SHAPE_CLASS}`}>
+                        {ORDER_STATUS_LABEL[o.status]}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                     <TableCell className="text-right">
@@ -422,8 +633,12 @@ export function OrdersView() {
             {order && (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className={ORDER_STATUS_BADGE_CLASS[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
-                  <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
+                  <Badge className={`${ORDER_STATUS_BADGE_CLASS[order.status]} ${ORDER_BADGE_SHAPE_CLASS}`}>
+                    {ORDER_STATUS_LABEL[order.status]}
+                  </Badge>
+                  <Badge className={`${PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]} ${ORDER_BADGE_SHAPE_CLASS}`}>
+                    {PAYMENT_METHOD_LABEL[order.paymentMethod]}
+                  </Badge>
                 </div>
 
                 <div className="rounded-lg border p-3 text-sm">
@@ -558,6 +773,7 @@ export function OrdersView() {
           setPage(0)
           setStatusTab("all")
           loadOrders()
+          loadStatusCounts()
           setSelectedId(created.id)
         }}
       />
