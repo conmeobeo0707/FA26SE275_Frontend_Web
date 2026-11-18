@@ -48,3 +48,12 @@ export interface PageParams {
   size?: number;
   sort?: string;
 }
+
+/** Lightweight actor info (`com.manhnv.capstonebakerai.user.dto.UserSummaryResponse`) embedded
+ * in place of a raw user id on fields like `createdBy`/`handledBy`/`updatedBy`. `fullName` and
+ * `avatarUrl` are null if the account was deleted or never set an avatar. */
+export interface ApiActorSummary {
+  id: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+}

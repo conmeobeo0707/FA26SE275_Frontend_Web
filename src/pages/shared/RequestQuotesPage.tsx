@@ -152,7 +152,7 @@ export default function RequestQuotesPage() {
     return sortDir === "asc" ? sorted : sorted.reverse()
   }, [rows, sortField, sortDir])
 
-  const isHandler = !!quote && !!user && quote.handledBy === user.id
+  const isHandler = !!quote && !!user && quote.handledBy?.id === user.id
   /** Mirrors the backend rule so the button is disabled instead of producing a 403. */
   const canActOnInProgress = isManager || isHandler
 
@@ -279,7 +279,7 @@ export default function RequestQuotesPage() {
                       <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {r.handledBy ? (r.handledBy === user?.id ? "Bạn" : "Nhân viên khác") : "—"}
+                      {r.handledBy ? (r.handledBy.id === user?.id ? "Bạn" : r.handledBy.fullName ?? "Nhân viên khác") : "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
                     <TableCell className="text-right">
@@ -352,7 +352,7 @@ export default function RequestQuotesPage() {
 
                 {quote.handledAt && (
                   <p className="text-sm text-muted-foreground">
-                    {quote.handledBy === user?.id ? "Bạn" : "Nhân viên khác"} nhận lúc {formatDateTime(quote.handledAt)}
+                    {quote.handledBy?.id === user?.id ? "Bạn" : quote.handledBy?.fullName ?? "Nhân viên khác"} nhận lúc {formatDateTime(quote.handledAt)}
                   </p>
                 )}
                 {quote.resultNote && <p className="text-sm text-muted-foreground italic">Ghi chú: {quote.resultNote}</p>}

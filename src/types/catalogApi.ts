@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export interface ApiProductCategory {
   productCategoryId: string;
   categoryName: string;
@@ -77,7 +79,7 @@ export interface ProductUpsertRequest {
 export interface UnitPriceHistory {
   unitHistoryId: string;
   unitId: string;
-  updatedBy: string;
+  updatedBy: ApiActorSummary | null;
   sellingPrice: number;
   createdAt: string;
 }

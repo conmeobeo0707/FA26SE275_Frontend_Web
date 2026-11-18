@@ -470,7 +470,7 @@ export default function ExpenseVoucherPage() {
                           <TableCell>
                             <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">{voucher.createdBy}</TableCell>
+                          <TableCell className="text-muted-foreground">{voucher.createdBy.fullName ?? "—"}</TableCell>
                           <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
@@ -607,7 +607,7 @@ export default function ExpenseVoucherPage() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Danh mục</span><Badge variant="outline">{viewTarget.expenseCategoryName}</Badge></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Số tiền</span><span className="font-bold">{formatVND(viewTarget.amount)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Trạng thái</span><Badge className={STATUS_BADGE_CLASS[toUiStatus(viewTarget.status)]}>{STATUS_LABEL[toUiStatus(viewTarget.status)]}</Badge></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Người tạo</span><span>{viewTarget.createdBy}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Người tạo</span><span>{viewTarget.createdBy.fullName ?? "—"}</span></div>
                 <p className="text-muted-foreground">{viewTarget.reason}</p>
               </div>
             </>
