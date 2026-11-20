@@ -17,7 +17,6 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.profile]: "Hồ sơ",
   [ROUTES.editProfile]: "Chỉnh sửa hồ sơ",
   [ROUTES.settings]: "Cài đặt",
-  [ROUTES.notifications]: "Thông báo",
   [ROUTES.reports]: "Báo cáo",
   [ROUTES.support]: "Hỗ trợ",
 };
@@ -66,7 +65,9 @@ export function Breadcrumbs() {
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to={dashboardPath}>Bảng điều khiển</Link>
+            <Link to={dashboardPath} className="text-base font-medium">
+              Bảng điều khiển
+            </Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {!isDashboardPage &&

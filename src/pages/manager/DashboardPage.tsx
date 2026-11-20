@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, Package, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react"
+import { AlertTriangle, CalendarDays, Package, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react"
 import {
   Bar,
   BarChart,
@@ -106,8 +106,17 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex items-center justify-end gap-2">
-        <div className="inline-flex rounded-md border p-1">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg bg-primary/10 p-2 text-primary">
+            <CalendarDays className="size-5" aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Khoảng thời gian</p>
+            <p className="text-xs text-muted-foreground">Chọn kỳ báo cáo cần xem</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Khoảng thời gian báo cáo">
           {([
             { value: "today", label: "Hôm nay" },
             { value: "week", label: "7 ngày" },
@@ -116,8 +125,13 @@ export default function DashboardPage() {
             <Button
               key={option.value}
               type="button"
-              size="sm"
-              variant={period === option.value ? "default" : "ghost"}
+              variant="outline"
+              aria-pressed={period === option.value}
+              className={`h-10 border px-3 text-sm font-medium ${
+                period === option.value
+                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
+                  : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
               onClick={() => setPeriod(option.value)}
             >
               {option.label}

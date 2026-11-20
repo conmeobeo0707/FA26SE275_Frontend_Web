@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { Ban, Banknote } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { parseIsoWeekValue, toIsoWeekValue, WeekPicker } from "@/components/common/WeekPicker"
@@ -32,13 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -54,7 +48,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDate, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
-import type { ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
+import type { ApiExpenseCategory, ApiExpenseVoucher, ApiExpenseVoucherReportItem, ExpenseCategoryType } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 // The backend's expense voucher has only two states — ACTIVE (every voucher
@@ -73,9 +67,20 @@ const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
   active: STATUS_TONE_CLASS.success,
   cancelled: STATUS_TONE_CLASS.danger,
 }
+const VOUCHER_BADGE_SHAPE_CLASS = "h-7 rounded-sm px-2.5 text-sm font-semibold"
 const STATUS_LABEL: Record<VoucherStatus, string> = {
   active: "Hoạt động",
   cancelled: "Đã hủy",
+}
+const STATUS_TAB_COUNT_CLASS: Record<VoucherStatus | "all", string> = {
+  all: "bg-muted text-muted-foreground",
+  active: "bg-success/10 text-success",
+  cancelled: "bg-destructive/10 text-destructive",
+}
+const STATUS_TAB_DOT_CLASS: Record<VoucherStatus | "all", string> = {
+  all: "bg-muted-foreground",
+  active: "bg-success",
+  cancelled: "bg-destructive",
 }
 
 const CATEGORY_TYPE_LABEL: Record<ExpenseCategoryType, string> = {
@@ -139,7 +144,8 @@ export default function ExpenseVoucherPage() {
   const [categories, setCategories] = useState<ApiExpenseCategory[]>([])
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
   const [vouchers, setVouchers] = useState<ApiExpenseVoucher[]>([])
-  const [totalApproved, setTotalApproved] = useState(0)
+  const [staffNamesByVoucherId, setStaffNamesByVoucherId] = useState<Map<string, string | null>>(() => new Map())
+  const [totalActiveExpense, setTotalActiveExpense] = useState(0)
   const [totalsByCategory, setTotalsByCategory] = useState<{ name: string; total: number }[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -151,7 +157,6 @@ export default function ExpenseVoucherPage() {
 
   const [cancelTarget, setCancelTarget] = useState<ApiExpenseVoucher | null>(null)
   const [cancelReason, setCancelReason] = useState("")
-  const [viewTarget, setViewTarget] = useState<ApiExpenseVoucher | null>(null)
 
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -198,23 +203,28 @@ export default function ExpenseVoucherPage() {
       const pages = await Promise.all(
         monthKeysInRange(from, to).map((key) => expenseVoucherService.reportDetail(key, undefined, { size: 200 })),
       )
-      const merged = new Map<string, ApiExpenseVoucher>()
-      pages.forEach((p) => p.content.forEach((v) => merged.set(v.id, v)))
-      const inRange = [...merged.values()].filter((v) => {
-        const createdAt = new Date(v.createdAt)
+      const merged = new Map<string, ApiExpenseVoucherReportItem>()
+      pages.forEach((p) => p.content.forEach((item) => merged.set(item.response.id, item)))
+      const inRange = [...merged.values()].filter((item) => {
+        const createdAt = new Date(item.response.createdAt)
         return createdAt >= from && createdAt < to
       })
-      setVouchers(inRange)
+      setVouchers(inRange.map((item) => item.response))
+      setStaffNamesByVoucherId(new Map(inRange.map((item) => [item.response.id, item.staffName])))
 
       const byCategory = new Map<string, number>()
       let total = 0
-      inRange.forEach((v) => {
-        if (v.status !== "ACTIVE") return
-        total += v.amount
-        byCategory.set(v.expenseCategoryName, (byCategory.get(v.expenseCategoryName) ?? 0) + v.amount)
+      inRange.forEach(({ response }) => {
+        if (response.status !== "ACTIVE") return
+        total += response.amount
+        byCategory.set(response.expenseCategoryName, (byCategory.get(response.expenseCategoryName) ?? 0) + response.amount)
       })
-      setTotalApproved(total)
-      setTotalsByCategory([...byCategory.entries()].map(([name, categoryTotal]) => ({ name, total: categoryTotal })))
+      setTotalActiveExpense(total)
+      setTotalsByCategory(
+        [...byCategory.entries()]
+          .map(([name, categoryTotal]) => ({ name, total: categoryTotal }))
+          .sort((a, b) => b.total - a.total),
+      )
     } catch {
       setError("Không thể tải danh sách phiếu chi. Vui lòng thử lại.")
     } finally {
@@ -238,6 +248,15 @@ export default function ExpenseVoucherPage() {
     const sorted = [...filteredVouchers].sort((a, b) => accessor(a) - accessor(b))
     return sortDir === "asc" ? sorted : sorted.reverse()
   }, [filteredVouchers, sortField, sortDir])
+
+  const statusCounts = useMemo(
+    () => ({
+      all: vouchers.length,
+      active: vouchers.filter((voucher) => voucher.status === "ACTIVE").length,
+      cancelled: vouchers.filter((voucher) => voucher.status === "CANCELLED").length,
+    }),
+    [vouchers],
+  )
 
   function handleSort(field: SortField) {
     if (sortField !== field) {
@@ -347,28 +366,85 @@ export default function ExpenseVoucherPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
-        <Card className="w-full lg:w-80">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Tổng chi {periodRange().label}: <span className="text-foreground">{formatVND(totalApproved)}</span>
-            </CardTitle>
+      <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng chi {periodRange().label}</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
+              <Banknote aria-hidden="true" className="size-5 text-primary" />
+            </span>
           </CardHeader>
-          <CardContent className="flex flex-col gap-1 text-sm">
-            {totalsByCategory.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Chưa có chi phí nào trong kỳ</p>
-            ) : (
-              totalsByCategory.map((row) => (
-                <div key={row.name} className="flex justify-between">
-                  <span className="text-muted-foreground">{row.name}</span>
-                  <span className="font-medium">{formatVND(row.total)}</span>
-                </div>
-              ))
-            )}
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-primary">
+              {isLoading ? "..." : formatVND(totalActiveExpense)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Chỉ tính phiếu đang hoạt động</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-destructive/20 bg-destructive/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Phiếu chi đã hủy</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-destructive/10">
+              <Ban aria-hidden="true" className="size-5 text-destructive" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-destructive">
+              {isLoading ? "..." : statusCounts.cancelled.toLocaleString("vi-VN")}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Trong {periodRange().label}</p>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Chi theo danh mục</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Tỷ trọng từng danh mục trong tổng chi phí hoạt động của {periodRange().label}.
+          </p>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Đang tải chi phí theo danh mục...</p>
+          ) : totalsByCategory.length === 0 ? (
+            <div className="rounded-md bg-muted/50 px-4 py-8 text-center">
+              <p className="text-sm font-medium">Chưa có chi phí nào trong kỳ</p>
+              <p className="mt-1 text-sm text-muted-foreground">Chi phí sẽ được tổng hợp theo danh mục tại đây.</p>
+            </div>
+          ) : (
+            totalsByCategory.map((row) => (
+              <div key={row.name} className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+                  <span className="font-medium">{row.name}</span>
+                  <div className="flex items-center gap-3 tabular-nums">
+                    <span className="font-semibold">{formatVND(row.total)}</span>
+                    <span className="w-12 text-right text-muted-foreground">
+                      {totalActiveExpense > 0 ? `${((row.total / totalActiveExpense) * 100).toFixed(1)}%` : "0%"}
+                    </span>
+                  </div>
+                </div>
+                <div
+                  aria-label={`${row.name}: ${totalActiveExpense > 0 ? ((row.total / totalActiveExpense) * 100).toFixed(1) : 0}% tổng chi`}
+                  aria-valuemax={100}
+                  aria-valuemin={0}
+                  aria-valuenow={totalActiveExpense > 0 ? (row.total / totalActiveExpense) * 100 : 0}
+                  className="h-2 overflow-hidden rounded-sm bg-muted"
+                  role="progressbar"
+                >
+                  <div
+                    className="h-full rounded-sm bg-primary"
+                    style={{ width: `${totalActiveExpense > 0 ? (row.total / totalActiveExpense) * 100 : 0}%` }}
+                  />
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       <Tabs defaultValue="vouchers">
         <TabsList>
@@ -377,58 +453,100 @@ export default function ExpenseVoucherPage() {
         </TabsList>
 
         <TabsContent value="vouchers" className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Select value={filterMode} onValueChange={(v) => setFilterMode(v as FilterMode)}>
-                <SelectTrigger className="w-full sm:w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="month">Theo tháng</SelectItem>
-                  <SelectItem value="week">Theo tuần</SelectItem>
-                  <SelectItem value="year">Theo năm</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {filterMode === "month" && (
-                <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-                  <SelectTrigger className="w-full sm:w-32">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 rounded-none bg-muted/40 p-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <span className="px-2 text-sm font-medium text-muted-foreground">Kỳ báo cáo</span>
+                <Select value={filterMode} onValueChange={(v) => setFilterMode(v as FilterMode)}>
+                  <SelectTrigger className="h-10 w-full rounded-none border-transparent bg-muted text-base sm:w-32">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {MONTHS.map((m) => (
-                      <SelectItem key={m} value={String(m)}>Tháng {m}</SelectItem>
-                    ))}
+                    <SelectItem value="month">Theo tháng</SelectItem>
+                    <SelectItem value="week">Theo tuần</SelectItem>
+                    <SelectItem value="year">Theo năm</SelectItem>
                   </SelectContent>
                 </Select>
-              )}
 
-              {filterMode === "week" && (
-                <WeekPicker className="sm:w-44" value={weekValue} onChange={setWeekValue} />
-              )}
+                {filterMode === "month" && (
+                  <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+                    <SelectTrigger className="h-10 w-full rounded-none border-transparent bg-muted text-base sm:w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MONTHS.map((m) => (
+                        <SelectItem key={m} value={String(m)}>Tháng {m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
 
-              {filterMode !== "week" && (
-                <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-                  <SelectTrigger className="w-full sm:w-28">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {YEARS.map((y) => (
-                      <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+                {filterMode === "week" && (
+                  <WeekPicker
+                    className="h-10 rounded-none border-transparent bg-muted text-base shadow-none hover:bg-muted/80 sm:w-44"
+                    value={weekValue}
+                    onChange={setWeekValue}
+                  />
+                )}
 
-              <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as VoucherStatus | "all")}>
-                <TabsList>
+                {filterMode !== "week" && (
+                  <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                    <SelectTrigger className="h-10 w-full rounded-none border-transparent bg-muted text-base sm:w-28">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {YEARS.map((y) => (
+                        <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              <Button className="h-11 px-6 text-base" onClick={openCreateDialog}>
+                Tạo phiếu chi
+              </Button>
+            </div>
+
+            <Tabs
+              className="w-full"
+              value={statusTab}
+              onValueChange={(value) => {
+                if (value === "all" || value === "active" || value === "cancelled") setStatusTab(value)
+              }}
+            >
+              <div className="-mx-1 overflow-x-auto px-1 pb-1">
+                <TabsList className="h-auto w-max min-w-full flex-wrap justify-start gap-2 rounded-none bg-transparent p-0">
                   {STATUS_TABS.map((tab) => (
-                    <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+                    <TabsTrigger
+                      key={tab.value}
+                      value={tab.value}
+                      className={`h-10 flex-none gap-2 rounded-none border px-3 text-base font-medium ${
+                        statusTab === tab.value
+                          ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 data-[state=active]:bg-primary/10"
+                          : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 shrink-0 rounded-full ${
+                          statusTab === tab.value ? "bg-primary" : STATUS_TAB_DOT_CLASS[tab.value]
+                        }`}
+                      />
+                      {tab.label}
+                      <span
+                        className={`inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                          statusTab === tab.value
+                            ? "border border-primary bg-primary text-primary-foreground"
+                            : STATUS_TAB_COUNT_CLASS[tab.value]
+                        }`}
+                      >
+                        {isLoading ? "..." : statusCounts[tab.value].toLocaleString("vi-VN")}
+                      </span>
+                    </TabsTrigger>
                   ))}
                 </TabsList>
-              </Tabs>
-            </div>
-            <Button onClick={openCreateDialog}>Tạo phiếu chi</Button>
+              </div>
+            </Tabs>
           </div>
 
           <Card>
@@ -468,17 +586,18 @@ export default function ExpenseVoucherPage() {
                           <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
                           <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.reason}</TableCell>
                           <TableCell>
-                            <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
+                            <Badge className={`${STATUS_BADGE_CLASS[status]} ${VOUCHER_BADGE_SHAPE_CLASS}`}>
+                              {STATUS_LABEL[status]}
+                            </Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">{voucher.createdBy.fullName ?? "—"}</TableCell>
+                          <TableCell className="text-muted-foreground">{staffNamesByVoucherId.get(voucher.id) ?? "—"}</TableCell>
                           <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
                               {status === "active" && (
                                 <>
-                                  <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
-                                  <Button variant="ghost" size="sm" onClick={() => openCancelDialog(voucher)}>Hủy</Button>
+                                  <Button size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
+                                  <Button size="sm" onClick={() => openCancelDialog(voucher)}>Hủy</Button>
                                 </>
                               )}
                             </div>
@@ -594,26 +713,6 @@ export default function ExpenseVoucherPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
-        <SheetContent>
-          {viewTarget && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{viewTarget.code}</SheetTitle>
-                <SheetDescription>{formatDate(viewTarget.createdAt)}</SheetDescription>
-              </SheetHeader>
-              <div className="flex flex-col gap-3 px-4 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Danh mục</span><Badge variant="outline">{viewTarget.expenseCategoryName}</Badge></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Số tiền</span><span className="font-bold">{formatVND(viewTarget.amount)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Trạng thái</span><Badge className={STATUS_BADGE_CLASS[toUiStatus(viewTarget.status)]}>{STATUS_LABEL[toUiStatus(viewTarget.status)]}</Badge></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Người tạo</span><span>{viewTarget.createdBy.fullName ?? "—"}</span></div>
-                <p className="text-muted-foreground">{viewTarget.reason}</p>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
 
       <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
         <DialogContent>

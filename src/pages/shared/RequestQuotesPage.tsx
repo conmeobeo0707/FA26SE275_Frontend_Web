@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { CircleX, ClipboardCheck, ClipboardList, PackageCheck } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -23,27 +25,38 @@ import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { requestQuoteService } from "@/services/requestQuoteService"
-import type { ApiOrder, ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
+import { ApiRequestQuoteStatus } from "@/types"
+import type { ApiOrder, ApiRequestQuote, ApiRequestQuoteStatus as RequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 const PAGE_SIZE = 20
 const TEXT_MAX = 500
+const REQUEST_QUOTE_STATUSES: RequestQuoteStatus[] = [
+  ApiRequestQuoteStatus.Pending,
+  ApiRequestQuoteStatus.InProgress,
+  ApiRequestQuoteStatus.Ordered,
+  ApiRequestQuoteStatus.Rejected,
+  ApiRequestQuoteStatus.Cancelled,
+]
 
-const STATUS_LABEL: Record<ApiRequestQuoteStatus, string> = {
+const STATUS_LABEL: Record<RequestQuoteStatus, string> = {
   PENDING: "Chờ nhận",
   IN_PROGRESS: "Đang xử lý",
   ORDERED: "Đã tạo đơn",
   REJECTED: "Đã từ chối",
   CANCELLED: "Khách đã hủy",
 }
-const STATUS_BADGE_CLASS: Record<ApiRequestQuoteStatus, string> = {
+const STATUS_BADGE_CLASS: Record<RequestQuoteStatus, string> = {
   PENDING: STATUS_TONE_CLASS.warning,
   IN_PROGRESS: STATUS_TONE_CLASS.info,
   ORDERED: STATUS_TONE_CLASS.success,
   REJECTED: STATUS_TONE_CLASS.danger,
   CANCELLED: STATUS_TONE_CLASS.neutral,
 }
-const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
+const STATUS_BADGE_SHAPE_CLASS = "h-7 rounded-sm px-2.5 text-sm font-semibold"
+type StatusTabValue = RequestQuoteStatus | "all"
+
+const TABS: { value: StatusTabValue; label: string }[] = [
   { value: "all", label: "Tất cả" },
   { value: "PENDING", label: STATUS_LABEL.PENDING },
   { value: "IN_PROGRESS", label: STATUS_LABEL.IN_PROGRESS },
@@ -51,6 +64,24 @@ const TABS: { value: ApiRequestQuoteStatus | "all"; label: string }[] = [
   { value: "REJECTED", label: STATUS_LABEL.REJECTED },
   { value: "CANCELLED", label: STATUS_LABEL.CANCELLED },
 ]
+
+const STATUS_TAB_COUNT_CLASS: Record<StatusTabValue, string> = {
+  all: "bg-muted text-muted-foreground",
+  PENDING: "bg-warning/10 text-warning",
+  IN_PROGRESS: "bg-primary/10 text-primary",
+  ORDERED: "bg-success/10 text-success",
+  REJECTED: "bg-destructive/10 text-destructive",
+  CANCELLED: "bg-muted text-muted-foreground",
+}
+
+const STATUS_TAB_DOT_CLASS: Record<StatusTabValue, string> = {
+  all: "bg-muted-foreground",
+  PENDING: "bg-warning",
+  IN_PROGRESS: "bg-primary",
+  ORDERED: "bg-success",
+  REJECTED: "bg-destructive",
+  CANCELLED: "bg-muted-foreground",
+}
 
 type TextDialog = "reject" | null
 
@@ -72,12 +103,35 @@ const SORT_ACCESSOR: Record<SortField, (r: ApiRequestQuoteSummary) => number> = 
 export default function RequestQuotesPage() {
   const { user } = useAuth()
   const isManager = user?.role === "MANAGER"
+  const {
+    data: statusCounts,
+    isFetching: isStatusCountsFetching,
+    error: statusCountsError,
+    refetch: refetchStatusCounts,
+  } = useQuery({
+    queryKey: ["request-quote-status-counts", user?.id],
+    queryFn: async () => {
+      const counts: Record<RequestQuoteStatus, number> = {
+        PENDING: 0,
+        IN_PROGRESS: 0,
+        ORDERED: 0,
+        REJECTED: 0,
+        CANCELLED: 0,
+      }
+      await Promise.all(
+        REQUEST_QUOTE_STATUSES.map(async (status) => {
+          const result = await requestQuoteService.list({ status, page: 0, size: 1 })
+          counts[status] = result.totalElements
+        }),
+      )
+      return counts
+    },
+  })
 
-  const [statusTab, setStatusTab] = useState<ApiRequestQuoteStatus | "all">("all")
+  const [statusTab, setStatusTab] = useState<StatusTabValue>("all")
   const [page, setPage] = useState(0)
   const [rows, setRows] = useState<ApiRequestQuoteSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
-  const [totalElements, setTotalElements] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -116,7 +170,6 @@ export default function RequestQuotesPage() {
       })
       setRows(result.content)
       setTotalPages(result.totalPages)
-      setTotalElements(result.totalElements)
     } catch (e) {
       setError(getApiErrorMessage(e, "Không tải được danh sách yêu cầu đặt sỉ."))
     } finally {
@@ -155,6 +208,14 @@ export default function RequestQuotesPage() {
   const isHandler = !!quote && !!user && quote.handledBy?.id === user.id
   /** Mirrors the backend rule so the button is disabled instead of producing a 403. */
   const canActOnInProgress = isManager || isHandler
+  const totalQuoteCount = REQUEST_QUOTE_STATUSES.reduce(
+    (total, status) => total + (statusCounts?.[status] ?? 0),
+    0,
+  )
+  const quotesNeedingProcessing =
+    (statusCounts?.PENDING ?? 0) + (statusCounts?.IN_PROGRESS ?? 0)
+  const displayCount = (count: number) =>
+    isStatusCountsFetching ? "..." : statusCountsError ? "—" : count.toLocaleString("vi-VN")
 
   async function handleClaim() {
     if (!quote) return
@@ -162,11 +223,11 @@ export default function RequestQuotesPage() {
     setDetailError(null)
     try {
       setQuote(await requestQuoteService.claim(quote.id))
-      await loadList()
+      await Promise.all([loadList(), refetchStatusCounts()])
     } catch (e) {
       if (getApiErrorStatus(e) === 409) {
         setDetailError("Yêu cầu này đã có người nhận xử lý. Danh sách đã được làm mới.")
-        await Promise.all([loadDetail(quote.id), loadList()])
+        await Promise.all([loadDetail(quote.id), loadList(), refetchStatusCounts()])
       } else {
         setDetailError(getApiErrorMessage(e, "Không nhận được yêu cầu.", { 404: "Không tìm thấy yêu cầu này." }))
       }
@@ -198,7 +259,7 @@ export default function RequestQuotesPage() {
       const updated = await requestQuoteService.reject(quote.id, { reason: value })
       setQuote(updated)
       setTextDialog(null)
-      await loadList()
+      await Promise.all([loadList(), refetchStatusCounts()])
     } catch (e) {
       setTextError(
         getApiErrorMessage(e, "Thao tác thất bại. Vui lòng thử lại.", {
@@ -218,7 +279,7 @@ export default function RequestQuotesPage() {
     try {
       const updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
       setQuote(updated)
-      await loadList()
+      await Promise.all([loadList(), refetchStatusCounts()])
     } catch (e) {
       setDetailError(getApiErrorMessage(e, "Đã tạo đơn nhưng không đánh dấu được yêu cầu là đã đặt hàng."))
     }
@@ -228,25 +289,125 @@ export default function RequestQuotesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Yêu cầu đặt sỉ</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng yêu cầu đặt</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
+              <ClipboardList aria-hidden="true" className="size-5 text-primary" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-primary">
+              {displayCount(totalQuoteCount)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Tất cả yêu cầu đặt sỉ</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-warning/20 bg-warning/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Yêu cầu cần xử lý</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-warning/10">
+              <ClipboardCheck aria-hidden="true" className="size-5 text-warning" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-warning">
+              {displayCount(quotesNeedingProcessing)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Chờ nhận hoặc đang xử lý</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-success/20 bg-success/5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Yêu cầu đã tạo đơn</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-success/10">
+              <PackageCheck aria-hidden="true" className="size-5 text-success" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-success">
+              {displayCount(statusCounts?.ORDERED ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Đã chuyển thành đơn hàng</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-muted/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Yêu cầu đã hủy</CardTitle>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
+              <CircleX aria-hidden="true" className="size-5 text-muted-foreground" />
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums text-muted-foreground">
+              {displayCount(statusCounts?.CANCELLED ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Khách hàng đã hủy yêu cầu</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {statusCountsError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <p>{getApiErrorMessage(statusCountsError, "Không tải được số lượng yêu cầu theo trạng thái.")}</p>
+          <Button variant="outline" size="sm" onClick={() => void refetchStatusCounts()}>
+            Tải lại số liệu
+          </Button>
+        </div>
+      )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Tabs
+        className="w-full"
         value={statusTab}
         onValueChange={(value) => {
-          setStatusTab(value as ApiRequestQuoteStatus | "all")
+          setStatusTab(value as StatusTabValue)
           setPage(0)
         }}
       >
-        <TabsList className="h-auto flex-wrap">
-          {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <TabsList className="h-auto w-max min-w-full flex-wrap justify-start gap-2 rounded-none bg-transparent p-0">
+            {TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className={`h-10 flex-none gap-2 rounded-none border px-3 text-base font-medium ${
+                  statusTab === tab.value
+                    ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 data-[state=active]:bg-primary/10"
+                    : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${statusTab === tab.value ? "bg-primary" : STATUS_TAB_DOT_CLASS[tab.value]}`}
+                />
+                {tab.label}
+                <span
+                  className={`inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                    statusTab === tab.value
+                      ? "border border-primary bg-primary text-primary-foreground"
+                      : STATUS_TAB_COUNT_CLASS[tab.value]
+                  }`}
+                >
+                  {isStatusCountsFetching
+                    ? "..."
+                    : statusCountsError
+                      ? "—"
+                      : tab.value === "all"
+                        ? totalQuoteCount.toLocaleString("vi-VN")
+                        : statusCounts?.[tab.value]?.toLocaleString("vi-VN") ?? "—"}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </Tabs>
 
       <Card>
@@ -260,7 +421,7 @@ export default function RequestQuotesPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Liên hệ</TableHead>
-                  <SortableTableHead label="Số dòng hàng" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTableHead label="Số sản phẩm" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Người xử lý</TableHead>
                   <SortableTableHead label="Ngày gửi" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
@@ -276,10 +437,16 @@ export default function RequestQuotesPage() {
                     </TableCell>
                     <TableCell>{r.itemCount}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                      <Badge className={`${STATUS_BADGE_CLASS[r.status]} ${STATUS_BADGE_SHAPE_CLASS}`}>
+                        {STATUS_LABEL[r.status]}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {r.handledBy ? (r.handledBy.id === user?.id ? "Bạn" : r.handledBy.fullName ?? "Nhân viên khác") : "—"}
+                      {r.handledBy
+                        ? r.handledBy === user?.id
+                          ? "Bạn"
+                          : r.handledByName ?? "Nhân viên khác"
+                        : "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
                     <TableCell className="text-right">
@@ -320,7 +487,9 @@ export default function RequestQuotesPage() {
             {isDetailLoading && !quote && <DetailPaneSkeleton />}
             {quote && (
               <>
-                <Badge className={`w-fit ${STATUS_BADGE_CLASS[quote.status]}`}>{STATUS_LABEL[quote.status]}</Badge>
+                <Badge className={`w-fit ${STATUS_BADGE_CLASS[quote.status]} ${STATUS_BADGE_SHAPE_CLASS}`}>
+                  {STATUS_LABEL[quote.status]}
+                </Badge>
 
                 <div className="rounded-lg border p-3 text-sm">
                   <p className="font-medium">{quote.contactName ?? "Chưa có tên liên hệ"}</p>
