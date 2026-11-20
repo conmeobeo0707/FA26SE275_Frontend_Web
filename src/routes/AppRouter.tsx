@@ -62,6 +62,8 @@ import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
 import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
+import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
+import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 function DashboardRedirect() {
   const { user } = useAuth();
