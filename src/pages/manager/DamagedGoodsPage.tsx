@@ -1,6 +1,5 @@
-import { DamagedGoodsView } from "@/components/damaged-goods/DamagedGoodsView"
+import { StockOutManagementPage } from "@/components/common/StockOutManagementPage"
 
-// Manager can create, view, approve and reject vouchers (see DamagedGoodsView).
 export default function DamagedGoodsPage() {
-  return <DamagedGoodsView canApprove />
+  return <StockOutManagementPage canApprove />
 }

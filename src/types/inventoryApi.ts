@@ -31,8 +31,44 @@ export const ApiStockOutType = {
 
 export type ApiStockOutType = (typeof ApiStockOutType)[keyof typeof ApiStockOutType];
 
+export const ApiStockTransactionType = {
+  StockIn: "STOCK_IN",
+  Sale: "SALE",
+  Disposal: "DISPOSAL",
+  StocktakeIncrease: "STOCKTAKE_INCREASE",
+  StocktakeDecrease: "STOCKTAKE_DECREASE",
+  SaleReversal: "SALE_REVERSAL",
+} as const;
+
+export type ApiStockTransactionType = (typeof ApiStockTransactionType)[keyof typeof ApiStockTransactionType];
+
+export const ApiStockTransactionRefType = {
+  StockInNote: "STOCK_IN_NOTE",
+  StockOutNote: "STOCK_OUT_NOTE",
+  StocktakeNote: "STOCKTAKE_NOTE",
+} as const;
+
+export type ApiStockTransactionRefType = (typeof ApiStockTransactionRefType)[keyof typeof ApiStockTransactionRefType];
+
+export interface ApiStockTransaction {
+  refCode: string | null;
+  createdByName: string | null;
+  id: string;
+  stockLotId: string;
+  productId: string;
+  transactionType: ApiStockTransactionType;
+  quantityChange: number;
+  balanceAfter: number;
+  refType: ApiStockTransactionRefType;
+  refId: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export const ApiStocktakeStatus = {
   Draft: "DRAFT",
+  Assigned: "ASSIGNED",
+  PendingDisposal: "PENDING_DISPOSAL",
   Completed: "COMPLETED",
   Cancelled: "CANCELLED",
 } as const;
@@ -121,6 +157,11 @@ export interface StockOutCreateRequest {
 }
 
 export interface ApiStockOutNote {
+  createdBy: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectionReason: string | null;
+  stocktakeNoteId: string | null;
   noteId: string;
   code: string;
   type: ApiStockOutType;
@@ -144,6 +185,8 @@ export interface ApiStockOutItem {
 }
 
 export interface ApiStockOutDetail {
+  createdByName: string | null;
+  approvedByName: string | null;
   note: ApiStockOutNote;
   items: ApiStockOutItem[];
 }
@@ -203,6 +246,7 @@ export interface ApiStocktakeProductLots {
 }
 
 export interface ApiStocktakeDetail {
+  pendingDisposalCode: string | null;
   note: ApiStocktakeNote;
   products: ApiStocktakeProductLots[];
 }

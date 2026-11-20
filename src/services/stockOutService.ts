@@ -30,8 +30,13 @@ export const stockOutService = {
     return res.data.data;
   },
 
-  async cancel(id: string): Promise<ApiStockOutNote> {
-    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/cancel`);
+  async createStocktakeDisposal(noteId: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/stocktakes/${noteId}`);
+    return res.data.data;
+  },
+
+  async cancel(id: string, reason: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/cancel`, { reason });
     return res.data.data;
   },
 

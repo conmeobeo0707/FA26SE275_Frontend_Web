@@ -23,13 +23,7 @@ export const mediaService = {
   },
 
   async uploadImage(file: File): Promise<Media> {
-    const [media] = await mediaService.uploadImages([file]);
-    if (!media) throw new Error("Image upload returned no media");
-    return media;
-  },
-
-  async deleteImage(id: string): Promise<void> {
-    await api.delete(`/api/v1/media/${id}`);
+    return upload("/api/v1/media/images", file);
   },
 
   async uploadVideo(file: File): Promise<Media> {

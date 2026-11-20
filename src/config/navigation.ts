@@ -13,7 +13,6 @@ import {
   Truck,
   Boxes,
   ClipboardList,
-  Layers,
   AlertTriangle,
   ChefHat,
   Upload,
@@ -24,6 +23,7 @@ import {
   FileText,
   PackagePlus,
   Banknote,
+  Layers,
   ChartNoAxesCombined,
 } from "lucide-react";
 import { ROUTES } from "./routes";
@@ -60,8 +60,8 @@ export const navigationItems: NavigationItem[] = [
   { label: "Nhà cung cấp", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
   { label: "Công nợ nhà cung cấp", path: ROUTES.MANAGER.supplierDebt, icon: HandCoins, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
   { label: "Kho hàng", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["MANAGER"], section: "Quản lý" },
-  { label: "Hao hụt", path: ROUTES.MANAGER.shrinkage, icon: AlertTriangle, roles: ["MANAGER"], section: "Quản lý" },
-  { label: "Hàng hư hỏng", path: ROUTES.MANAGER.damagedGoods, icon: FileWarning, roles: ["MANAGER"], section: "Quản lý" },
+  { label: "Kiểm kho", path: ROUTES.MANAGER.inventoryCheck, icon: ClipboardList, roles: ["MANAGER"], section: "Quản lý" },
+  { label: "Phiếu xuất hủy", path: ROUTES.MANAGER.damagedGoods, icon: FileWarning, roles: ["MANAGER"], section: "Quản lý" },
 
   // Staff — order below is the sidebar display order within each section.
   { label: "Đơn hàng", path: ROUTES.STAFF.orders, icon: ShoppingCart, roles: ["STAFF"], section: "Đơn hàng" },
@@ -73,7 +73,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Sản phẩm", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"], section: "Quản lý" },
   { label: "Lô hàng", path: ROUTES.STAFF.batches, icon: Layers, roles: ["STAFF"], section: "Quản lý" },
   { label: "Kiểm kho", path: ROUTES.STAFF.inventoryCheck, icon: ClipboardList, roles: ["STAFF"], section: "Quản lý" },
-  { label: "Hàng hư hỏng", path: ROUTES.STAFF.damagedGoods, icon: AlertTriangle, roles: ["STAFF"], section: "Quản lý" },
+  { label: "Phiếu xuất hủy", path: ROUTES.STAFF.damagedGoods, icon: AlertTriangle, roles: ["STAFF"], section: "Quản lý" },
 
   // Bakerstaff — order below is the sidebar display order within each section.
   { label: "Công thức", path: ROUTES.BAKERSTAFF.recipes, icon: ChefHat, roles: ["BAKER_STAFF"], section: "Công thức" },

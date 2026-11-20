@@ -191,7 +191,7 @@ export default function BatchManagementPage() {
       const stockOutNote = await stockOutService.disposeExpiredLot(lot.lotId);
       setPendingDisposalLot(null);
       setSuccessMessage(
-        `Đã tạo và hoàn tất phiếu hủy ${stockOutNote.code} cho lô ${lot.lotCode}.`,
+        `Đã gửi quản lý duyệt phiếu hủy ${stockOutNote.code} cho lô ${lot.lotCode}.`,
       );
       try {
         const [updatedExpiredLots, updatedExpiringLots] = await Promise.all([
@@ -291,7 +291,7 @@ export default function BatchManagementPage() {
                 expiredLots.map((lot) => (
                   <TableRow key={lot.lotId}>
                     <TableCell>
-                      {productMap.get(lot.productId)?.name ?? lot.productId}
+                      {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
                     </TableCell>
                     <TableCell>{lot.lotCode}</TableCell>
                     <TableCell>{lot.currentQuantity}</TableCell>
@@ -334,7 +334,7 @@ export default function BatchManagementPage() {
                 {expiringLots.map((lot) => (
                   <TableRow key={lot.lotId}>
                     <TableCell>
-                      {productMap.get(lot.productId)?.name ?? lot.productId}
+                      {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
                     </TableCell>
                     <TableCell>{lot.lotCode}</TableCell>
                     <TableCell>{lot.currentQuantity}</TableCell>
@@ -461,11 +461,11 @@ export default function BatchManagementPage() {
               <SheetHeader>
                 <SheetTitle>{selectedLot.lotCode}</SheetTitle>
                 <SheetDescription>
-                  {selectedProduct?.name ?? selectedLot.productId}
+                  {selectedProduct?.name ?? "Không rõ sản phẩm"}
                 </SheetDescription>
               </SheetHeader>
               <div className="grid gap-2 px-4 text-sm">
-                <p>Mã lô: {selectedLot.lotId}</p>
+                <p>Mã lô: {selectedLot.lotCode}</p>
                 <p>Phiếu nhập: {selectedLot.stockInNoteId}</p>
                 <p>Số lượng ban đầu: {selectedLot.initialQuantity}</p>
                 <p>Số lượng còn lại: {selectedLot.currentQuantity}</p>
@@ -485,7 +485,7 @@ export default function BatchManagementPage() {
         title="Hủy toàn bộ lô hàng đã hết hạn?"
         description={
           pendingDisposalLot
-            ? `Thao tác sẽ tạo phiếu xuất hủy với lý do EXPIRED và xuất toàn bộ ${pendingDisposalLot.currentQuantity} đơn vị còn lại của lô ${pendingDisposalLot.lotCode}.`
+            ? `Thao tác sẽ tạo phiếu xuất hủy với lý do EXPIRED để quản lý duyệt xuất ${pendingDisposalLot.currentQuantity} đơn vị còn lại của lô ${pendingDisposalLot.lotCode}.`
             : ""
         }
         confirmLabel="Tạo phiếu và hủy lô"

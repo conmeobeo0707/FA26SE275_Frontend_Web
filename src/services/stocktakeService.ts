@@ -18,7 +18,22 @@ export interface ListStocktakesParams {
 }
 
 // Note: backend route has no `/v1` segment (`/api/warehouse/stocktakes`), like the product module.
+export interface StocktakeAssignee {
+  userId: string;
+  fullName: string;
+}
+
 export const stocktakeService = {
+  async assignees(): Promise<StocktakeAssignee[]> {
+    const res = await api.get<ApiEnvelope<StocktakeAssignee[]>>("/api/warehouse/stocktakes/assignees");
+    return res.data.data;
+  },
+
+  async assign(noteId: string, staffId: string): Promise<ApiStocktakeDetail> {
+    const res = await api.put<ApiEnvelope<ApiStocktakeDetail>>(`/api/warehouse/stocktakes/${noteId}/assignee/${staffId}`);
+    return res.data.data;
+  },
+
   async create(payload: StocktakeCreateRequest): Promise<ApiStocktakeDetail> {
     const res = await api.post<ApiEnvelope<ApiStocktakeDetail>>("/api/warehouse/stocktakes", payload);
     return res.data.data;
@@ -29,8 +44,8 @@ export const stocktakeService = {
     return res.data.data;
   },
 
-  async complete(noteId: string): Promise<ApiStocktakeDetail> {
-    const res = await api.post<ApiEnvelope<ApiStocktakeDetail>>(`/api/warehouse/stocktakes/${noteId}/complete`);
+  async complete(noteId: string, payload: StocktakeCountRequest): Promise<ApiStocktakeDetail> {
+    const res = await api.post<ApiEnvelope<ApiStocktakeDetail>>(`/api/warehouse/stocktakes/${noteId}/complete`, payload);
     return res.data.data;
   },
 

@@ -32,7 +32,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { productApiService } from "@/services/productApiService";
-import { stocktakeService } from "@/services/stocktakeService";
+import { useLotCodes } from "@/hooks/useLotCodes";
+import { useAuth } from "@/hooks/useAuth";
+import { stockOutService } from "@/services/stockOutService";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { stocktakeService, type StocktakeAssignee } from "@/services/stocktakeService";
 import { formatDateTime } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type {
@@ -45,17 +49,25 @@ import type {
 
 const PAGE_SIZE = 10;
 const STATUS_LABEL: Record<ApiStocktakeStatus, string> = {
-  DRAFT: "Đang kiểm",
+  DRAFT: "Chờ phân công",
+  ASSIGNED: "Đã phân công",
+  PENDING_DISPOSAL: "Chờ xử lý thiếu hụt",
   COMPLETED: "Hoàn thành",
   CANCELLED: "Đã hủy",
 };
 const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
   DRAFT: STATUS_TONE_CLASS.info,
+  ASSIGNED: STATUS_TONE_CLASS.info,
+  PENDING_DISPOSAL: STATUS_TONE_CLASS.warning,
   COMPLETED: STATUS_TONE_CLASS.success,
   CANCELLED: STATUS_TONE_CLASS.danger,
 };
 
 export default function InventoryCheckPage() {
+  const { user } = useAuth();
+  const isManager = user?.role === "MANAGER";
+  const [assignees, setAssignees] = useState<StocktakeAssignee[]>([]);
+  const [selectedStaffId, setSelectedStaffId] = useState("");
   const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [status, setStatus] = useState<ApiStocktakeStatus | "ALL">("ALL");
@@ -69,6 +81,9 @@ export default function InventoryCheckPage() {
     new Set(),
   );
   const [detail, setDetail] = useState<ApiStocktakeDetail | null>(null);
+  const detailProductIds = useMemo(() => detail?.products.map((product) => product.productId) ?? [], [detail?.products]);
+  const lotCodes = useLotCodes(detailProductIds);
+  const canCount = !isManager && detail?.note.status === "ASSIGNED";
   const [pendingStocktakeAction, setPendingStocktakeAction] = useState<
     "complete" | "cancel" | null
   >(null);
@@ -119,7 +134,14 @@ export default function InventoryCheckPage() {
       .catch(() => setError("Không thể tải danh sách sản phẩm."));
   }, []);
 
+  useEffect(() => {
+    if (!isManager) return;
+    stocktakeService.assignees().then(setAssignees)
+      .catch(() => setError("Không thể tải danh sách nhân viên."));
+  }, [isManager]);
+
   function openDetail(stocktakeNote: ApiStocktakeNote) {
+    setSelectedStaffId("");
     setError(null);
     stocktakeService
       .get(stocktakeNote.noteId)
@@ -166,6 +188,7 @@ export default function InventoryCheckPage() {
       setCreateOpen(false);
       setSelectedProductIds(new Set());
       await loadNotes();
+      setSelectedStaffId("");
       setDetail(created);
       const actuals: Record<string, string> = {};
       created.products.forEach((product) =>
@@ -180,6 +203,34 @@ export default function InventoryCheckPage() {
       setError(
         "Không thể tạo phiếu kiểm kê. Kiểm tra sản phẩm có lô tồn và chưa bị khóa bởi phiên khác.",
       );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function assignStaff() {
+    if (!detail || !selectedStaffId) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      setDetail(await stocktakeService.assign(detail.note.noteId, selectedStaffId));
+      await loadNotes();
+    } catch {
+      setError("Không thể phân công phiếu. Kiểm tra trạng thái phiếu và nhân viên.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function createDisposal() {
+    if (!detail) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      const disposal = await stockOutService.createStocktakeDisposal(detail.note.noteId);
+      setDetail({ ...detail, pendingDisposalCode: disposal.code });
+    } catch {
+      setError("Không thể tạo phiếu xuất hủy. Kiểm tra xem đã có phiếu chờ duyệt chưa.");
     } finally {
       setIsSaving(false);
     }
@@ -231,8 +282,15 @@ export default function InventoryCheckPage() {
 
   function requestCompleteStocktake() {
     if (!detail) return;
-    if (Object.values(actualValues).some((value) => value === "")) {
+    if (Object.values(actualValues).some((value) => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0)) {
       setError("Nhập số đếm cho tất cả lô trước khi hoàn tất.");
+      return;
+    }
+    const missingReason = detail.products.some((product) => product.lots.some(
+      (lot) => Number(actualValues[lot.itemId]) !== lot.systemQuantity && !reasons[lot.itemId]?.trim(),
+    ));
+    if (missingReason) {
+      setError("Nhập lý do cho tất cả các lô có chênh lệch.");
       return;
     }
     setConfirmationError(null);
@@ -253,9 +311,8 @@ export default function InventoryCheckPage() {
     try {
       if (action === "complete") {
         const countRequest = buildCountRequest();
-        if (countRequest)
-          await stocktakeService.submitCounts(detail.note.noteId, countRequest);
-        const completed = await stocktakeService.complete(detail.note.noteId);
+        if (!countRequest) return;
+        const completed = await stocktakeService.complete(detail.note.noteId, countRequest);
         setDetail(completed);
       } else {
         await stocktakeService.cancel(detail.note.noteId);
@@ -282,14 +339,14 @@ export default function InventoryCheckPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Kiểm kê kho</h1>
-        <Button
+        {isManager && <Button
           onClick={() => {
             setSelectedProductIds(new Set());
             setCreateOpen(true);
           }}
         >
-          Tạo phiên kiểm kê
-        </Button>
+          Tạo phiếu kiểm kê
+        </Button>}
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -298,7 +355,7 @@ export default function InventoryCheckPage() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        {(["ALL", "DRAFT", "COMPLETED", "CANCELLED"] as const).map((tab) => (
+        {(["ALL", "DRAFT", "ASSIGNED", "PENDING_DISPOSAL", "COMPLETED", "CANCELLED"] as const).map((tab) => (
           <Button
             key={tab}
             size="sm"
@@ -325,7 +382,7 @@ export default function InventoryCheckPage() {
                 <TableRow>
                   <TableHead>Mã phiếu</TableHead>
                   <TableHead>Ngày tạo</TableHead>
-                  <TableHead>Sản phẩm</TableHead>
+                  <TableHead>Nhân viên phụ trách</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Chi tiết</TableHead>
                 </TableRow>
@@ -350,8 +407,9 @@ export default function InventoryCheckPage() {
                         {formatDateTime(stocktakeNote.stocktakeDate)}
                       </TableCell>
                       <TableCell>
-                        {stocktakeNote.status === "DRAFT"
-                          ? "Đang kiểm kê"
+                        {stocktakeNote.handleBy
+                          ? assignees.find((staff) => staff.userId === stocktakeNote.handleBy)?.fullName
+                            ?? (user?.id === stocktakeNote.handleBy ? user.name : "Không rõ nhân viên")
                           : "—"}
                       </TableCell>
                       <TableCell>
@@ -475,7 +533,7 @@ export default function InventoryCheckPage() {
                   return (
                     <section key={productLots.productId} className="mb-6">
                       <h2 className="mb-2 font-semibold">
-                        {product?.name ?? productLots.productId}{" "}
+                        {product?.name ?? "Không rõ sản phẩm"}{" "}
                         <span className="text-sm font-normal text-muted-foreground">
                           ({baseUnit?.unitName ?? "đơn vị cơ sở"})
                         </span>
@@ -502,11 +560,11 @@ export default function InventoryCheckPage() {
                             return (
                               <TableRow key={lot.itemId}>
                                 <TableCell className="font-mono text-xs">
-                                  {lot.lotId}
+                                  {lotCodes.get(lot.lotId) ?? "—"}
                                 </TableCell>
                                 <TableCell>{lot.systemQuantity}</TableCell>
                                 <TableCell>
-                                  {detail.note.status === "DRAFT" ? (
+                                  {canCount ? (
                                     <Input
                                       className="w-28"
                                       type="number"
@@ -525,7 +583,7 @@ export default function InventoryCheckPage() {
                                   )}
                                 </TableCell>
                                 <TableCell>
-                                  {detail.note.status === "DRAFT" ? (
+                                  {canCount ? (
                                     <Input
                                       className="min-w-40"
                                       value={reasons[lot.itemId] ?? ""}
@@ -541,7 +599,7 @@ export default function InventoryCheckPage() {
                                   )}
                                 </TableCell>
                                 <TableCell>
-                                  {detail.note.status === "DRAFT" ? (
+                                  {canCount ? (
                                     <Input
                                       className="min-w-40"
                                       value={itemNotes[lot.itemId] ?? ""}
@@ -578,30 +636,35 @@ export default function InventoryCheckPage() {
                   );
                 })}
               </div>
-              {detail.note.status === "DRAFT" && (
-                <SheetFooter className="flex-row justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => void saveCounts()}
-                    disabled={isSaving}
-                  >
-                    Lưu số đếm
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={requestCancelStocktake}
-                    disabled={isSaving}
-                  >
-                    Hủy phiếu
-                  </Button>
-                  <Button
-                    onClick={requestCompleteStocktake}
-                    disabled={isSaving}
-                  >
-                    Hoàn tất kiểm kê
-                  </Button>
-                </SheetFooter>
+              {error && <p role="alert" className="px-4 text-sm text-destructive">{error}</p>}
+              {detail.pendingDisposalCode && (
+                <p className="px-4 text-sm">Phiếu xuất hủy {detail.pendingDisposalCode} đang chờ duyệt.</p>
               )}
+              <SheetFooter className="flex-row flex-wrap justify-end gap-2">
+                {isManager && detail.note.status === "DRAFT" && (
+                  <>
+                    <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
+                      <SelectTrigger aria-label="Nhân viên phụ trách"><SelectValue placeholder="Chọn nhân viên" /></SelectTrigger>
+                      <SelectContent>
+                        {assignees.map((staff) => <SelectItem key={staff.userId} value={staff.userId}>{staff.fullName}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button onClick={() => void assignStaff()} disabled={isSaving || !selectedStaffId}>Phân công</Button>
+                  </>
+                )}
+                {isManager && detail.note.status !== "COMPLETED" && detail.note.status !== "CANCELLED" && (
+                  <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
+                )}
+                {canCount && (
+                  <>
+                    <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
+                    <Button onClick={requestCompleteStocktake} disabled={isSaving}>Gửi kết quả kiểm kê</Button>
+                  </>
+                )}
+                {!isManager && detail.note.status === "PENDING_DISPOSAL" && !detail.pendingDisposalCode && (
+                  <Button onClick={() => void createDisposal()} disabled={isSaving}>Lập phiếu xuất hủy</Button>
+                )}
+              </SheetFooter>
             </>
           )}
         </SheetContent>
@@ -610,17 +673,17 @@ export default function InventoryCheckPage() {
         open={pendingStocktakeAction !== null}
         title={
           pendingStocktakeAction === "complete"
-            ? "Hoàn tất kiểm kê?"
+            ? "Gửi kết quả kiểm kê?"
             : "Hủy phiên kiểm kê?"
         }
         description={
           pendingStocktakeAction === "complete"
-            ? `Xác nhận hoàn tất phiên ${detail?.note.code ?? ""}. Hệ thống sẽ áp dụng chênh lệch số đếm vào tồn kho.`
+            ? `Xác nhận hoàn tất phiên ${detail?.note.code ?? ""}. Phần thiếu sẽ được xử lý qua phiếu xuất hủy chờ quản lý duyệt.`
             : `Xác nhận hủy phiên ${detail?.note.code ?? ""}. Phiếu đã hủy sẽ không thể hoàn tất.`
         }
         confirmLabel={
           pendingStocktakeAction === "complete"
-            ? "Hoàn tất kiểm kê"
+            ? "Gửi kết quả"
             : "Hủy phiên"
         }
         destructive={pendingStocktakeAction === "cancel"}

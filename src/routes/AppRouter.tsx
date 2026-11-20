@@ -36,6 +36,7 @@ import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
+import ProductCreatePage from "@/pages/manager/ProductCreatePage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
 import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
@@ -43,9 +44,7 @@ import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
 import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
-import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
-import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
 import RequestQuotes from "@/pages/shared/RequestQuotesPage";
@@ -63,6 +62,8 @@ import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
 import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
+import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
+import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -127,6 +128,7 @@ export function AppRouter() {
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
             <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
+            <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
@@ -134,7 +136,9 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />
             <Route path={ROUTES.MANAGER.suppliers} element={<ManagerSupplierManagement />} />
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
-            <Route path={ROUTES.MANAGER.shrinkage} element={<ManagerShrinkageManagement />} />
+            <Route path={ROUTES.MANAGER.purchaseReceipts} element={<PurchaseReceipt />} />
+            <Route path={ROUTES.MANAGER.inventoryCheck} element={<InventoryCheck />} />
+            <Route path={ROUTES.MANAGER.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
             <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
             <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
@@ -148,6 +152,7 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
             <Route path={ROUTES.STAFF.inventoryCheck} element={<InventoryCheck />} />
+            <Route path={ROUTES.STAFF.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
             <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />

@@ -392,12 +392,12 @@ export default function PurchaseReceiptPage() {
   }
 
   function productName(productId: string) {
-    return productById.get(productId)?.name ?? productId;
+    return productById.get(productId)?.name ?? "Không rõ sản phẩm";
   }
   function unitName(productId: string, unitId: string) {
     return (
       productById.get(productId)?.units.find((unit) => unit.unitId === unitId)
-        ?.unitName ?? unitId
+        ?.unitName ?? "—"
     );
   }
 
@@ -512,8 +512,7 @@ export default function PurchaseReceiptPage() {
                         {stockInNote.code}
                       </TableCell>
                       <TableCell>
-                        {supplierNames.get(stockInNote.supplierId) ??
-                          stockInNote.supplierId}
+                        {supplierNames.get(stockInNote.supplierId) ?? "Không rõ nhà cung cấp"}
                       </TableCell>
                       <TableCell>
                         {formatVND(stockInNote.totalAmount)}
@@ -616,8 +615,7 @@ export default function PurchaseReceiptPage() {
               <SheetHeader>
                 <SheetTitle>{detail.note.code}</SheetTitle>
                 <SheetDescription>
-                  {supplierNames.get(detail.note.supplierId) ??
-                    detail.note.supplierId}{" "}
+                  {supplierNames.get(detail.note.supplierId) ?? "Không rõ nhà cung cấp"}{" "}
                   · {formatDateTime(detail.note.receiptDate)}
                 </SheetDescription>
               </SheetHeader>

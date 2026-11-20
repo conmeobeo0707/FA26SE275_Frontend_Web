@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useLotCodes } from "@/hooks/useLotCodes";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockOutService } from "@/services/stockOutService";
@@ -43,7 +44,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 
 const PAGE_SIZE = 10;
-const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ xử lý", COMPLETED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
+const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Chờ duyệt", COMPLETED: "Đã duyệt", CANCELLED: "Đã đóng" };
 const STATUS_CLASS: Record<ApiNoteStatus, string> = { PENDING: STATUS_TONE_CLASS.warning, COMPLETED: STATUS_TONE_CLASS.success, CANCELLED: STATUS_TONE_CLASS.danger };
 const money = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 interface Row {
@@ -58,9 +59,45 @@ const emptyRow = (): Row => ({
   lotId: "",
   quantity: "",
 });
+interface WastePeriodSummary { noteCount: number; totalCost: number }
 
-export function StockOutManagementPage() {
+function getPeriodSummaries(notes: ApiStockOutNote[]): { week: WastePeriodSummary; month: WastePeriodSummary } {
+  const now = new Date();
+  const weekStart = new Date(now);
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const summaries = {
+    week: { noteCount: 0, totalCost: 0 },
+    month: { noteCount: 0, totalCost: 0 },
+  };
+
+  for (const stockOutNote of notes) {
+    // A disposal affects inventory when it is completed, so use updatedAt
+    // rather than the note creation date (which may have been PENDING).
+    const completedAt = new Date(stockOutNote.updatedAt);
+    if (Number.isNaN(completedAt.getTime()) || completedAt > now) continue;
+    if (completedAt >= weekStart) {
+      summaries.week.noteCount += 1;
+      summaries.week.totalCost += stockOutNote.totalCost;
+    }
+    if (completedAt >= monthStart) {
+      summaries.month.noteCount += 1;
+      summaries.month.totalCost += stockOutNote.totalCost;
+    }
+  }
+  return summaries;
+}
+
+export function StockOutManagementPage({ canApprove = false }: { canApprove?: boolean }) {
+  const [rejectionReason, setRejectionReason] = useState("");
   const [notes, setNotes] = useState<ApiStockOutNote[]>([]);
+  const [wasteSummary, setWasteSummary] = useState<{ week: WastePeriodSummary; month: WastePeriodSummary }>({
+    week: { noteCount: 0, totalCost: 0 },
+    month: { noteCount: 0, totalCost: 0 },
+  });
+  const [reportLoading, setReportLoading] = useState(true);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [lotsByProduct, setLotsByProduct] = useState<
     Record<string, ApiStockLot[]>
@@ -83,6 +120,9 @@ export function StockOutManagementPage() {
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [reason, setReason] = useState("EXPIRED");
   const [noteText, setNoteText] = useState("");
+  const detailProductIds = useMemo(() => [...new Set(detail?.items.map((item) => item.productId))], [detail?.items]);
+  const lotCodes = useLotCodes(detailProductIds);
+  const selectableProducts = products.filter((product) => !product.combo && product.status === "ACTIVE");
   const productMap = useMemo(
     () => new Map(products.map((product) => [product.productId, product])),
     [products],
@@ -108,21 +148,35 @@ export function StockOutManagementPage() {
     }
   }, [page, status]);
 
+  const loadWasteSummary = useCallback(async () => {
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const firstPage = await stockOutService.list({ type: "DISPOSAL", status: "COMPLETED", page: 0, size: 100, sort: "updatedAt,desc" });
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+          stockOutService.list({ type: "DISPOSAL", status: "COMPLETED", page: index + 1, size: 100, sort: "updatedAt,desc" }),
+        ),
+      );
+      const completedNotes = [firstPage, ...remainingPages].flatMap((result) => result.content);
+      setWasteSummary(getPeriodSummaries(completedNotes));
+    } catch {
+      setReportError("Không thể tải báo cáo xuất hủy theo tuần và tháng.");
+    } finally {
+      setReportLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadNotes();
   }, [loadNotes]);
   useEffect(() => {
     productApiService
       .listAll({ sort: "name,asc" })
-      .then((result) =>
-        setProducts(
-          result.filter(
-            (product) => !product.combo && product.status === "ACTIVE",
-          ),
-        ),
-      )
+      .then(setProducts)
       .catch(() => setError("Không thể tải sản phẩm."));
   }, []);
+  useEffect(() => { if (canApprove) void loadWasteSummary(); }, [canApprove, loadWasteSummary]);
 
   async function loadLots(productId: string) {
     try {
@@ -209,15 +263,19 @@ export function StockOutManagementPage() {
   async function confirmStatusUpdate() {
     if (!pendingStatusUpdate) return;
     const { note: stockOutNote, action } = pendingStatusUpdate;
+    if (action === "cancel" && !rejectionReason.trim()) {
+      setStatusUpdateError("Nhập lý do từ chối.");
+      return;
+    }
     setStatusUpdateError(null);
     setSaving(true);
     setError(null);
     try {
       if (action === "complete")
         await stockOutService.complete(stockOutNote.noteId);
-      else await stockOutService.cancel(stockOutNote.noteId);
+      else await stockOutService.cancel(stockOutNote.noteId, rejectionReason.trim());
       setPendingStatusUpdate(null);
-      await loadNotes();
+      await Promise.all([loadNotes(), loadWasteSummary()]);
       if (detail?.note.noteId === stockOutNote.noteId)
         setDetail(await stockOutService.get(stockOutNote.noteId));
     } catch {
@@ -241,7 +299,7 @@ export function StockOutManagementPage() {
           </p>
         </div>
         <Button
-          disabled={!products.length}
+          disabled={!selectableProducts.length}
           onClick={() => {
             setError(null);
             setRows([emptyRow()]);
@@ -256,6 +314,22 @@ export function StockOutManagementPage() {
           {error}
         </p>
       )}
+      {canApprove && <>
+    {reportError && <p role="alert" className="text-sm text-destructive">{reportError}</p>}
+    <section className="grid gap-4 sm:grid-cols-2" aria-label="Báo cáo tổn thất">
+      {([ ["week", "Tổn thất tuần này"], ["month", "Tổn thất tháng này"] ] as const).map(([period, title]) => {
+        const summary = wasteSummary[period];
+        return <Card key={period}><CardContent className="grid gap-2 p-4">
+          <h2 className="font-medium">{title}</h2>
+          {reportLoading ? <p className="text-sm text-muted-foreground">Đang tải báo cáo…</p> : <>
+            <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
+            <p className="text-xl font-semibold">{money(summary.totalCost)}</p>
+            <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>
+          </>}
+        </CardContent></Card>;
+      })}
+    </section>
+      </>}
       <div className="flex flex-wrap gap-2">
         {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map(
           (value) => (
@@ -307,7 +381,7 @@ export function StockOutManagementPage() {
                     <TableCell>{money(stockOutNote.totalCost)}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_CLASS[stockOutNote.status]}>
-                        {STATUS_LABEL[stockOutNote.status]}
+                        {stockOutNote.rejectionReason ? "Đã từ chối" : STATUS_LABEL[stockOutNote.status]}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -328,7 +402,7 @@ export function StockOutManagementPage() {
                       >
                         Xem
                       </Button>
-                      {stockOutNote.status === "PENDING" && (
+                      {canApprove && stockOutNote.status === "PENDING" && (
                         <>
                           <Button
                             size="sm"
@@ -342,7 +416,7 @@ export function StockOutManagementPage() {
                               });
                             }}
                           >
-                            Hoàn tất
+                            Duyệt
                           </Button>
                           <Button
                             size="sm"
@@ -350,13 +424,14 @@ export function StockOutManagementPage() {
                             disabled={saving}
                             onClick={() => {
                               setStatusUpdateError(null);
+                              setRejectionReason("");
                               setPendingStatusUpdate({
                                 note: stockOutNote,
                                 action: "cancel",
                               });
                             }}
                           >
-                            Hủy
+                            Từ chối
                           </Button>
                         </>
                       )}
@@ -398,15 +473,22 @@ export function StockOutManagementPage() {
               <SheetHeader>
                 <SheetTitle>{detail.note.code}</SheetTitle>
                 <SheetDescription>
-                  {detail.note.status} · {detail.note.note ?? ""}
+                  {detail.note.rejectionReason ? "Đã từ chối" : STATUS_LABEL[detail.note.status]}{!detail.note.stocktakeNoteId && detail.note.note && ` · ${detail.note.note}`}
                 </SheetDescription>
               </SheetHeader>
               <div className="px-4">
+                <dl className="mb-4 grid gap-2 text-sm">
+                  {detail.note.stocktakeNoteId && <div><dt>Phiếu kiểm kho</dt><dd>{detail.note.note}</dd></div>}
+                  <div><dt>Người lập</dt><dd>{detail.createdByName ?? (detail.note.createdBy ? "Không rõ người lập" : "—")}</dd></div>
+                  <div><dt>Người duyệt</dt><dd>{detail.approvedByName ?? (detail.note.approvedBy ? "Không rõ người duyệt" : "—")}</dd></div>
+                  {detail.note.approvedAt && <div><dt>Thời điểm duyệt</dt><dd>{formatDateTime(detail.note.approvedAt)}</dd></div>}
+                  {detail.note.rejectionReason && <div><dt>Lý do từ chối</dt><dd>{detail.note.rejectionReason}</dd></div>}
+                </dl>
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Sản phẩm</TableHead>
-                      <TableHead>Lô</TableHead>
+                      <TableHead>Mã lô</TableHead>
                       <TableHead>Số lượng</TableHead>
                       <TableHead>Giá vốn/đv</TableHead>
                       <TableHead>Thành tiền</TableHead>
@@ -416,13 +498,14 @@ export function StockOutManagementPage() {
                     {detail.items.map((item) => (
                       <TableRow key={item.itemId}>
                         <TableCell>
-                          {productMap.get(item.productId)?.name ??
-                            item.productId}
+                          {productMap.get(item.productId)?.name ?? "Không rõ sản phẩm"}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {item.lotId}
+                          {item.lotId ? lotCodes.get(item.lotId) ?? "—" : "—"}
                         </TableCell>
-                        <TableCell>{item.quantity}</TableCell>
+                        <TableCell>
+                          {item.quantity} {productMap.get(item.productId)?.units.find((unit) => unit.unitId === item.unitId)?.unitName}
+                        </TableCell>
                         <TableCell>{money(item.unitPrice)}</TableCell>
                         <TableCell>{money(item.totalPrice)}</TableCell>
                       </TableRow>
@@ -502,7 +585,7 @@ export function StockOutManagementPage() {
                         <SelectValue placeholder="Chọn sản phẩm" />
                       </SelectTrigger>
                       <SelectContent>
-                        {products.map((item) => (
+                        {selectableProducts.map((item) => (
                           <SelectItem
                             key={item.productId}
                             value={item.productId}
@@ -589,7 +672,7 @@ export function StockOutManagementPage() {
               Đóng
             </Button>
             <Button disabled={saving} onClick={() => void createDisposal()}>
-              {saving ? "Đang tạo…" : "Tạo phiếu chờ xử lý"}
+              {saving ? "Đang tạo…" : "Tạo phiếu chờ duyệt"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -598,18 +681,18 @@ export function StockOutManagementPage() {
         open={!!pendingStatusUpdate}
         title={
           pendingStatusUpdate?.action === "complete"
-            ? "Hoàn tất phiếu xuất hủy?"
-            : "Hủy phiếu xuất hủy?"
+            ? "Duyệt phiếu xuất hủy?"
+            : "Từ chối phiếu xuất hủy?"
         }
         description={
           pendingStatusUpdate?.action === "complete"
-            ? `Xác nhận hoàn tất phiếu ${pendingStatusUpdate.note.code}. Tồn kho của các lô đã chọn sẽ bị trừ.`
-            : `Xác nhận hủy phiếu ${pendingStatusUpdate?.note.code}. Phiếu đã hủy sẽ không thể hoàn tất.`
+            ? `Xác nhận duyệt phiếu ${pendingStatusUpdate.note.code}. Tồn kho của các lô đã chọn sẽ bị trừ.`
+            : `Từ chối phiếu ${pendingStatusUpdate?.note.code} và giữ nguyên tồn kho.`
         }
         confirmLabel={
           pendingStatusUpdate?.action === "complete"
-            ? "Hoàn tất phiếu"
-            : "Hủy phiếu"
+            ? "Duyệt phiếu"
+            : "Từ chối phiếu"
         }
         destructive={pendingStatusUpdate?.action === "cancel"}
         isLoading={saving}
@@ -618,7 +701,15 @@ export function StockOutManagementPage() {
           if (!open) setPendingStatusUpdate(null);
         }}
         onConfirm={() => void confirmStatusUpdate()}
-      />
+      >
+        {pendingStatusUpdate?.action === "cancel" && (
+          <div className="grid gap-2">
+            <Label htmlFor="disposal-rejection-reason">Lý do từ chối</Label>
+            <Input id="disposal-rejection-reason" maxLength={1000} value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)} disabled={saving} />
+          </div>
+        )}
+      </ConfirmationDialog>
     </div>
   );
 }

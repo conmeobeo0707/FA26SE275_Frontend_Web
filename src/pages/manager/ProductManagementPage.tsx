@@ -210,12 +210,6 @@ export default function ProductManagementPage() {
     })
   }, [products, search, categoryFilter, statusFilter])
 
-  function openCreateDialog() {
-    setEditingProduct(null)
-    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
-    setDialogOpen(true)
-  }
-
   function openEditDialog(product: Product) {
     setEditingProduct(product)
     setForm({
@@ -384,7 +378,7 @@ export default function ProductManagementPage() {
             </Button>
           </div>
           <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>
-          <Button onClick={openCreateDialog}>Thêm sản phẩm</Button>
+          <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>
         </div>
       </div>
 
@@ -533,9 +527,9 @@ export default function ProductManagementPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editingProduct ? "Sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
+            <DialogTitle>Sửa sản phẩm</DialogTitle>
             <DialogDescription>
-              {editingProduct ? "Cập nhật thông tin sản phẩm." : "Nhập thông tin để tạo sản phẩm mới."}
+              Cập nhật thông tin sản phẩm.
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}
