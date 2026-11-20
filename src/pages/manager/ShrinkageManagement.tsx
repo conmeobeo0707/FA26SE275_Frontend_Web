@@ -56,7 +56,7 @@ export default function ShrinkageManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>Sản phẩm</TableHead>
-                <TableHead>Số lượng</TableHead>
+                <TableHead className="text-right">Số lượng</TableHead>
                 <TableHead>Lý do</TableHead>
                 <TableHead>Ghi chú</TableHead>
                 <TableHead>Ngày</TableHead>
@@ -66,7 +66,7 @@ export default function ShrinkageManagement() {
               {notes.map((note) => (
                 <TableRow key={note.id}>
                   <TableCell className="font-medium">{note.productName}</TableCell>
-                  <TableCell>{note.quantity}</TableCell>
+                  <TableCell className="text-right">{note.quantity}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="capitalize">
                       {note.reason}

@@ -54,3 +54,11 @@ export interface MarkOrderedRequest {
 export interface RejectRequestQuoteRequest {
   reason: string;
 }
+
+/** `GET /api/v1/staff/request-quotes/summary` — no time filter; `handledByMe` ignores status, `CANCELLED` excluded. */
+export interface ApiRequestQuoteStaffSummary {
+  totalRequests: number;
+  waitingClaim: number;
+  handledByMe: number;
+  ordered: number;
+}

@@ -9,6 +9,13 @@ export interface ListStockInParams {
   sort?: string;
 }
 
+export interface StockInStatusSummary {
+  totalNotes: number;
+  pending: number;
+  totalDebt: number;
+  cancelled: number;
+}
+
 // Note: backend route has no `/v1` segment (`/api/warehouse/stock-in`), like the product module.
 export const stockInService = {
   async create(payload: StockInCreateRequest): Promise<ApiStockInNote> {
@@ -41,6 +48,12 @@ export const stockInService = {
 
   async get(id: string): Promise<ApiStockInDetail> {
     const res = await api.get<ApiEnvelope<ApiStockInDetail>>(`/api/warehouse/stock-in/${id}`);
+    return res.data.data;
+  },
+
+  /** Snapshot summary for the receipt (stock-in) voucher page's stat cards. See `PURCHASE_RECEIPT_SUMMARY_API_SPEC.md`. */
+  async summary(): Promise<StockInStatusSummary> {
+    const res = await api.get<ApiEnvelope<StockInStatusSummary>>("/api/warehouse/stock-in/summary");
     return res.data.data;
   },
 };

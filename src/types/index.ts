@@ -10,7 +10,6 @@ export * from "./inventory";
 export * from "./supplier";
 export * from "./order";
 export * from "./payment";
-export * from "./comment";
 export * from "./cart";
 export * from "./hobby";
 export * from "./customerProfile";
@@ -29,6 +28,7 @@ export * from "./receiptApi";
 export * from "./shippingApi";
 export * from "./addressApi";
 export * from "./quoteApi";
+export * from "./recommendationApi";
 
 export interface NavigationItem {
   label: string;

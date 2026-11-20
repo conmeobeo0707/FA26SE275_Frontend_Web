@@ -254,7 +254,7 @@ export default function ReceiptVoucherPage() {
           <Card>
             <CardContent className="p-0">
               {isLoading ? (
-                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
+                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text", "actions"]} />
               ) : vouchers.length === 0 ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
               ) : (
@@ -264,6 +264,7 @@ export default function ReceiptVoucherPage() {
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Danh mục</TableHead>
                       <TableHead>Ghi chú</TableHead>
+                      <TableHead>Người tạo</TableHead>
                       <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                       <SortableTableHead
                         label="Số tiền"
@@ -273,7 +274,7 @@ export default function ReceiptVoucherPage() {
                         onSort={handleSort}
                         className="text-right"
                       />
-                      <TableHead className="text-right">Thao tác</TableHead>
+                      <TableHead className="text-right"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -285,6 +286,9 @@ export default function ReceiptVoucherPage() {
                           <Badge variant="outline">{TYPE_LABEL[v.receiptCategoryType]}</Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {v.createdBy?.fullName ?? (v.paymentId ? "Hệ thống (tự động)" : "—")}
+                        </TableCell>
                         <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
                         <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
                         <TableCell className="text-right">
@@ -484,7 +488,11 @@ export default function ReceiptVoucherPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Người tạo</span>
-                  <span>{viewTarget.createdBy?.fullName ?? "—"}</span>
+                  <span>{viewTarget.createdBy?.fullName ?? (viewTarget.paymentId ? "Hệ thống (tự động)" : "—")}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Nguồn</span>
+                  <span>{viewTarget.paymentId ? "Từ thanh toán khách hàng" : "Thủ công"}</span>
                 </div>
                 <p className="text-muted-foreground">{viewTarget.note ?? "—"}</p>
               </div>

@@ -467,9 +467,9 @@ export default function InventoryCheckPage() {
                         <TableHeader>
                           <TableRow>
                             <TableHead>Mã lô</TableHead>
-                            <TableHead>Tồn hệ thống</TableHead>
-                            <TableHead>Thực tế</TableHead>
-                            <TableHead>Chênh lệch</TableHead>
+                            <TableHead className="text-right">Tồn hệ thống</TableHead>
+                            <TableHead className="text-right">Thực tế</TableHead>
+                            <TableHead className="text-right">Chênh lệch</TableHead>
                             <TableHead>Lý do chênh lệch</TableHead>
                             <TableHead>Ghi chú</TableHead>
                           </TableRow>
@@ -487,11 +487,11 @@ export default function InventoryCheckPage() {
                                 <TableCell className="font-mono text-xs">
                                   {lot.lotId}
                                 </TableCell>
-                                <TableCell>{lot.systemQuantity}</TableCell>
-                                <TableCell>
+                                <TableCell className="text-right">{lot.systemQuantity}</TableCell>
+                                <TableCell className="text-right">
                                   {detail.note.status === "DRAFT" ? (
                                     <Input
-                                      className="w-28"
+                                      className="w-28 text-right"
                                       type="number"
                                       min="0"
                                       step="0.01"
@@ -540,7 +540,7 @@ export default function InventoryCheckPage() {
                                   )}
                                 </TableCell>
                                 <TableCell
-                                  className={
+                                  className={`text-right ${
                                     difference === null
                                       ? ""
                                       : difference < 0
@@ -548,7 +548,7 @@ export default function InventoryCheckPage() {
                                         : difference > 0
                                           ? TREND_TONE_CLASS.up
                                           : "text-muted-foreground"
-                                  }
+                                  }`}
                                 >
                                   {difference ?? "—"}
                                 </TableCell>

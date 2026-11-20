@@ -280,7 +280,7 @@ export function StockOutManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Mã phiếu</TableHead>
-                <TableHead>Giá vốn</TableHead>
+                <TableHead className="text-right">Giá vốn</TableHead>
                 <TableHead>Trạng thái</TableHead>
                 <TableHead>Ngày tạo</TableHead>
                 <TableHead className="text-right">Thao tác</TableHead>
@@ -305,7 +305,7 @@ export function StockOutManagementPage() {
                     <TableCell className="font-medium">
                       {stockOutNote.code}
                     </TableCell>
-                    <TableCell>{money(stockOutNote.totalCost)}</TableCell>
+                    <TableCell className="text-right">{money(stockOutNote.totalCost)}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_CLASS[stockOutNote.status]}>
                         {STATUS_LABEL[stockOutNote.status]}
@@ -390,9 +390,9 @@ export function StockOutManagementPage() {
                     <TableRow>
                       <TableHead>Sản phẩm</TableHead>
                       <TableHead>Lô</TableHead>
-                      <TableHead>Số lượng</TableHead>
-                      <TableHead>Giá vốn/đv</TableHead>
-                      <TableHead>Thành tiền</TableHead>
+                      <TableHead className="text-right">Số lượng</TableHead>
+                      <TableHead className="text-right">Giá vốn/đv</TableHead>
+                      <TableHead className="text-right">Thành tiền</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -405,9 +405,9 @@ export function StockOutManagementPage() {
                         <TableCell className="font-mono text-xs">
                           {item.lotId}
                         </TableCell>
-                        <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{money(item.unitPrice)}</TableCell>
-                        <TableCell>{money(item.totalPrice)}</TableCell>
+                        <TableCell className="text-right">{item.quantity}</TableCell>
+                        <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
+                        <TableCell className="text-right">{money(item.totalPrice)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

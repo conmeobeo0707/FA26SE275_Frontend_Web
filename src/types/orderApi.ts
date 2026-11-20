@@ -139,3 +139,10 @@ export interface RevenueReportResponse {
   totalOrders: number;
   points: RevenuePoint[];
 }
+
+export interface OrderStatusSummary {
+  totalOrders: number;
+  pendingApproval: number;
+  shipping: number;
+  completed: number;
+}

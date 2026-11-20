@@ -1,37 +1,15 @@
-import type { PaginatedResponse } from "./common";
+// UI-facing display shape rendered by `RecipeCard` (public "Recipes" browse page), adapted from
+// `ApiRecipe` by `src/lib/recipeAdapters.ts` — not the wire format, see `ApiRecipe` in `recipeApi.ts`.
 
-export const RecipeDifficulty = {
-  Easy: "easy",
-  Medium: "medium",
-  Hard: "hard",
-} as const;
+export type RecipeDifficulty = "easy" | "medium" | "hard";
 
-export type RecipeDifficulty = (typeof RecipeDifficulty)[keyof typeof RecipeDifficulty];
+export type RecipeVideoStatus = "not_generated" | "ready";
 
-export const RecipeStatus = {
-  Draft: "draft",
-  Published: "published",
-  Reported: "reported",
-} as const;
-
-export type RecipeStatus = (typeof RecipeStatus)[keyof typeof RecipeStatus];
-
-export const RecipeVideoStatus = {
-  NotGenerated: "not_generated",
-  Queued: "queued",
-  Processing: "processing",
-  Ready: "ready",
-  Failed: "failed",
-} as const;
-
-export type RecipeVideoStatus = (typeof RecipeVideoStatus)[keyof typeof RecipeVideoStatus];
-
-export interface RecipeStep {
+export interface RecipeStepDisplay {
   order: number;
   title: string;
   description: string;
   imageUrl?: string;
-  videoUrl?: string;
 }
 
 export interface Recipe {
@@ -43,54 +21,13 @@ export interface Recipe {
   authorName: string;
   category: string;
   difficulty: RecipeDifficulty;
-  status: RecipeStatus;
+  status: "draft" | "published";
   durationMinutes: number;
   ingredients: string[];
-  steps: RecipeStep[];
+  steps: RecipeStepDisplay[];
   rating: number;
   reviewCount: number;
   videoStatus: RecipeVideoStatus;
   videoUrl?: string;
   createdAt: string;
 }
-
-export interface RecipeCreateDTO {
-  title: string;
-  description: string;
-  imageUrl: string;
-  category: string;
-  difficulty: RecipeDifficulty;
-  durationMinutes: number;
-  ingredients: string[];
-  steps: RecipeStep[];
-}
-
-export interface RecipeUpdateDTO {
-  title?: string;
-  description?: string;
-  imageUrl?: string;
-  category?: string;
-  difficulty?: RecipeDifficulty;
-  status?: RecipeStatus;
-  durationMinutes?: number;
-  ingredients?: string[];
-  steps?: RecipeStep[];
-}
-
-export interface RecipeComment {
-  id: string;
-  recipeId: string;
-  authorName: string;
-  content: string;
-  rating: number;
-  createdAt: string;
-}
-
-export interface RecipeCommentCreateDTO {
-  recipeId: string;
-  content: string;
-  rating: number;
-}
-
-export type RecipeListResponse = PaginatedResponse<Recipe>;
-export type RecipeCommentListResponse = PaginatedResponse<RecipeComment>;

@@ -16,7 +16,6 @@ import {
   Layers,
   AlertTriangle,
   ChefHat,
-  Upload,
   Sparkles,
   MessageSquare,
   Star,
@@ -24,6 +23,9 @@ import {
   FileText,
   PackagePlus,
   Banknote,
+  Carrot,
+  BrainCircuit,
+  GraduationCap,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -47,6 +49,8 @@ export const navigationItems: NavigationItem[] = [
   { label: "Cửa hàng", path: ROUTES.ADMIN.stores, icon: Store, roles: ["ADMIN"], section: "Quản lý" },
   { label: "Báo cáo", path: ROUTES.ADMIN.reports, icon: FileWarning, roles: ["ADMIN"], section: "Báo cáo & kiểm duyệt" },
   { label: "Kiểm duyệt AI", path: ROUTES.ADMIN.moderation, icon: ShieldAlert, roles: ["ADMIN"], section: "Báo cáo & kiểm duyệt" },
+  { label: "Kho tri thức gợi ý", path: ROUTES.ADMIN.recommendationKnowledge, icon: BrainCircuit, roles: ["ADMIN"], section: "Gợi ý món ăn" },
+  { label: "Huấn luyện model", path: ROUTES.ADMIN.recommendationTraining, icon: GraduationCap, roles: ["ADMIN"], section: "Gợi ý món ăn" },
 
   // Manager — order below is the sidebar display order within each section.
   { label: "Sản phẩm", path: ROUTES.MANAGER.products, icon: Package, roles: ["MANAGER"], section: "Sản phẩm" },
@@ -76,10 +80,11 @@ export const navigationItems: NavigationItem[] = [
 
   // Bakerstaff — order below is the sidebar display order within each section.
   { label: "Công thức", path: ROUTES.BAKERSTAFF.recipes, icon: ChefHat, roles: ["BAKER_STAFF"], section: "Công thức" },
-  { label: "Tạo công thức", path: ROUTES.BAKERSTAFF.recipeCreate, icon: Upload, roles: ["BAKER_STAFF"], section: "Công thức" },
+  // { label: "Tạo công thức", path: ROUTES.BAKERSTAFF.recipeCreate, icon: Upload, roles: ["BAKER_STAFF"], section: "Công thức" },
   { label: "Video AI", path: ROUTES.BAKERSTAFF.aiVideo, icon: Sparkles, roles: ["BAKER_STAFF"], section: "Nội dung AI" },
   { label: "Bình luận", path: ROUTES.BAKERSTAFF.comments, icon: MessageSquare, roles: ["BAKER_STAFF"], section: "Tương tác khách hàng" },
   { label: "Đánh giá", path: ROUTES.BAKERSTAFF.ratings, icon: Star, roles: ["BAKER_STAFF"], section: "Tương tác khách hàng" },
+  { label: "Danh mục nguyên liệu", path: ROUTES.BAKERSTAFF.ingredientCatalog, icon: Carrot, roles: ["BAKER_STAFF"], section: "Công thức" },
 
   {
     label: "Cài đặt",

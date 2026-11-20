@@ -35,6 +35,8 @@ import StaffManagement from "@/pages/admin/StaffManagementPage";
 import StoreManagement from "@/pages/admin/StoreManagement";
 import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
+import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
+import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
@@ -49,8 +51,8 @@ import ManagerShrinkageManagement from "@/pages/manager/ShrinkageManagement";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
-import RequestQuotes from "@/pages/shared/RequestQuotesPage";
-import ReceiptVouchers from "@/pages/shared/ReceiptVoucherPage";
+import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
+import ReceiptVouchers from "@/pages/receiptVouchers/ReceiptVoucherPage";
 import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
 import InventoryCheck from "@/pages/staff/InventoryCheckPage";
@@ -64,6 +66,7 @@ import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
 import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
+import IngredientCatalogPage from "@/pages/bakerstaff/IngredientCatalogPage";
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -123,6 +126,8 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.stores} element={<StoreManagement />} />
             <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
+            <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
+            <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
           </Route>
 
           {/* Manager only */}
@@ -168,6 +173,7 @@ export function AppRouter() {
             <Route path={ROUTES.BAKERSTAFF.aiVideo} element={<AIVideoGeneration />} />
             <Route path={ROUTES.BAKERSTAFF.comments} element={<CommentManagement />} />
             <Route path={ROUTES.BAKERSTAFF.ratings} element={<RatingOverview />} />
+            <Route path={ROUTES.BAKERSTAFF.ingredientCatalog} element={<IngredientCatalogPage />} />
           </Route>
         </Route>
       </Route>

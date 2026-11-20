@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
+import { fetchAllPages } from "@/services/pageParams";
 import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import type { ApiRecipe } from "@/types";
 
@@ -14,10 +15,9 @@ interface RatingSummary {
   distribution: Record<1 | 2 | 3 | 4 | 5, number>;
 }
 
-// recipeRatingService only exposes raw per-user scores — this summarizes
-// whatever page comes back (default size below) rather than every score, so
-// the average/breakdown are approximate for recipes with very many ratings.
-const RATING_SAMPLE_SIZE = 200;
+// `average`/`count` come straight from the recipe's server-computed `averageRating`/`ratingCount`
+// (source of truth). recipeRatingService only exposes raw per-user scores, so every rating is still
+// fetched (paginated in full, not just a sample) to draw the 1-5 star distribution breakdown.
 
 export default function RatingOverview() {
   const { user } = useAuth();
@@ -29,25 +29,22 @@ export default function RatingOverview() {
     if (!user) return;
     let cancelled = false;
 
-    recipeApiService
-      .search({ userId: user.id, size: 100 })
-      .then(async ({ content: ownRecipes }) => {
+    fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params }))
+      .then(async (ownRecipes) => {
         if (cancelled) return;
         setRecipes(ownRecipes);
         const entries = await Promise.all(
           ownRecipes.map(async (recipe) => {
-            const page = await recipeRatingService.listByRecipe(recipe.id, undefined, { size: RATING_SAMPLE_SIZE });
-            if (page.content.length === 0) return [recipe.id, null] as const;
+            if (!recipe.ratingCount) return [recipe.id, null] as const;
+            const allRatings = await fetchAllPages((params) => recipeRatingService.listByRecipe(recipe.id, undefined, params));
             const distribution: RatingSummary["distribution"] = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-            let total = 0;
-            for (const { score } of page.content) {
-              total += score;
+            for (const { score } of allRatings) {
               const bucket = Math.min(5, Math.max(1, Math.round(score))) as 1 | 2 | 3 | 4 | 5;
               distribution[bucket] += 1;
             }
             const summary: RatingSummary = {
-              average: total / page.content.length,
-              count: page.totalElements,
+              average: recipe.averageRating ?? 0,
+              count: recipe.ratingCount,
               distribution,
             };
             return [recipe.id, summary] as const;

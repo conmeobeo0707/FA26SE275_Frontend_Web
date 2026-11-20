@@ -20,20 +20,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
 import { recipeApiService } from "@/services/recipeApiService"
-import { recipeBookmarkService } from "@/services/recipeBookmarkService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
+import { fetchAllPages } from "@/services/pageParams"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
 import { formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
+import { ApiRecipeDifficulty, ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
-// recipeRatingService only exposes raw per-user scores — sampling a page
-// (rather than every score) keeps the average/breakdown approximate for
-// recipes with very many ratings; see Recipes group adapters for the same
-// approach elsewhere.
-const RATING_SAMPLE_SIZE = 200
+// `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
+// numbers. recipeRatingService only exposes raw per-user scores, so every rating is still fetched
+// (paginated in full) just to draw the 1-5 star distribution breakdown and the ratings list below it.
 
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
 type UiStatus = "draft" | "published" | "hidden"
@@ -62,11 +60,9 @@ export default function RecipeDetailPage() {
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null)
   const [categoryName, setCategoryName] = useState<string | null>(null)
-  const [bookmarkCount, setBookmarkCount] = useState(0)
   const [topComments, setTopComments] = useState<ApiRecipeComment[]>([])
-  const [repliesByParentId, setRepliesByParentId] = useState<Record<string, ApiRecipeComment>>({})
+  const [repliesByParentId, setRepliesByParentId] = useState<Record<string, ApiRecipeComment[]>>({})
   const [ratings, setRatings] = useState<ApiRecipeRating[]>([])
-  const [ratingTotal, setRatingTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -87,25 +83,25 @@ export default function RecipeDetailPage() {
         if (cancelled) return
         setRecipe(found)
 
-        const [commentPage, ratingPage, bookmarkPage, category] = await Promise.all([
-          recipeCommentService.listByRecipe(id, undefined, { size: 200 }),
-          recipeRatingService.listByRecipe(id, undefined, { size: RATING_SAMPLE_SIZE }),
-          recipeBookmarkService.listByRecipe(id),
+        const [allComments, allRatings, category] = await Promise.all([
+          fetchAllPages((params) => recipeCommentService.listByRecipe(id, undefined, params)),
+          fetchAllPages((params) => recipeRatingService.listByRecipe(id, undefined, params)),
           found.categoryId ? recipeCategoryService.get(found.categoryId).catch(() => null) : null,
         ])
         if (cancelled) return
 
         const topLevel: ApiRecipeComment[] = []
-        const replies: Record<string, ApiRecipeComment> = {}
-        for (const comment of commentPage.content) {
-          if (comment.parentId) replies[comment.parentId] = comment
+        const replies: Record<string, ApiRecipeComment[]> = {}
+        for (const comment of allComments) {
+          if (comment.parentId) (replies[comment.parentId] ??= []).push(comment)
           else topLevel.push(comment)
+        }
+        for (const parentId in replies) {
+          replies[parentId].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
         }
         setTopComments(topLevel)
         setRepliesByParentId(replies)
-        setRatings(ratingPage.content)
-        setRatingTotal(ratingPage.totalElements)
-        setBookmarkCount(bookmarkPage.totalElements)
+        setRatings(allRatings)
         setCategoryName(category?.name ?? null)
       })
       .catch(() => {
@@ -128,7 +124,7 @@ export default function RecipeDetailPage() {
         content: replyText,
         parentId: comment.id,
       })
-      setRepliesByParentId((current) => ({ ...current, [comment.id]: reply }))
+      setRepliesByParentId((current) => ({ ...current, [comment.id]: [...(current[comment.id] ?? []), reply] }))
       setReplyText("")
       setReplyOpenFor(null)
     } catch {
@@ -147,21 +143,30 @@ export default function RecipeDetailPage() {
         description: recipe.description,
         videoId: recipe.videoId,
         imageIds: recipe.imageIds,
-        difficulty: recipe.difficulty,
-        prepTimeMinutes: recipe.prepTimeMinutes,
-        cookTimeMinutes: recipe.cookTimeMinutes,
-        servings: recipe.servings,
+        difficulty: recipe.difficulty ?? ApiRecipeDifficulty.Easy,
+        prepTimeMinutes: recipe.prepTimeMinutes ?? 0,
+        cookTimeMinutes: recipe.cookTimeMinutes ?? 0,
+        servings: recipe.servings ?? 1,
         recipeStatus: nextStatus,
-        tools: recipe.tools.map((tool) => ({ name: tool.name })),
+        // `recipe.tools`/`.ingredients` are catalog-shaped (their `id` IS the catalog tool/ingredient
+        // id — see API_REFERENCE.md anomaly #16), so round-tripping them back just needs id+quantity.
+        tools: recipe.tools.map((tool) => ({ toolId: tool.id, quantity: tool.quantity ?? 1 })),
         ingredients: recipe.ingredients.map((ingredient) => ({
-          name: ingredient.name,
-          unit: ingredient.unit,
-          quantity: ingredient.quantity,
+          ingredientId: ingredient.id,
+          quantity: ingredient.quantity ?? 0,
         })),
         steps: recipe.steps.map((step) => ({
           stepNumber: step.stepNumber,
           instruction: step.instruction,
+          durationMinutes: step.durationMinutes ?? 0,
+          notes: step.notes,
+          recipeStepType: step.recipeStepType,
           imageIds: step.imageIds,
+          // Must round-trip these too — the backend requires every recipe-level ingredient's
+          // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
+          // omitting them makes every step look like it uses nothing, which fails that check.
+          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity })),
+          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity })),
         })),
       })
       setRecipe(updated)
@@ -188,7 +193,9 @@ export default function RecipeDetailPage() {
   const status = API_TO_UI_STATUS[recipe.recipeStatus ?? "DRAFT"] ?? "draft"
   const nextStatus: UiStatus = status === "published" ? "hidden" : "published"
   const durationMinutes = (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0)
-  const averageRating = ratings.length > 0 ? ratings.reduce((sum, r) => sum + r.score, 0) / ratings.length : 0
+  const bookmarkCount = recipe.bookmarkCount ?? 0
+  const ratingTotal = recipe.ratingCount ?? ratings.length
+  const averageRating = recipe.averageRating ?? (ratings.length > 0 ? ratings.reduce((sum, r) => sum + r.score, 0) / ratings.length : 0)
   const ratingBreakdown = ([5, 4, 3, 2, 1] as const).map((star) => {
     const count = ratings.filter((r) => Math.round(r.score) === star).length
     return { star, count, percentage: ratings.length > 0 ? (count / ratings.length) * 100 : 0 }
@@ -239,18 +246,38 @@ export default function RecipeDetailPage() {
         </TabsList>
 
         <TabsContent value="guide" className="grid gap-4 pt-4 lg:grid-cols-[300px_1fr]">
-          <Card>
-            <CardContent className="flex flex-col gap-2 pt-6">
-              <h2 className="font-semibold">Nguyên liệu</h2>
-              <ul className="flex flex-col gap-1 text-sm">
-                {recipe.ingredients.map((ing) => (
-                  <li key={ing.id}>
-                    • {ing.quantity} {ing.unit} {ing.name}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardContent className="flex flex-col gap-2 pt-6">
+                <h2 className="font-semibold">Nguyên liệu</h2>
+                <ul className="flex flex-col gap-1 text-sm">
+                  {recipe.ingredients.map((ing) => (
+                    <li key={ing.id}>
+                      • {ing.quantity} {ing.unit} {ing.name}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="flex flex-col gap-2 pt-6">
+                <h2 className="font-semibold">Dụng cụ</h2>
+                {recipe.tools.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Không có dụng cụ nào.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {recipe.tools.map((tool) => (
+                      <li key={tool.id}>
+                        • {tool.name}
+                        {tool.quantity !== undefined && tool.quantity !== 1 ? ` (x${tool.quantity})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
 
           <div className="flex flex-col gap-4">
             {steps.map((step) => (
@@ -261,10 +288,29 @@ export default function RecipeDetailPage() {
                       {step.stepNumber}
                     </span>
                     <h3 className="font-semibold">Bước {step.stepNumber}</h3>
+                    {step.durationMinutes > 0 && (
+                      <span className="text-xs text-muted-foreground">⏱ {step.durationMinutes} phút</span>
+                    )}
                   </div>
                   <p className="text-sm text-muted-foreground">{step.instruction}</p>
+                  {step.notes && <p className="text-sm italic text-muted-foreground">Ghi chú: {step.notes}</p>}
                   {step.imageUrls?.[0] && (
                     <img src={step.imageUrls[0]} alt={`Bước ${step.stepNumber}`} className="aspect-4/3 w-full max-w-md rounded object-cover" />
+                  )}
+                  {(step.ingredients.length > 0 || step.tools.length > 0) && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {step.ingredients.map((link) => (
+                        <Badge key={link.id} variant="outline">
+                          {link.quantity} {link.unit} {link.ingredientName}
+                        </Badge>
+                      ))}
+                      {step.tools.map((link) => (
+                        <Badge key={link.id} variant="outline">
+                          🔧 {link.toolName}
+                          {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
+                        </Badge>
+                      ))}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -275,7 +321,7 @@ export default function RecipeDetailPage() {
         <TabsContent value="comments" className="flex flex-col gap-4 pt-4">
           {topComments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận.</p>}
           {topComments.slice(0, commentsShown).map((comment) => {
-            const reply = repliesByParentId[comment.id]
+            const replies = repliesByParentId[comment.id] ?? []
             return (
               <div key={comment.id}>
                 <div className="flex items-start gap-3">
@@ -289,11 +335,9 @@ export default function RecipeDetailPage() {
                       <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>
-                    {!reply && (
-                      <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
-                        <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
-                      </div>
-                    )}
+                    <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                      <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
+                    </div>
 
                     {replyOpenFor === comment.id && (
                       <div className="mt-2 flex flex-col gap-2">
@@ -302,15 +346,15 @@ export default function RecipeDetailPage() {
                       </div>
                     )}
 
-                    {reply && (
-                      <div className="mt-3 ml-10">
+                    {replies.map((reply) => (
+                      <div key={reply.id} className="mt-3 ml-10">
                         <div className="flex items-center justify-between">
-                          <p className="font-bold">Bạn</p>
+                          <p className="font-bold">{reply.user?.full_name ?? "Bạn"}</p>
                           <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
                         </div>
                         <p className="text-sm">{reply.content}</p>
                       </div>
-                    )}
+                    ))}
                   </div>
                 </div>
               </div>

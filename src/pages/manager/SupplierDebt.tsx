@@ -202,9 +202,9 @@ export default function SupplierDebt() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nhà cung cấp</TableHead>
-                  <TableHead>Tổng đã nhập</TableHead>
-                  <TableHead>Đã trả</TableHead>
-                  <TableHead>Còn nợ</TableHead>
+                  <TableHead className="text-right">Tổng đã nhập</TableHead>
+                  <TableHead className="text-right">Đã trả</TableHead>
+                  <TableHead className="text-right">Còn nợ</TableHead>
                   <TableHead>Lần nhập gần nhất</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
@@ -213,9 +213,9 @@ export default function SupplierDebt() {
                 {rows.map((row) => (
                   <TableRow key={row.supplier.supplierId}>
                     <TableCell className="font-medium">{row.supplier.supplierName}</TableCell>
-                    <TableCell>{formatVND(row.total)}</TableCell>
-                    <TableCell className={TREND_TONE_CLASS.up}>{formatVND(row.paid)}</TableCell>
-                    <TableCell className={row.outstanding > 0 ? "font-medium text-destructive" : "text-muted-foreground"}>
+                    <TableCell className="text-right">{formatVND(row.total)}</TableCell>
+                    <TableCell className={`text-right ${TREND_TONE_CLASS.up}`}>{formatVND(row.paid)}</TableCell>
+                    <TableCell className={`text-right ${row.outstanding > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {formatVND(row.outstanding)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatDate(row.lastReceiptAt) : "—"}</TableCell>
@@ -251,7 +251,7 @@ export default function SupplierDebt() {
                   <TableRow>
                     <TableHead className="min-w-[120px]">Phiếu nhập</TableHead>
                     <TableHead className="min-w-[110px]">Ngày</TableHead>
-                    <TableHead className="min-w-[140px]">Dư nợ</TableHead>
+                    <TableHead className="min-w-[140px] text-right">Dư nợ</TableHead>
                     <TableHead className="min-w-[180px]">Thanh toán</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -260,7 +260,7 @@ export default function SupplierDebt() {
                     <TableRow key={note.noteId}>
                       <TableCell className="font-medium">{note.code}</TableCell>
                       <TableCell className="text-muted-foreground">{formatDate(note.receiptDate)}</TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         {formatVND(note.debtAmount)}{" "}
                         {note.paymentStatus === "PARTIAL" && <Badge variant="outline">Một phần</Badge>}
                       </TableCell>

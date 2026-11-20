@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
+import { fetchAllPages } from "@/services/pageParams";
 import type { ApiRecipe } from "@/types";
 
 export function BakerstaffDashboard() {
@@ -11,17 +12,17 @@ export function BakerstaffDashboard() {
 
   useEffect(() => {
     if (!user) return;
-    recipeApiService.search({ userId: user.id, size: 100 }).then(({ content }) => setRecipes(content));
+    fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params })).then(setRecipes);
   }, [user]);
 
   const published = recipes.filter((recipe) => recipe.recipeStatus === "PUBLISHED").length;
-  // AI video generation has no backend endpoint yet (still a bakerstaffService
-  // mock) — "pending" here just means no video has been attached at all.
   const pendingVideos = recipes.filter((recipe) => !recipe.videoUrl).length;
+  const totalViews = recipes.reduce((sum, recipe) => sum + (recipe.viewCount ?? 0), 0);
+  const totalBookmarks = recipes.reduce((sum, recipe) => sum + (recipe.bookmarkCount ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">Công thức</p>
@@ -38,6 +39,18 @@ export function BakerstaffDashboard() {
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">Video đang chờ</p>
             <p className="mt-1 text-2xl font-semibold">{pendingVideos}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground">Lượt xem</p>
+            <p className="mt-1 text-2xl font-semibold">{totalViews}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground">Lượt lưu</p>
+            <p className="mt-1 text-2xl font-semibold">{totalBookmarks}</p>
           </CardContent>
         </Card>
       </div>

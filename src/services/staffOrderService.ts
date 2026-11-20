@@ -5,6 +5,7 @@ import type {
   ApiOrderStatus,
   ApiOrderSummary,
   CancelOrderRequest,
+  OrderStatusSummary,
   RevenuePeriodType,
   RevenueReportResponse,
   SpringPage,
@@ -45,6 +46,11 @@ export const staffOrderService = {
 
   async revenueReport(params: RevenueReportParams): Promise<RevenueReportResponse> {
     const res = await api.get<ApiEnvelope<RevenueReportResponse>>("/api/v1/staff/orders/revenue", { params });
+    return res.data.data;
+  },
+
+  async summary(): Promise<OrderStatusSummary> {
+    const res = await api.get<ApiEnvelope<OrderStatusSummary>>("/api/v1/staff/orders/summary");
     return res.data.data;
   },
 

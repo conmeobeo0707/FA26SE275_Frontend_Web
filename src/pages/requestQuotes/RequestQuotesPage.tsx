@@ -27,6 +27,8 @@ import { requestQuoteService } from "@/services/requestQuoteService"
 import type { ApiOrder, ApiRequestQuote, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
+import { RequestQuoteSummaryCards } from "./RequestQuoteSummaryCards"
+
 const PAGE_SIZE = 20
 const TEXT_MAX = 500
 
@@ -232,6 +234,8 @@ export default function RequestQuotesPage() {
         <Badge variant="secondary">{totalElements}</Badge>
       </div>
 
+      <RequestQuoteSummaryCards />
+
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Tabs
@@ -261,7 +265,7 @@ export default function RequestQuotesPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Liên hệ</TableHead>
-                  <SortableTableHead label="Số dòng hàng" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTableHead label="Số dòng hàng" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="text-right" />
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Người xử lý</TableHead>
                   <SortableTableHead label="Ngày gửi" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
@@ -275,7 +279,7 @@ export default function RequestQuotesPage() {
                       <p className="font-medium">{r.contactName ?? "—"}</p>
                       <p className="text-xs text-muted-foreground">{r.contactPhone}</p>
                     </TableCell>
-                    <TableCell>{r.itemCount}</TableCell>
+                    <TableCell className="text-right">{r.itemCount}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
                     </TableCell>

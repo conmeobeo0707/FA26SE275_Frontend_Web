@@ -3,16 +3,19 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
+import { RecommendedRecipes } from "./RecommendedRecipes";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { mapApiRecipeToCard } from "@/lib/recipeAdapters";
-import { ApiRecipeStatus } from "@/types";
+import { useAuth } from "@/hooks/useAuth";
+import { ApiRecipeStatus, UserRole } from "@/types";
 import type { Recipe } from "@/types";
 
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
 
 export default function Recipes() {
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,6 +62,8 @@ export default function Recipes() {
         title="Công thức"
         description="Khám phá công thức, hoặc tìm theo tên hay danh mục để biết bạn có thể làm món gì ngay bây giờ."
       />
+
+      {user?.role === UserRole.Customer && <RecommendedRecipes />}
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

@@ -2,6 +2,7 @@ import type { ApiEnvelope, ApiPageResponse, PageParams, Tool, ToolRequest } from
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
+/** Flat tool catalog — `ToolController` was restructured 2026-11-13 and no longer has a per-recipe listing; use `recipeToolService` for recipe↔tool links. */
 export const toolService = {
   async list(search?: string, params?: PageParams): Promise<ApiPageResponse<Tool>> {
     const res = await api.get<ApiEnvelope<ApiPageResponse<Tool>>>("/api/v1/tools", {
@@ -12,13 +13,6 @@ export const toolService = {
 
   async get(toolId: string): Promise<Tool> {
     const res = await api.get<ApiEnvelope<Tool>>(`/api/v1/tools/${toolId}`);
-    return res.data.data;
-  },
-
-  async listByRecipe(recipeId: string, search?: string, params?: PageParams): Promise<ApiPageResponse<Tool>> {
-    const res = await api.get<ApiEnvelope<ApiPageResponse<Tool>>>(`/api/v1/tools/recipe/${recipeId}`, {
-      params: { search, ...toPageParams(params) },
-    });
     return res.data.data;
   },
 

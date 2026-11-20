@@ -32,6 +32,7 @@ import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
+import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
 const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
@@ -283,6 +284,8 @@ export function OrdersView() {
         <Badge variant="secondary">{totalElements}</Badge>
       </div>
 
+      <OrderSummaryCards />
+
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Tabs
@@ -364,7 +367,7 @@ export function OrdersView() {
                 <TableRow>
                   <TableHead>Mã đơn</TableHead>
                   <TableHead>Người nhận</TableHead>
-                  <SortableTableHead label="Tổng tiền" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTableHead label="Tổng tiền" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="text-right" />
                   <TableHead>PTTT</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <SortableTableHead label="Ngày đặt" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
@@ -376,7 +379,7 @@ export function OrdersView() {
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>
-                    <TableCell>{formatVND(o.total)}</TableCell>
+                    <TableCell className="text-right">{formatVND(o.total)}</TableCell>
                     <TableCell>
                       <Badge className={PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]}>{PAYMENT_METHOD_LABEL[o.paymentMethod]}</Badge>
                     </TableCell>
