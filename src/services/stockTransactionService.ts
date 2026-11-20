@@ -14,6 +14,7 @@ export interface ListStockTransactionsParams {
   transactionType?: ApiStockTransactionType;
   refType?: ApiStockTransactionRefType;
   refId?: string;
+  refCode?: string;
   from?: string;
   to?: string;
   page?: number;

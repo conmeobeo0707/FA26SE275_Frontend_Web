@@ -130,6 +130,7 @@ export function AppRouter() {
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
             <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
+            <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
             <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />

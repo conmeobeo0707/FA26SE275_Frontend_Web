@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 interface ConfirmationDialogProps {
+  children?: ReactNode;
   open: boolean;
   title: string;
   description: string;
@@ -14,6 +16,7 @@ interface ConfirmationDialogProps {
 }
 
 export function ConfirmationDialog({
+  children,
   open,
   title,
   description,
@@ -33,6 +36,7 @@ export function ConfirmationDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction

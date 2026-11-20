@@ -152,7 +152,6 @@ const EMPTY_FORM: ProductFormState = {
 }
 
 export default function ProductManagementPage() {
-  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -210,12 +209,6 @@ export default function ProductManagementPage() {
       return matchesTerm && matchesCategory && matchesStatus
     })
   }, [products, search, categoryFilter, statusFilter])
-
-  function openCreateDialog() {
-    setEditingProduct(null)
-    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
-    setDialogOpen(true)
-  }
 
   function openEditDialog(product: Product) {
     setEditingProduct(product)

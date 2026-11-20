@@ -113,7 +113,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           </Button>
         ) : (
           <Button onClick={() => navigate(ROUTES.STAFF.inventoryCheck)}>
-            <ClipboardList className="size-4" /> Tạo phiên kiểm kê
+            <ClipboardList className="size-4" /> Xem phiếu kiểm kê
           </Button>
         )}
       </div>
@@ -190,7 +190,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       {canManage && expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
       {canManage && expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
         <TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Mã lô</TableHead><TableHead>Số lượng còn</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
-        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? lot.productId}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
+        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? "Không rõ sản phẩm"}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
       </Table></CardContent></Card>}
 
       <Card>

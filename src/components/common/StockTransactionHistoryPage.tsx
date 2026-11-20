@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLotCodes } from "@/hooks/useLotCodes";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
@@ -44,7 +45,7 @@ interface FilterState {
   stockLotId: string;
   transactionType: string;
   refType: string;
-  refId: string;
+  refCode: string;
   from: string;
   to: string;
 }
@@ -54,7 +55,7 @@ const EMPTY_FILTERS: FilterState = {
   stockLotId: "ALL",
   transactionType: "ALL",
   refType: "ALL",
-  refId: "",
+  refCode: "",
   from: "",
   to: "",
 };
@@ -65,7 +66,6 @@ export default function StockTransactionHistoryPage() {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [transactionsPage, setTransactionsPage] = useState<SpringPage<ApiStockTransaction> | null>(null);
-  const [lotCodes, setLotCodes] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [isLoadingLots, setIsLoadingLots] = useState(false);
@@ -74,6 +74,8 @@ export default function StockTransactionHistoryPage() {
 
   const productNames = useMemo(() => new Map(products.map((product) => [product.productId, product.name])), [products]);
   const transactions = transactionsPage?.content ?? EMPTY_TRANSACTIONS;
+  const transactionProductIds = useMemo(() => [...new Set(transactions.map((transaction) => transaction.productId))], [transactions]);
+  const lotCodes = useLotCodes(transactionProductIds);
 
   useEffect(() => {
     let isMounted = true;
@@ -108,7 +110,7 @@ export default function StockTransactionHistoryPage() {
       stockLotId: appliedFilters.stockLotId === "ALL" ? undefined : appliedFilters.stockLotId,
       transactionType: appliedFilters.transactionType === "ALL" ? undefined : appliedFilters.transactionType as ApiStockTransactionType,
       refType: appliedFilters.refType === "ALL" ? undefined : appliedFilters.refType as ApiStockTransactionRefType,
-      refId: appliedFilters.refId.trim() || undefined,
+      refCode: appliedFilters.refCode.trim() || undefined,
       from: appliedFilters.from || undefined,
       to: appliedFilters.to || undefined,
       page,
@@ -122,23 +124,6 @@ export default function StockTransactionHistoryPage() {
     return () => { isMounted = false; };
   }, [appliedFilters, page]);
 
-  useEffect(() => {
-    let isMounted = true;
-    const productIds = [...new Set(transactions.map((transaction) => transaction.productId))];
-    if (productIds.length === 0) {
-      setLotCodes({});
-      return;
-    }
-    Promise.all(productIds.map((productId) => inventoryService.lots(productId).catch(() => [])))
-      .then((lotsByProduct) => {
-        if (!isMounted) return;
-        const nextLotCodes: Record<string, string> = {};
-        lotsByProduct.flat().forEach((lot) => { nextLotCodes[lot.lotId] = lot.lotCode; });
-        setLotCodes(nextLotCodes);
-      });
-    return () => { isMounted = false; };
-  }, [transactions]);
-
   function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
     setFilters((current) => ({ ...current, [key]: value }));
   }
@@ -151,7 +136,7 @@ export default function StockTransactionHistoryPage() {
     }
     setError(null);
     setPage(0);
-    setAppliedFilters({ ...filters, refId: filters.refId.trim() });
+    setAppliedFilters({ ...filters, refCode: filters.refCode.trim() });
   }
 
   function clearFilters() {
@@ -195,7 +180,7 @@ export default function StockTransactionHistoryPage() {
         </div>
         <div className="grid gap-2"><Label>Từ thời điểm</Label><Input type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
         <div className="grid gap-2"><Label>Đến thời điểm</Label><Input type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
-        <div className="grid gap-2 sm:col-span-2"><Label>Mã phiếu tham chiếu (UUID)</Label><Input value={filters.refId} onChange={(event) => updateFilter("refId", event.target.value)} placeholder="Nhập UUID phiếu nhập/xuất/kiểm kê" /></div>
+        <div className="grid gap-2 sm:col-span-2"><Label>Mã phiếu tham chiếu</Label><Input value={filters.refCode} onChange={(event) => updateFilter("refCode", event.target.value)} placeholder="Ví dụ STK-A1B2C3D4" /></div>
         <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 xl:col-span-4">
           <Button type="button" variant="outline" onClick={clearFilters}>Xóa bộ lọc</Button>
           <Button type="submit">Tìm giao dịch</Button>
@@ -214,13 +199,13 @@ export default function StockTransactionHistoryPage() {
             : transactions.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Không tìm thấy giao dịch phù hợp.</TableCell></TableRow>
               : transactions.map((transaction) => <TableRow key={transaction.id}>
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
-                <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? transaction.productId}</TableCell>
-                <TableCell className="font-mono text-xs">{lotCodes[transaction.stockLotId] ?? transaction.stockLotId}</TableCell>
+                <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? "Không rõ sản phẩm"}</TableCell>
+                <TableCell className="font-mono text-xs">{lotCodes.get(transaction.stockLotId) ?? "—"}</TableCell>
                 <TableCell><Badge variant="outline" className={TYPE_BADGE_CLASS[transaction.transactionType]}>{TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
                 <TableCell className={transaction.quantityChange > 0 ? "font-medium text-green-700" : transaction.quantityChange < 0 ? "font-medium text-red-700" : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
                 <TableCell>{transaction.balanceAfter.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</TableCell>
-                <TableCell><div>{REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refId}>{transaction.refId}</div></TableCell>
-                <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdBy ?? ""}>{transaction.createdBy ?? "Hệ thống"}</TableCell>
+                <TableCell><div>{REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
+                <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
               </TableRow>)}
         </TableBody>
       </Table>
