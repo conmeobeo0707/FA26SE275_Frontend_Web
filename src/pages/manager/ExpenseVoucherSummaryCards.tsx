@@ -54,10 +54,10 @@ export function ExpenseVoucherSummaryCards({ from, to, periodLabel }: ExpenseVou
           Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
         ) : (
           <>
-            <StatCard label={`Tổng chi ${periodLabel}`} value={formatVND(summary.totalAmount)} icon={Wallet} />
             <StatCard label="Số phiếu chi" value={summary.voucherCount} icon={Receipt} />
-            <StatCard label="Đã hủy" value={summary.cancelledCount} icon={XCircle} />
+            <StatCard label={`Tổng chi ${periodLabel}`} value={formatVND(summary.totalAmount)} icon={Wallet} />
             <StatCard label="TB/phiếu" value={formatVND(summary.averagePerVoucher)} icon={Calculator} />
+            <StatCard label="Đã hủy" value={summary.cancelledCount} icon={XCircle} />
           </>
         )}
       </div>

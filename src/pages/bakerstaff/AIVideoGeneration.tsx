@@ -33,8 +33,30 @@ const STATUS_LABEL: Record<VideoStatus, string> = {
 // be observed by re-fetching the recipe until `videoUrl` shows up (or giving up after a timeout).
 // There's no real progress percentage to show either way — just how long it's been waiting.
 const POLL_INTERVAL_MS = 5000;
-const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+const POLL_TIMEOUT_MS = 10 * 60 * 1000;
 const TICK_MS = 1000;
+
+// Persists each in-flight render's start time so the elapsed timer survives a tab close/reopen
+// or navigating away and back, instead of restarting from 0.
+const PROCESSING_STORAGE_KEY = "aiVideoProcessingSince";
+
+function readStoredProcessing(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(PROCESSING_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredProcessing(map: Record<string, number>) {
+  try {
+    if (Object.keys(map).length === 0) localStorage.removeItem(PROCESSING_STORAGE_KEY);
+    else localStorage.setItem(PROCESSING_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors (private mode, quota, etc.) — timer just won't survive a reload
+  }
+}
 
 export default function AIVideoGeneration() {
   const { user } = useAuth();
@@ -56,6 +78,31 @@ export default function AIVideoGeneration() {
       Object.values(timers).forEach(clearInterval);
     };
   }, []);
+
+  // Resume any renders that were already in flight before this tab was closed/navigated away
+  // from, using their original start time instead of restarting the elapsed timer at 0.
+  useEffect(() => {
+    const stored = readStoredProcessing();
+    const resumed: Record<string, number> = {};
+    const alreadyTimedOut = new Set<string>();
+    for (const [recipeId, startedAt] of Object.entries(stored)) {
+      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+        alreadyTimedOut.add(recipeId);
+      } else {
+        resumed[recipeId] = startedAt;
+        pollUntilReady(recipeId, startedAt);
+      }
+    }
+    if (Object.keys(resumed).length > 0) setProcessingSince((current) => ({ ...current, ...resumed }));
+    if (alreadyTimedOut.size > 0) setTimedOutIds((current) => new Set([...current, ...alreadyTimedOut]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keeps localStorage in sync with whatever is currently processing, so a reload/reopen can
+  // restore the right start times above.
+  useEffect(() => {
+    writeStoredProcessing(processingSince);
+  }, [processingSince]);
 
   // Only tick a clock while something is actually processing — avoids a pointless re-render loop
   // once every video is either done or has timed out.
@@ -82,8 +129,7 @@ export default function AIVideoGeneration() {
     });
   }
 
-  function pollUntilReady(recipeId: string) {
-    const startedAt = Date.now();
+  function pollUntilReady(recipeId: string, startedAt: number = Date.now()) {
     pollTimers.current[recipeId] = setInterval(async () => {
       if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
         stopPolling(recipeId);
@@ -107,20 +153,33 @@ export default function AIVideoGeneration() {
       next.delete(id);
       return next;
     });
-    setProcessingSince((current) => ({ ...current, [id]: Date.now() }));
+    const startedAt = Date.now();
+    setProcessingSince((current) => ({ ...current, [id]: startedAt }));
     try {
       await recipeVideoService.render(id);
-      pollUntilReady(id);
+      pollUntilReady(id, startedAt);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
         // A render is already in progress server-side (e.g. from a previous page load) — this
         // isn't a failure, just means we didn't start a *new* one. Keep polling/showing it as
         // processing so the "Huỷ" button appears and the existing render can still finish or be cancelled.
-        pollUntilReady(id);
+        pollUntilReady(id, startedAt);
         return;
       }
       stopPolling(id);
-      setError("Không thể bắt đầu tạo video. Có thể video cho công thức này đang được tạo, hoặc đã có lỗi xảy ra.");
+      if (axios.isAxiosError(err)) {
+        console.error("[AIVideoGeneration] render failed", err.response?.status, err.response?.data);
+        const backendMessage =
+          (err.response?.data as { message?: string } | undefined)?.message;
+        setError(
+          `Không thể bắt đầu tạo video (HTTP ${err.response?.status ?? "?"}): ${
+            backendMessage ?? err.message
+          }`,
+        );
+      } else {
+        console.error("[AIVideoGeneration] render failed", err);
+        setError("Không thể bắt đầu tạo video. Có thể video cho công thức này đang được tạo, hoặc đã có lỗi xảy ra.");
+      }
     }
   }
 
@@ -151,6 +210,7 @@ export default function AIVideoGeneration() {
                 <TableHead>Công thức</TableHead>
                 <TableHead>Bước thực hiện</TableHead>
                 <TableHead>Trạng thái video</TableHead>
+                <TableHead>Video</TableHead>
                 <TableHead className="text-right">Hành động</TableHead>
               </TableRow>
             </TableHeader>
@@ -180,6 +240,13 @@ export default function AIVideoGeneration() {
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {recipe.videoUrl ? (
+                        <video src={recipe.videoUrl} controls className="h-24 w-40 rounded bg-black object-cover" />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Chưa có video</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">

@@ -31,6 +31,8 @@ import { receiptCategoryService } from "@/services/receiptCategoryService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
 import type { ApiReceiptCategory, ApiReceiptCategoryType, ApiReceiptVoucher } from "@/types"
 
+import { ReceiptVoucherSummaryCards } from "./ReceiptVoucherSummaryCards"
+
 const PAGE_SIZE = 10
 const NAME_MAX = 150
 const NOTE_MAX = 500
@@ -217,6 +219,8 @@ export default function ReceiptVoucherPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Phiếu thu</h1>
+
+      <ReceiptVoucherSummaryCards />
 
       <Tabs defaultValue="vouchers">
         <TabsList>

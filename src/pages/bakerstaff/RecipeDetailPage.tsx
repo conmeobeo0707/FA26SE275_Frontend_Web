@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Heart, Users } from "lucide-react"
+import { ArrowLeft, Heart, PlayCircle, Users, VideoOff } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -218,25 +218,47 @@ export default function RecipeDetailPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4">
-        <img src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE} alt={recipe.title} className="max-h-80 w-full rounded-lg object-cover" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{recipe.title}</h1>
-          <p className="mt-1 text-muted-foreground">{recipe.description}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {categoryName && <Badge variant="outline">{categoryName}</Badge>}
-          <Badge variant="outline">{DIFFICULTY_LABEL[apiDifficultyToUi(recipe.difficulty)]}</Badge>
-          {durationMinutes > 0 && <span className="text-sm text-muted-foreground">⏱ {durationMinutes} phút</span>}
-          {recipe.servings !== undefined && (
-            <span className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="size-3" /> {recipe.servings} người</span>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <img
+          src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE}
+          alt={recipe.title}
+          className="h-64 w-full rounded-xl object-cover lg:col-span-2 lg:h-80"
+        />
+        <div className="h-64 overflow-hidden rounded-xl bg-black lg:h-80">
+          {recipe.videoUrl ? (
+            <video src={recipe.videoUrl} controls className="size-full object-cover" />
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground">
+              <VideoOff className="size-8" />
+              <p className="text-sm">Chưa có video</p>
+            </div>
           )}
         </div>
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1"><Heart className="size-4" /> {bookmarkCount}</span>
-          <span className="flex items-center gap-1"><Stars rating={averageRating} /> {averageRating.toFixed(1)} ({ratingTotal} đánh giá)</span>
-        </div>
       </div>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 pt-6">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{recipe.title}</h1>
+            <p className="mt-1 text-muted-foreground">{recipe.description}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {categoryName && <Badge variant="outline">{categoryName}</Badge>}
+            <Badge variant="outline">{DIFFICULTY_LABEL[apiDifficultyToUi(recipe.difficulty)]}</Badge>
+            {durationMinutes > 0 && <span className="text-sm text-muted-foreground">⏱ {durationMinutes} phút</span>}
+            {recipe.servings !== undefined && (
+              <span className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="size-3" /> {recipe.servings} người</span>
+            )}
+          </div>
+          <div className="flex items-center gap-4 border-t pt-3 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1"><Heart className="size-4" /> {bookmarkCount}</span>
+            <span className="flex items-center gap-1"><Stars rating={averageRating} /> {averageRating.toFixed(1)} ({ratingTotal} đánh giá)</span>
+            {recipe.videoUrl && (
+              <span className="flex items-center gap-1"><PlayCircle className="size-4" /> Có video hướng dẫn</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <Tabs defaultValue="guide">
         <TabsList>
