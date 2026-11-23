@@ -194,10 +194,7 @@ export default function StaffManagementPage() {
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhân viên</h1>
-          <Badge variant="secondary">{filteredStaff.length}</Badge>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhân viên</h1>
         <Button onClick={openCreateDialog}>Thêm nhân viên</Button>
       </div>
 

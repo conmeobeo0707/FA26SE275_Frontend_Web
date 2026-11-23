@@ -117,7 +117,6 @@ export function OrdersView() {
   const [paymentFilter, setPaymentFilter] = useState<ApiOrderPaymentMethod | "all">("all")
   const [page, setPage] = useState(0)
   const [orders, setOrders] = useState<ApiOrderSummary[]>([])
-  const [totalElements, setTotalElements] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -176,7 +175,6 @@ export function OrdersView() {
         size: PAGE_SIZE,
       })
       setOrders(result.content)
-      setTotalElements(result.totalElements)
       setTotalPages(result.totalPages)
     } catch (e) {
       setError(getApiErrorMessage(e, "Không tải được danh sách đơn hàng. Vui lòng thử lại."))
@@ -279,10 +277,7 @@ export function OrdersView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
 
       <OrderSummaryCards />
 

@@ -12,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
@@ -64,7 +63,6 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
   const [keyword, setKeyword] = useState("")
   const [page, setPage] = useState(0)
   const [suppliers, setSuppliers] = useState<ApiSupplier[]>([])
-  const [totalElements, setTotalElements] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -111,7 +109,6 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
         sort: "supplierName,asc",
       })
       setSuppliers(result.content)
-      setTotalElements(result.totalElements)
       setTotalPages(result.totalPages)
     } catch (e) {
       setError(getApiErrorMessage(e, "Không tải được danh sách nhà cung cấp. Vui lòng thử lại."))
@@ -220,10 +217,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 

@@ -80,7 +80,6 @@ export default function RequestQuotesPage() {
   const [page, setPage] = useState(0)
   const [rows, setRows] = useState<ApiRequestQuoteSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
-  const [totalElements, setTotalElements] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -119,7 +118,6 @@ export default function RequestQuotesPage() {
       })
       setRows(result.content)
       setTotalPages(result.totalPages)
-      setTotalElements(result.totalElements)
     } catch (e) {
       setError(getApiErrorMessage(e, "Không tải được danh sách yêu cầu đặt sỉ."))
     } finally {
@@ -229,10 +227,7 @@ export default function RequestQuotesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Yêu cầu đặt sỉ</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Yêu cầu đặt sỉ</h1>
 
       <RequestQuoteSummaryCards />
 

@@ -176,10 +176,7 @@ export default function UserManagementPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý tài khoản</h1>
-          <Badge variant="secondary">{filteredUsers.length}</Badge>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý tài khoản</h1>
         <Button onClick={openCreateDialog}>Thêm tài khoản</Button>
       </div>
 
