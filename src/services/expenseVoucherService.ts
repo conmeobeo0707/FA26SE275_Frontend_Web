@@ -52,14 +52,11 @@ export const expenseVoucherService = {
     categoryId?: string,
     params?: PageParams,
   ): Promise<SpringPage<ApiExpenseVoucher>> {
-    // Backend wraps each row as `{ response: ApiExpenseVoucher, staffName }` — unwrap it so
-    // callers get the same flat shape as every other expense-voucher endpoint.
-    const res = await api.get<ApiEnvelope<SpringPage<{ response: ApiExpenseVoucher; staffName: string | null }>>>(
+    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucher>>>(
       "/api/v1/expense-vouchers/report-detail",
       { params: { month, categoryId, ...toPageParams(params) } },
     );
-    const page = res.data.data;
-    return { ...page, content: page.content.map((row) => row.response) };
+    return res.data.data;
   },
 
   /** Stat-card snapshot for a period. `from` inclusive, `to` exclusive, both `yyyy-MM-dd`. See `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`. */

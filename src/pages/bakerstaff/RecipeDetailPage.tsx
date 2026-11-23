@@ -187,15 +187,12 @@ export default function RecipeDetailPage() {
           <Skeleton className="h-8 w-32" />
           <div className="flex items-center gap-2">
             <Skeleton className="h-5 w-16 rounded-full" />
-            <Skeleton className="h-8 w-16" />
-            <Skeleton className="h-8 w-16" />
+            <Skeleton className="h-8 w-14" />
+            <Skeleton className="h-8 w-14" />
           </div>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Skeleton className="h-64 w-full rounded-xl lg:col-span-2 lg:h-80" />
-          <Skeleton className="h-64 w-full rounded-xl lg:h-80" />
-        </div>
+        <Skeleton className="h-64 w-full rounded-xl lg:h-80" />
 
         <Card>
           <CardContent className="flex flex-col gap-3 pt-6">
@@ -207,19 +204,22 @@ export default function RecipeDetailPage() {
               <Skeleton className="h-5 w-20 rounded-full" />
               <Skeleton className="h-5 w-16 rounded-full" />
               <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-4 w-16" />
             </div>
             <div className="flex items-center gap-4 border-t pt-3">
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-10" />
+              <Skeleton className="h-4 w-28" />
             </div>
           </CardContent>
         </Card>
 
-        <div className="flex gap-2">
-          <Skeleton className="h-9 w-24" />
-          <Skeleton className="h-9 w-28" />
-          <Skeleton className="h-9 w-24" />
+        <div className="flex gap-2 border-b pb-px">
+          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-8 w-28" />
+          <Skeleton className="h-8 w-24" />
         </div>
+
+        <Skeleton className="h-64 w-full rounded-xl sm:h-96" />
 
         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <div className="flex flex-col gap-4">
