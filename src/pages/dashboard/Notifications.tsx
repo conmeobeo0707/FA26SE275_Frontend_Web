@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
+import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -119,7 +120,7 @@ export default function Notifications() {
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{notification.content}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(notification.createdAt).toLocaleString()}
+                    {formatRelativeTime(notification.createdAt)}
                   </p>
                 </div>
               </button>
