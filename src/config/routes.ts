@@ -21,6 +21,7 @@ export const ROUTES = {
   profile: "/profile",
   editProfile: "/profile/edit",
   settings: "/settings",
+  notifications: "/notifications",
 
   // Feature (shared across roles)
   recipes: "/recipes",
@@ -48,6 +49,7 @@ export const ROUTES = {
     productEditPattern: "/manager/products/:productId/edit",
     productCategories: "/manager/product-categories",
     orders: "/manager/orders",
+    payments: "/manager/payments",
     expenseVouchers: "/manager/expense-vouchers",
     cashFlow: "/manager/cash-flow",
     supplierDebt: "/manager/supplier-debt",
@@ -59,7 +61,6 @@ export const ROUTES = {
     damagedGoods: "/manager/damaged-goods",
     requestQuotes: "/manager/request-quotes",
     receiptVouchers: "/manager/receipt-vouchers",
-    financialReport: "/manager/financial-report",
   },
 
   // Staff (was QA Staff + Staff Helper)

@@ -17,8 +17,7 @@ export interface ApiRequestQuoteSummary {
   contactName: string | null;
   status: ApiRequestQuoteStatus;
   itemCount: number;
-  handledBy: string | null;
-  handledByName: string | null;
+  handledBy: ApiActorSummary | null;
   createdAt: string;
 }
 

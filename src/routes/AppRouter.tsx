@@ -21,6 +21,7 @@ import CustomerNotice from "@/pages/errors/CustomerNotice";
 
 import Dashboard from "@/pages/dashboard/Dashboard";
 import Settings from "@/pages/dashboard/Settings";
+import Notifications from "@/pages/dashboard/Notifications";
 import Profile from "@/pages/profile/Profile";
 import EditProfile from "@/pages/profile/EditProfile";
 
@@ -39,6 +40,7 @@ import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCreatePage from "@/pages/manager/ProductCreatePage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
+import PaymentManagement from "@/pages/manager/PaymentManagement";
 import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
 import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
@@ -63,7 +65,6 @@ import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
 import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
-import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -110,6 +111,7 @@ export function AppRouter() {
           <Route path={ROUTES.profile} element={<Profile />} />
           <Route path={ROUTES.editProfile} element={<EditProfile />} />
           <Route path={ROUTES.settings} element={<Settings />} />
+          <Route path={ROUTES.notifications} element={<Notifications />} />
 
           <Route path={ROUTES.reports} element={<Reports />} />
           <Route path={ROUTES.support} element={<Support />} />
@@ -131,6 +133,7 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
+            <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
             <Route path={ROUTES.MANAGER.cashFlow} element={<CashFlow />} />
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />
@@ -142,7 +145,6 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
             <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
             <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
-            <Route path={ROUTES.MANAGER.financialReport} element={<FinancialReportPage />} />
           </Route>
 
           {/* Staff only */}

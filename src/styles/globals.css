@@ -50,8 +50,8 @@
   /* Skeleton loading shimmer — see src/components/ui/skeleton.tsx */
   --animate-shimmer: shimmer 1.6s infinite;
 
-  /* Typography — Be Vietnam Pro for Vietnamese UI, Calistoga for marketing display. */
-  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  /* Typography — Inter for UI (Lab precision), Calistoga for marketing display (Atelier warmth) */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Calistoga", ui-serif, serif;
 }
 

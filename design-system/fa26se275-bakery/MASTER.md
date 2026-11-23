@@ -41,11 +41,11 @@ modes must be checked before shipping a new component.
 
 ## Typography
 
-- `--font-sans`: Be Vietnam Pro — all UI text, forms, tables, dashboard copy (`font-sans` is the body default); chosen for clear Vietnamese diacritics.
+- `--font-sans`: Inter — all UI text, forms, tables, dashboard copy (`font-sans` is the body default).
 - `--font-display`: Calistoga — marketing/display headings only (landing page `h1`/`h2`, section titles). Do not
   use `font-display` inside dashboard/table UI; it's a marketing-only accent.
-- Scale: use Tailwind's default type scale (`text-sm`/`base`/`lg`/`xl`/`2xl`/`3xl`...) — don't introduce
-  one-off `text-[Npx]` values. Use 16px for normal body copy, 14px for dense tables, and 24px for page titles.
+- Scale: rely on Tailwind's default type scale (`text-sm`/`base`/`lg`/`xl`/`2xl`/`3xl`...) — don't introduce
+  one-off `text-[Npx]` values. Body minimum `text-sm` (14px) in dense tables, `text-base` (16px) elsewhere.
 - Line-height: default Tailwind leading is fine for UI; landing copy paragraphs should keep `leading-relaxed`
   (already used in `Home.tsx`).
 

@@ -30,7 +30,7 @@ export interface ApiReceiptVoucher {
   amount: number;
   note: string | null;
   /** Null for system-generated vouchers (e.g. auto-created from a customer payment). */
-  createdBy: ApiActorSummary | string | null;
+  createdBy: ApiActorSummary | null;
   createdAt: string;
 }
 

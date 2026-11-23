@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useQueries, useQuery } from "@tanstack/react-query"
-import { Banknote, TrendingUp } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import {
@@ -15,11 +13,12 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -29,13 +28,11 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { receiptCategoryService } from "@/services/receiptCategoryService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
-import { adminAccountService } from "@/services/adminAccountService"
 import type { ApiReceiptCategory, ApiReceiptCategoryType, ApiReceiptVoucher } from "@/types"
 
 const PAGE_SIZE = 10
 const NAME_MAX = 150
 const NOTE_MAX = 500
-const SUMMARY_PAGE_SIZE = 100
 
 const TYPE_LABEL: Record<ApiReceiptCategoryType, string> = {
   SALE: "Bán hàng",
@@ -50,27 +47,6 @@ const SORT_ACCESSOR: Record<SortField, (v: ApiReceiptVoucher) => number> = {
   amount: (v) => v.amount,
 }
 
-async function loadVoucherSummary(monthKey: string) {
-  let page = 0
-  let totalCount = 0
-  let totalAmountThisMonth = 0
-
-  while (true) {
-    const result = await receiptVoucherService.list(undefined, { page, size: SUMMARY_PAGE_SIZE })
-    if (page === 0) totalCount = result.totalElements
-
-    // The API sorts newest first, so older months end the scan.
-    for (const voucher of result.content) {
-      const voucherMonth = voucher.createdAt.slice(0, 7)
-      if (voucherMonth === monthKey) totalAmountThisMonth += voucher.amount
-      else if (voucherMonth < monthKey) return { totalCount, totalAmountThisMonth }
-    }
-
-    page += 1
-    if (page >= result.totalPages) return { totalCount, totalAmountThisMonth }
-  }
-}
-
 /**
  * Receipt (money-in) vouchers + categories (`/api/v1/receipt-vouchers`, `/api/v1/receipt-categories`).
  * Shared by Manager and Staff; creating/editing/deleting categories is MANAGER-only on the backend,
@@ -79,22 +55,9 @@ async function loadVoucherSummary(monthKey: string) {
 export default function ReceiptVoucherPage() {
   const { user } = useAuth()
   const isManager = user?.role === "MANAGER"
-  const now = new Date()
-  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-  const currentMonthLabel = new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" }).format(now)
-  const {
-    data: voucherSummary,
-    isFetching: isVoucherSummaryFetching,
-    error: voucherSummaryError,
-    refetch: refetchVoucherSummary,
-  } = useQuery({
-    queryKey: ["receipt-voucher-summary", user?.id, currentMonthKey],
-    queryFn: () => loadVoucherSummary(currentMonthKey),
-  })
 
   const [categories, setCategories] = useState<ApiReceiptCategory[]>([])
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
-  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true)
 
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [page, setPage] = useState(0)
@@ -103,34 +66,11 @@ export default function ReceiptVoucherPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const creatorIds = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          vouchers.flatMap((voucher) => {
-            const creator = voucher.createdBy
-            const fullName = typeof creator === "object" && creator !== null ? creator.fullName : null
-            const id = typeof creator === "string" ? creator : creator?.id
-            return id && !fullName ? [id] : []
-          }),
-        ),
-      ),
-    [vouchers],
-  )
-  const creatorQueries = useQueries({
-    queries: creatorIds.map((id) => ({
-      queryKey: ["receipt-voucher-creator", id],
-      queryFn: () => adminAccountService.get(id),
-      staleTime: 5 * 60 * 1000,
-    })),
-  })
-  const failedCreatorQueries = creatorQueries.filter((query) => query.isError)
-
   const [voucherOpen, setVoucherOpen] = useState(false)
   const [voucherForm, setVoucherForm] = useState({ categoryId: "", amount: "", note: "" })
   const [voucherError, setVoucherError] = useState<string | null>(null)
 
-  const [activeTab, setActiveTab] = useState<"vouchers" | "categories">("vouchers")
+  const [viewTarget, setViewTarget] = useState<ApiReceiptVoucher | null>(null)
 
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -144,14 +84,11 @@ export default function ReceiptVoucherPage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const loadCategories = useCallback(async () => {
-    setIsCategoriesLoading(true)
     try {
       setCategories(await receiptCategoryService.list())
       setCategoriesError(null)
     } catch (e) {
       setCategoriesError(getApiErrorMessage(e, "Không tải được danh mục thu."))
-    } finally {
-      setIsCategoriesLoading(false)
     }
   }, [])
 
@@ -217,7 +154,6 @@ export default function ReceiptVoucherPage() {
         note: voucherForm.note.trim() || undefined,
       })
       setVoucherOpen(false)
-      await refetchVoucherSummary()
       if (page === 0) await loadVouchers()
       else setPage(0)
     } catch (e) {
@@ -281,110 +217,14 @@ export default function ReceiptVoucherPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Phiếu thu</h1>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          if (value === "vouchers" || value === "categories") setActiveTab(value)
-        }}
-      >
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
-          <TabsList className="h-auto w-max min-w-full flex-wrap justify-start gap-2 rounded-none bg-transparent p-0">
-            <TabsTrigger
-              value="vouchers"
-              className={`h-10 flex-none gap-2 rounded-none border px-3 text-base font-medium ${
-                activeTab === "vouchers"
-                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 data-[state=active]:bg-primary/10"
-                  : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
-              }`}
-            >
-              <span aria-hidden="true" className={`size-2 rounded-full ${activeTab === "vouchers" ? "bg-primary" : "bg-muted-foreground"}`} />
-              Phiếu thu
-              <span className={`inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-                activeTab === "vouchers" ? "border border-primary bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-              }`}>
-                {isVoucherSummaryFetching ? "..." : voucherSummary?.totalCount.toLocaleString("vi-VN") ?? "—"}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="categories"
-              className={`h-10 flex-none gap-2 rounded-none border px-3 text-base font-medium ${
-                activeTab === "categories"
-                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 data-[state=active]:bg-primary/10"
-                  : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
-              }`}
-            >
-              <span aria-hidden="true" className={`size-2 rounded-full ${activeTab === "categories" ? "bg-primary" : "bg-accent"}`} />
-              Danh mục thu
-              <span className={`inline-flex min-w-6 justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-                activeTab === "categories"
-                  ? "border border-primary bg-primary text-primary-foreground"
-                  : "bg-accent/10 text-accent"
-              }`}>
-                {isCategoriesLoading ? "..." : categoriesError ? "—" : categories.length.toLocaleString("vi-VN")}
-              </span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
+      <Tabs defaultValue="vouchers">
+        <TabsList>
+          <TabsTrigger value="vouchers">Phiếu thu</TabsTrigger>
+          <TabsTrigger value="categories">Danh mục thu</TabsTrigger>
+        </TabsList>
 
         <TabsContent value="vouchers" className="mt-4 flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Card className="border-primary/20 bg-primary/5">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Tổng số phiếu thu</CardTitle>
-                <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
-                  <Banknote aria-hidden="true" className="size-5 text-primary" />
-                </span>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tabular-nums text-primary">
-                  {isVoucherSummaryFetching
-                    ? "..."
-                    : voucherSummaryError
-                      ? "—"
-                      : voucherSummary?.totalCount.toLocaleString("vi-VN") ?? "—"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Tất cả danh mục thu</p>
-              </CardContent>
-            </Card>
-            <Card className="border-accent/20 bg-accent/5">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Tổng thu tháng này</CardTitle>
-                <span className="flex size-10 items-center justify-center rounded-lg bg-accent/10">
-                  <TrendingUp aria-hidden="true" className="size-5 text-accent" />
-                </span>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tabular-nums text-accent">
-                  {isVoucherSummaryFetching
-                    ? "..."
-                    : voucherSummaryError
-                      ? "—"
-                      : formatVND(voucherSummary?.totalAmountThisMonth ?? 0)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Phiếu thu phát sinh trong {currentMonthLabel}</p>
-              </CardContent>
-            </Card>
-          </div>
-
           {error && <p className="text-sm text-destructive">{error}</p>}
-          {voucherSummaryError && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-              <p>{getApiErrorMessage(voucherSummaryError, "Không tải được số liệu phiếu thu.")}</p>
-              <Button variant="outline" size="sm" onClick={() => void refetchVoucherSummary()}>Tải lại số liệu</Button>
-            </div>
-          )}
-          {failedCreatorQueries.length > 0 && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-              <p>Không tải được tên của {failedCreatorQueries.length} người tạo phiếu thu.</p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void Promise.all(failedCreatorQueries.map((query) => query.refetch()))}
-              >
-                Thử lại
-              </Button>
-            </div>
-          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Select
               value={categoryFilter}
@@ -393,7 +233,7 @@ export default function ReceiptVoucherPage() {
                 setPage(0)
               }}
             >
-              <SelectTrigger className="h-10 w-full bg-muted text-base sm:w-64">
+              <SelectTrigger className="w-full sm:w-64">
                 <SelectValue placeholder="Danh mục" />
               </SelectTrigger>
               <SelectContent>
@@ -405,7 +245,7 @@ export default function ReceiptVoucherPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button className="h-11 px-6 text-base" onClick={openVoucherDialog} disabled={categories.length === 0}>
+            <Button onClick={openVoucherDialog} disabled={categories.length === 0}>
               Tạo phiếu thu
             </Button>
           </div>
@@ -413,7 +253,7 @@ export default function ReceiptVoucherPage() {
           <Card>
             <CardContent className="p-0">
               {isLoading ? (
-                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text"]} />
+                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
               ) : vouchers.length === 0 ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
               ) : (
@@ -422,7 +262,6 @@ export default function ReceiptVoucherPage() {
                     <TableRow>
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Danh mục</TableHead>
-                      <TableHead>Người tạo</TableHead>
                       <TableHead>Ghi chú</TableHead>
                       <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                       <SortableTableHead
@@ -433,35 +272,25 @@ export default function ReceiptVoucherPage() {
                         onSort={handleSort}
                         className="text-right"
                       />
+                      <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sortedVouchers.map((v) => {
-                      const creator = v.createdBy
-                      const creatorId = typeof creator === "string" ? creator : creator?.id
-                      const directName = typeof creator === "object" && creator !== null ? creator.fullName : null
-                      const creatorQueryIndex = creatorId ? creatorIds.indexOf(creatorId) : -1
-                      const creatorQuery = creatorQueryIndex >= 0 ? creatorQueries[creatorQueryIndex] : undefined
-                      const creatorName = !creator
-                        ? "Hệ thống"
-                        : directName ||
-                          creatorQuery?.data?.fullName ||
-                          (creatorQuery?.isLoading ? "Đang tải..." : creatorQuery?.isError ? "Không tải được tên" : "—")
-
-                      return (
-                        <TableRow key={v.id}>
-                          <TableCell className="font-medium">{v.code}</TableCell>
-                          <TableCell>
-                            {v.receiptCategoryName}{" "}
-                            <Badge variant="outline">{TYPE_LABEL[v.receiptCategoryType]}</Badge>
-                          </TableCell>
-                          <TableCell>{creatorName}</TableCell>
-                          <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
-                          <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
-                          <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
-                        </TableRow>
-                      )
-                    })}
+                    {sortedVouchers.map((v) => (
+                      <TableRow key={v.id}>
+                        <TableCell className="font-medium">{v.code}</TableCell>
+                        <TableCell>
+                          {v.receiptCategoryName}{" "}
+                          <Badge variant="outline">{TYPE_LABEL[v.receiptCategoryType]}</Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
+                        <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => setViewTarget(v)}>Xem</Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               )}
@@ -640,6 +469,36 @@ export default function ReceiptVoucherPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
+        <SheetContent>
+          {viewTarget && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{viewTarget.code}</SheetTitle>
+                <SheetDescription>{formatDateTime(viewTarget.createdAt)}</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-3 px-4 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Danh mục</span>
+                  <span className="flex items-center gap-2">
+                    {viewTarget.receiptCategoryName}
+                    <Badge variant="outline">{TYPE_LABEL[viewTarget.receiptCategoryType]}</Badge>
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Số tiền</span>
+                  <span className="font-bold text-success">+{formatVND(viewTarget.amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Người tạo</span>
+                  <span>{viewTarget.createdBy?.fullName ?? "—"}</span>
+                </div>
+                <p className="text-muted-foreground">{viewTarget.note ?? "—"}</p>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
