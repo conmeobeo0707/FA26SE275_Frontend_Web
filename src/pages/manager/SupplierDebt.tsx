@@ -11,7 +11,7 @@ import { ListItemCardSkeleton, LinesSkeleton, TableRowsSkeleton } from "@/compon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PageHeader } from "@/components/common/PageHeader"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate, formatDateTime, formatVND } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { stockInService } from "@/services/stockInService"
 import { supplierApiService } from "@/services/supplierApiService"
 import { supplierPaymentService } from "@/services/supplierPaymentService"
@@ -218,7 +218,7 @@ export default function SupplierDebt() {
                     <TableCell className={`text-right ${row.outstanding > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {formatVND(row.outstanding)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatDate(row.lastReceiptAt) : "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatDateTime(row.lastReceiptAt) : "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => openHistory(row.supplier)}>
                         Lịch sử
@@ -259,7 +259,7 @@ export default function SupplierDebt() {
                   {allocationEntries.map(({ note, value }) => (
                     <TableRow key={note.noteId}>
                       <TableCell className="font-medium">{note.code}</TableCell>
-                      <TableCell className="text-muted-foreground">{formatDate(note.receiptDate)}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatDateTime(note.receiptDate)}</TableCell>
                       <TableCell className="text-right">
                         {formatVND(note.debtAmount)}{" "}
                         {note.paymentStatus === "PARTIAL" && <Badge variant="outline">Một phần</Badge>}

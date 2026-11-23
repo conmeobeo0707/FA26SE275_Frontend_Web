@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
@@ -280,7 +280,7 @@ export default function UserManagementPage() {
                         {user.status === "active" ? "Đang HĐ" : "Vô hiệu"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(user.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(user.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

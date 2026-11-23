@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLotCodes } from "@/hooks/useLotCodes";
+import { formatDateTime } from "@/lib/format";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
@@ -38,7 +39,6 @@ const TRANSACTION_TYPES = Object.keys(TYPE_LABEL) as ApiStockTransactionType[];
 const REFERENCE_TYPES = Object.keys(REF_LABEL) as ApiStockTransactionRefType[];
 const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
 const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
-const formatDateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
 interface FilterState {
   productId: string;

@@ -24,7 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier, SupplierRequest } from "@/types"
 
@@ -275,7 +275,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>
                     <TableCell>{s.email ?? "—"}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground">{s.address ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(s.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(s.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                         Sửa

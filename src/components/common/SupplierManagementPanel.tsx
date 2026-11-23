@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/table";
 import { supplierApiService } from "@/services/supplierApiService";
 import { supplierPaymentService } from "@/services/supplierPaymentService";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type {
   ApiStockInNote,
   ApiSupplier,
@@ -339,7 +339,7 @@ export function SupplierManagementPanel({
                     <TableCell>{supplier.phoneNumber ?? "—"}</TableCell>
                     <TableCell>{supplier.email ?? "—"}</TableCell>
                     <TableCell>{supplier.address ?? "—"}</TableCell>
-                    <TableCell>{formatDate(supplier.createdAt)}</TableCell>
+                    <TableCell>{formatDateTime(supplier.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <Button

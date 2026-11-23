@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Search, Users } from "lucide-react"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
@@ -265,7 +265,7 @@ export default function StaffManagementPage() {
                         {status === "active" ? "Đang HĐ" : "Vô hiệu"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(member.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(member.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

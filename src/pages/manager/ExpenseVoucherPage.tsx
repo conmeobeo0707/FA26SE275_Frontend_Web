@@ -53,7 +53,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate, formatVND } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import type { ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
@@ -448,7 +448,7 @@ export default function ExpenseVoucherPage() {
                             <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
                           </TableCell>
                           <TableCell className="text-muted-foreground">{voucher.createdBy.fullName ?? "—"}</TableCell>
-                          <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
+                          <TableCell className="text-muted-foreground">{formatDateTime(voucher.createdAt)}</TableCell>
                           <TableCell className="text-right">
                             <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
                           </TableCell>
@@ -491,7 +491,7 @@ export default function ExpenseVoucherPage() {
                         <TableCell>
                           <Badge variant="outline">{CATEGORY_TYPE_LABEL[c.type]}</Badge>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{formatDate(c.createdAt)}</TableCell>
+                        <TableCell className="text-muted-foreground">{formatDateTime(c.createdAt)}</TableCell>
                         <TableCell className="text-right">
                           <Button variant="ghost" size="sm" onClick={() => openCategoryDialog(c)}>Sửa</Button>
                           <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleteCategoryTarget(c)}>Xóa</Button>
@@ -570,7 +570,7 @@ export default function ExpenseVoucherPage() {
             <>
               <SheetHeader>
                 <SheetTitle>{viewTarget.code}</SheetTitle>
-                <SheetDescription>{formatDate(viewTarget.createdAt)}</SheetDescription>
+                <SheetDescription>{formatDateTime(viewTarget.createdAt)}</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-3 px-4 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">Danh mục</span><Badge variant="outline">{viewTarget.expenseCategoryName}</Badge></div>

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -501,7 +501,7 @@ export default function ProductManagementPage() {
                         {product.status === "active" ? "Đang bán" : "Ngừng bán"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(product.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(product.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

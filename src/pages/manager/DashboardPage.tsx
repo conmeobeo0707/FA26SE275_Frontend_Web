@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ROUTES } from "@/config/routes"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderStatus, ApiOrderSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -255,7 +255,7 @@ export default function DashboardPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{order.code}</p>
                   <p className="truncate text-xs text-muted-foreground">{order.receiverName}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">{formatDateTime(order.createdAt)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span className="text-sm font-medium">{formatVND(order.total)}</span>
