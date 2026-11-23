@@ -152,6 +152,8 @@ export interface RecipeStepRequest extends RecipeStepEmbeddedRequest {
 export interface ApiRecipe {
   id: string;
   userId: string;
+  /** Creator's display info — added alongside `userId`, which is kept for backward compat. */
+  user?: ApiUserSummary;
   categoryId?: string;
   title: string;
   description?: string;
@@ -203,8 +205,8 @@ export interface RecipeSearchParams {
 
 export interface ApiUserSummary {
   id: string;
-  avatar_url?: string;
-  full_name?: string;
+  avatarUrl?: string;
+  fullName?: string;
 }
 
 export interface ApiRecipeComment {

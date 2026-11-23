@@ -201,12 +201,12 @@ export default function RecipeDetails() {
             <Card key={comment.id}>
               <CardContent className="flex gap-3 py-4">
                 <Avatar size="sm">
-                  <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "Người dùng"} />
-                  <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
+                  <AvatarImage src={comment.user?.avatarUrl} alt={comment.user?.fullName ?? "Người dùng"} />
+                  <AvatarFallback>{(comment.user?.fullName ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">
-                    {comment.user?.full_name ?? `Người dùng ${comment.userId}`}
+                    {comment.user?.fullName ?? `Người dùng ${comment.userId}`}
                   </p>
                   <p className="text-sm">{comment.content}</p>
                 </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
@@ -24,10 +25,12 @@ export default function RatingOverview() {
   const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
   const [ratings, setRatings] = useState<Record<string, RatingSummary>>({});
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    setIsLoading(true);
 
     fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params }))
       .then(async (ownRecipes) => {
@@ -57,6 +60,9 @@ export default function RatingOverview() {
       })
       .catch(() => {
         if (!cancelled) setError("Không thể tải đánh giá. Vui lòng thử lại.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
       });
 
     return () => {
@@ -69,7 +75,29 @@ export default function RatingOverview() {
       <PageHeader title="Tổng quan đánh giá" description="Xem điểm đánh giá trung bình và phân bố đánh giá theo từng công thức." />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        {recipes.map((recipe) => {
+        {isLoading &&
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-5 w-40" />
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-4 rounded-full" />
+                  <Skeleton className="h-6 w-10" />
+                  <Skeleton className="h-4 w-20" />
+                </div>
+                {Array.from({ length: 5 }).map((__, star) => (
+                  <div key={star} className="flex items-center gap-2">
+                    <Skeleton className="h-3 w-3" />
+                    <Skeleton className="h-1.5 flex-1 rounded-full" />
+                    <Skeleton className="h-3 w-8" />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+        {!isLoading && recipes.map((recipe) => {
           const rating = ratings[recipe.id];
           return (
             <Card key={recipe.id}>

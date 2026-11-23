@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Heart, PlayCircle, Users, VideoOff } from "lucide-react"
+import { ArrowLeft, Clock, Heart, PlayCircle, Star, Users, VideoOff } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +27,7 @@ import { recipeRatingService } from "@/services/recipeRatingService"
 import { fetchAllPages } from "@/services/pageParams"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
 import { formatDateTime } from "@/lib/format"
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeDifficulty, ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
@@ -46,10 +47,12 @@ const API_TO_UI_STATUS: Record<string, UiStatus> = { DRAFT: "draft", PUBLISHED: 
 const PAGE_SIZE = 5
 
 function Stars({ rating }: { rating: number }) {
+  const rounded = Math.round(rating)
   return (
-    <span className="text-warning">
-      {"★".repeat(Math.round(rating))}
-      {"☆".repeat(5 - Math.round(rating))}
+    <span className="inline-flex items-center gap-0.5">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Star key={i} className={`size-3.5 ${i < rounded ? RATING_STAR_CLASS : "text-muted-foreground"}`} />
+      ))}
     </span>
   )
 }
@@ -177,7 +180,82 @@ export default function RecipeDetailPage() {
     }
   }
 
-  if (isLoading) return null
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-32" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-8 w-16" />
+            <Skeleton className="h-8 w-16" />
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Skeleton className="h-64 w-full rounded-xl lg:col-span-2 lg:h-80" />
+          <Skeleton className="h-64 w-full rounded-xl lg:h-80" />
+        </div>
+
+        <Card>
+          <CardContent className="flex flex-col gap-3 pt-6">
+            <div>
+              <Skeleton className="h-7 w-2/3" />
+              <Skeleton className="mt-2 h-4 w-full max-w-2xl" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <div className="flex items-center gap-4 border-t pt-3">
+              <Skeleton className="h-4 w-12" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-28" />
+          <Skeleton className="h-9 w-24" />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardContent className="flex flex-col gap-2 pt-6">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-4 w-2/3" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex flex-col gap-2 pt-6">
+                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-4 w-3/4" />
+              </CardContent>
+            </Card>
+          </div>
+          <div className="flex flex-col gap-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Card key={i}>
+                <CardContent className="flex flex-col gap-3 pt-6">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="size-7 shrink-0 rounded-full" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (!recipe) {
     return (
@@ -218,23 +296,11 @@ export default function RecipeDetailPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <img
-          src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE}
-          alt={recipe.title}
-          className="h-64 w-full rounded-xl object-cover lg:col-span-2 lg:h-80"
-        />
-        <div className="h-64 overflow-hidden rounded-xl bg-black lg:h-80">
-          {recipe.videoUrl ? (
-            <video src={recipe.videoUrl} controls className="size-full object-cover" />
-          ) : (
-            <div className="flex size-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground">
-              <VideoOff className="size-8" />
-              <p className="text-sm">Chưa có video</p>
-            </div>
-          )}
-        </div>
-      </div>
+      <img
+        src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE}
+        alt={recipe.title}
+        className="h-64 w-full rounded-xl object-cover lg:h-80"
+      />
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-6">
@@ -245,7 +311,9 @@ export default function RecipeDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             {categoryName && <Badge variant="outline">{categoryName}</Badge>}
             <Badge variant="outline">{DIFFICULTY_LABEL[apiDifficultyToUi(recipe.difficulty)]}</Badge>
-            {durationMinutes > 0 && <span className="text-sm text-muted-foreground">⏱ {durationMinutes} phút</span>}
+            {durationMinutes > 0 && (
+              <span className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" /> {durationMinutes} phút</span>
+            )}
             {recipe.servings !== undefined && (
               <span className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="size-3" /> {recipe.servings} người</span>
             )}
@@ -267,8 +335,20 @@ export default function RecipeDetailPage() {
           <TabsTrigger value="reviews">Đánh giá ({ratingTotal})</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="guide" className="grid gap-4 pt-4 lg:grid-cols-[300px_1fr]">
-          <div className="flex flex-col gap-4">
+        <TabsContent value="guide" className="flex flex-col gap-4 pt-4">
+          <div className="h-64 overflow-hidden rounded-xl bg-black sm:h-96">
+            {recipe.videoUrl ? (
+              <video src={recipe.videoUrl} controls className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground">
+                <VideoOff className="size-8" />
+                <p className="text-sm">Chưa có video</p>
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+            <div className="flex flex-col gap-4">
             <Card>
               <CardContent className="flex flex-col gap-2 pt-6">
                 <h2 className="font-semibold">Nguyên liệu</h2>
@@ -311,7 +391,7 @@ export default function RecipeDetailPage() {
                     </span>
                     <h3 className="font-semibold">Bước {step.stepNumber}</h3>
                     {step.durationMinutes > 0 && (
-                      <span className="text-xs text-muted-foreground">⏱ {step.durationMinutes} phút</span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="size-3" /> {step.durationMinutes} phút</span>
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground">{step.instruction}</p>
@@ -328,7 +408,7 @@ export default function RecipeDetailPage() {
                       ))}
                       {step.tools.map((link) => (
                         <Badge key={link.id} variant="outline">
-                          🔧 {link.toolName}
+                          {link.toolName}
                           {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
                         </Badge>
                       ))}
@@ -337,6 +417,7 @@ export default function RecipeDetailPage() {
                 </CardContent>
               </Card>
             ))}
+          </div>
           </div>
         </TabsContent>
 
@@ -348,12 +429,12 @@ export default function RecipeDetailPage() {
               <div key={comment.id}>
                 <div className="flex items-start gap-3">
                   <Avatar size="sm">
-                    <AvatarImage src={comment.user?.avatar_url} alt={comment.user?.full_name ?? "Người dùng"} />
-                    <AvatarFallback>{(comment.user?.full_name ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarImage src={comment.user?.avatarUrl} alt={comment.user?.fullName ?? "Người dùng"} />
+                    <AvatarFallback>{(comment.user?.fullName ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <p className="font-bold">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
+                      <p className="font-bold">{comment.user?.fullName ?? `Người dùng ${comment.userId}`}</p>
                       <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
                     </div>
                     <p className="text-sm">{comment.content}</p>
@@ -371,7 +452,7 @@ export default function RecipeDetailPage() {
                     {replies.map((reply) => (
                       <div key={reply.id} className="mt-3 ml-10">
                         <div className="flex items-center justify-between">
-                          <p className="font-bold">{reply.user?.full_name ?? "Bạn"}</p>
+                          <p className="font-bold">{reply.user?.fullName ?? "Bạn"}</p>
                           <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
                         </div>
                         <p className="text-sm">{reply.content}</p>
@@ -398,7 +479,7 @@ export default function RecipeDetailPage() {
               <div className="flex-1 space-y-1">
                 {ratingBreakdown.map((row) => (
                   <div key={row.star} className="flex items-center gap-2 text-sm">
-                    <span className="w-8">⭐{row.star}</span>
+                    <span className="flex w-10 items-center gap-0.5"><Star className={`size-3 ${RATING_STAR_CLASS}`} />{row.star}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                       <div className="h-full bg-warning" style={{ width: `${row.percentage}%` }} />
                     </div>

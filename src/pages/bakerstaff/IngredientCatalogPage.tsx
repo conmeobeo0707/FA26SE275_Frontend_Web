@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader } from "@/components/common/PageHeader"
+import { ListItemCardSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { ingredientCatalogService } from "@/services/ingredientCatalogService"
 import type { IngredientAlias, IngredientCatalogEntry, UnlinkedIngredientGroup } from "@/types"
 
@@ -90,9 +91,10 @@ function CatalogTab() {
   const [newName, setNewName] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<Record<string, string>>({})
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    ingredientCatalogService.list().then(setEntries)
+    ingredientCatalogService.list().then(setEntries).finally(() => setIsLoading(false))
   }, [])
 
   async function handleCreate() {
@@ -144,6 +146,9 @@ function CatalogTab() {
       </div>
       <Card>
         <CardContent className="p-0">
+          {isLoading ? (
+            <TableRowsSkeleton columns={["text", "badge", "actions"]} />
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -176,6 +181,7 @@ function CatalogTab() {
               ))}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -189,6 +195,7 @@ function UnlinkedTab() {
   const [selectedCatalogId, setSelectedCatalogId] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [linkedNames, setLinkedNames] = useState<Set<string>>(new Set())
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     ingredientCatalogService.list(true).then(setCatalog)
@@ -200,7 +207,7 @@ function UnlinkedTab() {
   }
 
   useEffect(() => {
-    load()
+    load().finally(() => setIsLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -227,8 +234,9 @@ function UnlinkedTab() {
         />
         <Button variant="outline" onClick={load}>Tìm</Button>
       </div>
-      {groups.length === 0 && <p className="text-sm text-muted-foreground">Không có tên nguyên liệu nào chưa được gán.</p>}
-      {groups.map((group) => {
+      {isLoading && <ListItemCardSkeleton items={4} />}
+      {!isLoading && groups.length === 0 && <p className="text-sm text-muted-foreground">Không có tên nguyên liệu nào chưa được gán.</p>}
+      {!isLoading && groups.map((group) => {
         const isLinked = linkedNames.has(group.name)
         return (
           <Card key={group.name} className={isLinked ? "opacity-50" : undefined}>

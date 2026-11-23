@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Select,
   SelectContent,
@@ -512,6 +513,7 @@ export default function RecipeEditorPage() {
   const isEdit = !!id
 
   const [form, setForm] = useState<RecipeFormData>(INITIAL_FORM)
+  const [isLoadingRecipe, setIsLoadingRecipe] = useState(isEdit)
   const [categories, setCategories] = useState<RecipeCategory[]>([])
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -536,7 +538,11 @@ export default function RecipeEditorPage() {
       setForm(INITIAL_FORM)
       return
     }
-    recipeApiService.get(id).then((recipe) => setForm(mapApiRecipeToForm(recipe)))
+    setIsLoadingRecipe(true)
+    recipeApiService
+      .get(id)
+      .then((recipe) => setForm(mapApiRecipeToForm(recipe)))
+      .finally(() => setIsLoadingRecipe(false))
   }, [id])
 
   function patch(partial: Partial<RecipeFormData>) {
@@ -742,6 +748,74 @@ export default function RecipeEditorPage() {
       </div>
 
       {saveError && <p className="text-sm text-destructive">{saveError}</p>}
+
+      {isLoadingRecipe ? (
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-4 w-48" />
+          <Card>
+            <CardHeader className="font-semibold">Thông tin cơ bản</CardHeader>
+            <CardContent className="grid gap-4 xl:grid-cols-[300px_1fr]">
+              <Skeleton className="aspect-video w-full rounded-lg" />
+              <div className="grid gap-4">
+                <div className="grid gap-2">
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-20 w-full" />
+                </div>
+                <div className="grid gap-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
+                <div className="grid gap-2">
+                  <Skeleton className="h-4 w-16" />
+                  <div className="flex gap-4">
+                    <Skeleton className="h-5 w-16" />
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-5 w-16" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="font-semibold">Nguyên liệu (cả công thức)</CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-2/3" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="font-semibold">Dụng cụ (cả công thức)</CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-2/3" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="font-semibold">Các bước</CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="flex flex-col gap-3 pt-6">
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-16 w-full" />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Skeleton className="h-9 w-full" />
+                      <Skeleton className="h-9 w-full" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <>
       <div className="text-sm text-muted-foreground">Tổng thời gian ước tính: {totalTime} phút</div>
 
       <Card>
@@ -986,6 +1060,8 @@ export default function RecipeEditorPage() {
           <p className="text-xs text-muted-foreground">Tags chưa được lưu — backend chưa hỗ trợ.</p>
         </CardContent>
       </Card>
+        </>
+      )}
     </div>
   )
 }
