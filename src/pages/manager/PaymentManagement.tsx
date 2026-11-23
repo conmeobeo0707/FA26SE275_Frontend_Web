@@ -69,20 +69,20 @@ export default function PaymentManagement() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Tháng</TableHead>
-                  <TableHead>Đơn hàng</TableHead>
-                  <TableHead>Thu</TableHead>
-                  <TableHead>Chi</TableHead>
-                  <TableHead>Ròng</TableHead>
+                  <TableHead className="text-right">Đơn hàng</TableHead>
+                  <TableHead className="text-right">Thu</TableHead>
+                  <TableHead className="text-right">Chi</TableHead>
+                  <TableHead className="text-right">Ròng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {monthly.map((row) => (
                   <TableRow key={row.month}>
                     <TableCell className="font-medium">{row.label}</TableCell>
-                    <TableCell>{row.orders}</TableCell>
-                    <TableCell className={TREND_TONE_CLASS.up}>{formatVND(row.revenue)}</TableCell>
-                    <TableCell className={TREND_TONE_CLASS.down}>{formatVND(row.expense)}</TableCell>
-                    <TableCell className="font-medium">{formatVND(row.net)}</TableCell>
+                    <TableCell className="text-right">{row.orders}</TableCell>
+                    <TableCell className={`text-right ${TREND_TONE_CLASS.up}`}>{formatVND(row.revenue)}</TableCell>
+                    <TableCell className={`text-right ${TREND_TONE_CLASS.down}`}>{formatVND(row.expense)}</TableCell>
+                    <TableCell className="text-right font-medium">{formatVND(row.net)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -106,16 +106,16 @@ export default function PaymentManagement() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Ngày</TableHead>
-                  <TableHead>Đơn đã giao</TableHead>
-                  <TableHead>Doanh thu</TableHead>
+                  <TableHead className="text-right">Đơn đã giao</TableHead>
+                  <TableHead className="text-right">Doanh thu</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {daily.map((p) => (
                   <TableRow key={p.period}>
                     <TableCell className="font-medium">{formatDate(p.period)}</TableCell>
-                    <TableCell>{p.orderCount}</TableCell>
-                    <TableCell>{formatVND(p.revenue)}</TableCell>
+                    <TableCell className="text-right">{p.orderCount}</TableCell>
+                    <TableCell className="text-right">{formatVND(p.revenue)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

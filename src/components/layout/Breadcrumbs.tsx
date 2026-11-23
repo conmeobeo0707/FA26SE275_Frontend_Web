@@ -20,6 +20,7 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.notifications]: "Thông báo",
   [ROUTES.reports]: "Báo cáo",
   [ROUTES.support]: "Hỗ trợ",
+  [ROUTES.BAKERSTAFF.recipeCreate]: "Tạo công thức",
 };
 
 // Single source of truth for breadcrumb labels: reuse the exact Vietnamese
@@ -76,9 +77,10 @@ export function Breadcrumbs() {
             // segment) so the link target still points at the real URL.
             const path = "/" + segments.slice(0, index + 1).join("/");
             const isLast = index === lastVisibleIndex;
-            // Only the last segment is looked up by full path (e.g. "Đơn hàng" for
-            // /staff/orders); falls back to a plain capitalized slug otherwise.
-            const label = (isLast && PATH_LABELS[path]) || toLabel(segment);
+            // Looked up by full path first (e.g. "Đơn hàng" for /staff/orders,
+            // whether it's the last crumb or an intermediate one); falls back to
+            // a plain capitalized slug only when no known route matches.
+            const label = PATH_LABELS[path] || toLabel(segment);
             return (
               <span key={path} className="flex items-center gap-1.5 sm:gap-2.5">
                 <BreadcrumbSeparator />

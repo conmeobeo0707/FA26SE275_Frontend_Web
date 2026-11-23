@@ -1,4 +1,4 @@
-import type { ApiEnvelope, ApiPageResponse, ApiRecipeStep, PageParams, RecipeStepRequest } from "@/types";
+import type { ApiEnvelope, ApiPageResponse, ApiRecipeStep, PageParams, RecipeStepEmbeddedRequest, RecipeStepRequest } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -27,7 +27,8 @@ export const recipeStepService = {
     return res.data.data;
   },
 
-  async update(recipeStepId: string, payload: RecipeStepRequest): Promise<ApiRecipeStep> {
+  /** `PUT /recipe-steps/{id}` takes the embedded shape — no `recipeId` field. */
+  async update(recipeStepId: string, payload: RecipeStepEmbeddedRequest): Promise<ApiRecipeStep> {
     const res = await api.put<ApiEnvelope<ApiRecipeStep>>(`/api/v1/recipe-steps/${recipeStepId}`, payload);
     return res.data.data;
   },

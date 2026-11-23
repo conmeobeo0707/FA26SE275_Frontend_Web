@@ -2,6 +2,7 @@ import type { ApiEnvelope, ApiPageResponse, Ingredient, IngredientRequest, PageP
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
+/** Flat ingredient catalog — `IngredientController` was restructured 2026-11-13 and no longer has a per-recipe listing; use `recipeIngredientService` for recipe↔ingredient links. */
 export const ingredientService = {
   async list(search?: string, params?: PageParams): Promise<ApiPageResponse<Ingredient>> {
     const res = await api.get<ApiEnvelope<ApiPageResponse<Ingredient>>>("/api/v1/ingredients", {
@@ -12,13 +13,6 @@ export const ingredientService = {
 
   async get(ingredientId: string): Promise<Ingredient> {
     const res = await api.get<ApiEnvelope<Ingredient>>(`/api/v1/ingredients/${ingredientId}`);
-    return res.data.data;
-  },
-
-  async listByRecipe(recipeId: string, search?: string, params?: PageParams): Promise<ApiPageResponse<Ingredient>> {
-    const res = await api.get<ApiEnvelope<ApiPageResponse<Ingredient>>>(`/api/v1/ingredients/recipe/${recipeId}`, {
-      params: { search, ...toPageParams(params) },
-    });
     return res.data.data;
   },
 

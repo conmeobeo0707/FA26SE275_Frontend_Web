@@ -1,4 +1,11 @@
-import type { ApiEnvelope, ApiReceiptVoucher, CreateReceiptVoucherRequest, PageParams, SpringPage } from "@/types";
+import type {
+  ApiEnvelope,
+  ApiReceiptVoucher,
+  CreateReceiptVoucherRequest,
+  PageParams,
+  ReceiptVoucherSummary,
+  SpringPage,
+} from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -21,6 +28,12 @@ export const receiptVoucherService = {
     const res = await api.get<ApiEnvelope<SpringPage<ApiReceiptVoucher>>>("/api/v1/receipt-vouchers", {
       params: { categoryId, ...toPageParams({ page, size }) },
     });
+    return res.data.data;
+  },
+
+  /** Stat-card snapshot, no time filter. See `RECEIPT_VOUCHER_SUMMARY_API_SPEC.md`. */
+  async summary(): Promise<ReceiptVoucherSummary> {
+    const res = await api.get<ApiEnvelope<ReceiptVoucherSummary>>("/api/v1/receipt-vouchers/summary");
     return res.data.data;
   },
 };

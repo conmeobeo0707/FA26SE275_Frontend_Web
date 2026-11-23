@@ -4,6 +4,7 @@ import type {
   CancelExpenseVoucherRequest,
   CreateExpenseVoucherRequest,
   ExpenseReport,
+  ExpenseVoucherSummary,
   PageParams,
   SpringPage,
   UpdateExpenseVoucherRequest,
@@ -51,8 +52,20 @@ export const expenseVoucherService = {
     categoryId?: string,
     params?: PageParams,
   ): Promise<SpringPage<ApiExpenseVoucher>> {
-    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucher>>>("/api/v1/expense-vouchers/report-detail", {
-      params: { month, categoryId, ...toPageParams(params) },
+    // Backend wraps each row as `{ response: ApiExpenseVoucher, staffName }` — unwrap it so
+    // callers get the same flat shape as every other expense-voucher endpoint.
+    const res = await api.get<ApiEnvelope<SpringPage<{ response: ApiExpenseVoucher; staffName: string | null }>>>(
+      "/api/v1/expense-vouchers/report-detail",
+      { params: { month, categoryId, ...toPageParams(params) } },
+    );
+    const page = res.data.data;
+    return { ...page, content: page.content.map((row) => row.response) };
+  },
+
+  /** Stat-card snapshot for a period. `from` inclusive, `to` exclusive, both `yyyy-MM-dd`. See `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`. */
+  async summary(from: string, to: string): Promise<ExpenseVoucherSummary> {
+    const res = await api.get<ApiEnvelope<ExpenseVoucherSummary>>("/api/v1/expense-vouchers/summary", {
+      params: { from, to },
     });
     return res.data.data;
   },

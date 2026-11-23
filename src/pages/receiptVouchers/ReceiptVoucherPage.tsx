@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -29,6 +30,8 @@ import { formatDateTime, formatVND } from "@/lib/format"
 import { receiptCategoryService } from "@/services/receiptCategoryService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
 import type { ApiReceiptCategory, ApiReceiptCategoryType, ApiReceiptVoucher } from "@/types"
+
+import { ReceiptVoucherSummaryCards } from "./ReceiptVoucherSummaryCards"
 
 const PAGE_SIZE = 10
 const NAME_MAX = 150
@@ -217,6 +220,8 @@ export default function ReceiptVoucherPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Phiếu thu</h1>
 
+      <ReceiptVoucherSummaryCards />
+
       <Tabs defaultValue="vouchers">
         <TabsList>
           <TabsTrigger value="vouchers">Phiếu thu</TabsTrigger>
@@ -253,7 +258,7 @@ export default function ReceiptVoucherPage() {
           <Card>
             <CardContent className="p-0">
               {isLoading ? (
-                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
+                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text", "actions"]} />
               ) : vouchers.length === 0 ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
               ) : (
@@ -263,6 +268,7 @@ export default function ReceiptVoucherPage() {
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Danh mục</TableHead>
                       <TableHead>Ghi chú</TableHead>
+                      <TableHead>Người tạo</TableHead>
                       <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
                       <SortableTableHead
                         label="Số tiền"
@@ -272,7 +278,7 @@ export default function ReceiptVoucherPage() {
                         onSort={handleSort}
                         className="text-right"
                       />
-                      <TableHead className="text-right">Thao tác</TableHead>
+                      <TableHead className="text-right"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -284,6 +290,9 @@ export default function ReceiptVoucherPage() {
                           <Badge variant="outline">{TYPE_LABEL[v.receiptCategoryType]}</Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{v.note ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {v.createdBy?.fullName ?? (v.paymentId ? "Hệ thống (tự động)" : "—")}
+                        </TableCell>
                         <TableCell className="text-muted-foreground">{formatDateTime(v.createdAt)}</TableCell>
                         <TableCell className="text-right font-medium text-success">+{formatVND(v.amount)}</TableCell>
                         <TableCell className="text-right">
@@ -297,19 +306,11 @@ export default function ReceiptVoucherPage() {
             </CardContent>
           </Card>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-end gap-3 text-sm">
-              <span className="text-muted-foreground">
-                Trang {page + 1} / {totalPages}
-              </span>
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                Trước
-              </Button>
-              <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                Sau
-              </Button>
-            </div>
-          )}
+          <DataPagination
+            page={page + 1}
+            totalPages={totalPages}
+            onPageChange={(p) => setPage(p - 1)}
+          />
         </TabsContent>
 
         <TabsContent value="categories" className="mt-4 flex flex-col gap-4">
@@ -491,7 +492,11 @@ export default function ReceiptVoucherPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Người tạo</span>
-                  <span>{viewTarget.createdBy?.fullName ?? "—"}</span>
+                  <span>{viewTarget.createdBy?.fullName ?? (viewTarget.paymentId ? "Hệ thống (tự động)" : "—")}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Nguồn</span>
+                  <span>{viewTarget.paymentId ? "Từ thanh toán khách hàng" : "Thủ công"}</span>
                 </div>
                 <p className="text-muted-foreground">{viewTarget.note ?? "—"}</p>
               </div>

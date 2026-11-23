@@ -216,17 +216,17 @@ export default function DashboardPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>#</TableHead>
+                  <TableHead className="text-center">#</TableHead>
                   <TableHead>Sản phẩm</TableHead>
                   <TableHead>Danh mục</TableHead>
-                  <TableHead>SL bán</TableHead>
+                  <TableHead className="text-right">SL bán</TableHead>
                   <TableHead className="text-right">Doanh thu</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {MOCK_TOP.map((product, index) => (
                   <TableRow key={product.id}>
-                    <TableCell className="text-muted-foreground">{index + 1}</TableCell>
+                    <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <img src={product.image} alt={product.name} className="size-8 rounded object-cover" />
@@ -236,7 +236,7 @@ export default function DashboardPage() {
                     <TableCell>
                       <Badge variant="outline">{product.category}</Badge>
                     </TableCell>
-                    <TableCell>{product.soldQty}</TableCell>
+                    <TableCell className="text-right">{product.soldQty}</TableCell>
                     <TableCell className="text-right">{formatVND(product.revenue)}</TableCell>
                   </TableRow>
                 ))}

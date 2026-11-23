@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import {
@@ -353,7 +354,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
             <TableHeader>
               <TableRow>
                 <TableHead>Mã phiếu</TableHead>
-                <TableHead>Giá vốn</TableHead>
+                <TableHead className="text-right">Giá vốn</TableHead>
                 <TableHead>Trạng thái</TableHead>
                 <TableHead>Ngày tạo</TableHead>
                 <TableHead className="text-right">Thao tác</TableHead>
@@ -378,7 +379,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     <TableCell className="font-medium">
                       {stockOutNote.code}
                     </TableCell>
-                    <TableCell>{money(stockOutNote.totalCost)}</TableCell>
+                    <TableCell className="text-right">{money(stockOutNote.totalCost)}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_CLASS[stockOutNote.status]}>
                         {stockOutNote.rejectionReason ? "Đã từ chối" : STATUS_LABEL[stockOutNote.status]}
@@ -443,29 +444,11 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
           </Table>
         </CardContent>
       </Card>
-      {totalPages > 1 && (
-        <div className="flex justify-end items-center gap-3">
-          <span className="text-sm">
-            Trang {page + 1}/{totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-3xl overflow-y-auto">
           {detail && (
@@ -489,9 +472,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     <TableRow>
                       <TableHead>Sản phẩm</TableHead>
                       <TableHead>Mã lô</TableHead>
-                      <TableHead>Số lượng</TableHead>
-                      <TableHead>Giá vốn/đv</TableHead>
-                      <TableHead>Thành tiền</TableHead>
+                      <TableHead className="text-right">Số lượng</TableHead>
+                      <TableHead className="text-right">Giá vốn/đv</TableHead>
+                      <TableHead className="text-right">Thành tiền</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -506,8 +489,8 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                         <TableCell>
                           {item.quantity} {productMap.get(item.productId)?.units.find((unit) => unit.unitId === item.unitId)?.unitName}
                         </TableCell>
-                        <TableCell>{money(item.unitPrice)}</TableCell>
-                        <TableCell>{money(item.totalPrice)}</TableCell>
+                        <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
+                        <TableCell className="text-right">{money(item.totalPrice)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

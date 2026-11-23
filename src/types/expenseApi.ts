@@ -73,3 +73,11 @@ export interface ExpenseReport {
   totalVouchers: number;
   categories: ExpenseCategorySummary[];
 }
+
+/** `GET /api/v1/expense-vouchers/summary` — snapshot for the period's stat cards. See `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`. */
+export interface ExpenseVoucherSummary {
+  totalAmount: number;
+  voucherCount: number;
+  cancelledCount: number;
+  averagePerVoucher: number;
+}

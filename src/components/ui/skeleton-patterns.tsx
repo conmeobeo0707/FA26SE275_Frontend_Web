@@ -108,6 +108,19 @@ export function ListItemCardSkeleton({ items = 3 }: { items?: number }) {
   )
 }
 
+/** Mimics a <StatCard>: label + icon badge on top, a big number, an optional subtitle line. */
+export function StatCardSkeleton() {
+  return (
+    <div className="rounded-xl border bg-card p-6">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="size-9 rounded-lg" />
+      </div>
+      <Skeleton className="mt-3 h-8 w-16" />
+    </div>
+  )
+}
+
 /** Mimics a handful of plain text lines (e.g. a short detail list inside an expanded row). */
 export function LinesSkeleton({ lines = 2, className }: { lines?: number; className?: string }) {
   return (

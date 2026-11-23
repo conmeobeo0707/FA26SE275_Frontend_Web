@@ -209,8 +209,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                   <TableHead>Tên</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead>Danh mục</TableHead>
-                  <TableHead>Tồn</TableHead>
-                  <TableHead>Tối thiểu</TableHead>
+                  <TableHead className="text-right">Tồn</TableHead>
+                  <TableHead className="text-right">Tối thiểu</TableHead>
                   <TableHead>ĐV</TableHead>
                   <TableHead>TT</TableHead>
                   <TableHead>Cập nhật</TableHead>
@@ -225,8 +225,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">{item.sku}</TableCell>
                     <TableCell>{item.category}</TableCell>
-                    <TableCell className={stockTextClass(item)}>{item.currentStock}</TableCell>
-                    <TableCell className="text-muted-foreground">{item.minStock}</TableCell>
+                    <TableCell className={`text-right ${stockTextClass(item)}`}>{item.currentStock}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{item.minStock}</TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell>
                       <Badge className={STOCK_BADGE_CLASS[item.stockStatus]}>{STOCK_LABEL[item.stockStatus]}</Badge>

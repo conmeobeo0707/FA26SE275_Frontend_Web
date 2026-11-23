@@ -14,6 +14,7 @@ import {
 import { DatePicker } from "@/components/common/DatePicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -31,6 +32,7 @@ import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
+import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
 const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
@@ -282,6 +284,8 @@ export function OrdersView() {
         <Badge variant="secondary">{totalElements}</Badge>
       </div>
 
+      <OrderSummaryCards />
+
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <Tabs
@@ -363,7 +367,7 @@ export function OrdersView() {
                 <TableRow>
                   <TableHead>Mã đơn</TableHead>
                   <TableHead>Người nhận</TableHead>
-                  <SortableTableHead label="Tổng tiền" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTableHead label="Tổng tiền" field="total" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="text-right" />
                   <TableHead>PTTT</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <SortableTableHead label="Ngày đặt" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
@@ -375,7 +379,7 @@ export function OrdersView() {
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>
-                    <TableCell>{formatVND(o.total)}</TableCell>
+                    <TableCell className="text-right">{formatVND(o.total)}</TableCell>
                     <TableCell>
                       <Badge className={PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]}>{PAYMENT_METHOD_LABEL[o.paymentMethod]}</Badge>
                     </TableCell>
@@ -396,19 +400,11 @@ export function OrdersView() {
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Trang {page + 1} / {totalPages}
-          </span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Sheet open={!!selectedId} onOpenChange={(open) => !open && setSelectedId(null)}>
         <SheetContent className="w-full gap-0 sm:max-w-[520px]">

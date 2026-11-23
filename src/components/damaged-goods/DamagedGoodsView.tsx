@@ -214,8 +214,8 @@ export function DamagedGoodsView({ canApprove }: DamagedGoodsViewProps) {
               <TableRow>
                 <TableHead>Mã phiếu</TableHead>
                 <TableHead>Loại</TableHead>
-                <TableHead>Giá trị</TableHead>
-                <TableHead>Số MH</TableHead>
+                <TableHead className="text-right">Giá trị</TableHead>
+                <TableHead className="text-right">Số MH</TableHead>
                 <TableHead>TT</TableHead>
                 {canApprove && <TableHead>Người tạo</TableHead>}
                 <TableHead>Ngày</TableHead>
@@ -229,8 +229,8 @@ export function DamagedGoodsView({ canApprove }: DamagedGoodsViewProps) {
                   <TableCell>
                     <Badge className={TYPE_BADGE_CLASS[voucher.type]}>{TYPE_LABEL[voucher.type]}</Badge>
                   </TableCell>
-                  <TableCell>{formatVND(voucher.totalValue)}</TableCell>
-                  <TableCell>{voucher.items.length}</TableCell>
+                  <TableCell className="text-right">{formatVND(voucher.totalValue)}</TableCell>
+                  <TableCell className="text-right">{voucher.items.length}</TableCell>
                   <TableCell>
                     <Badge className={STATUS_BADGE_CLASS[voucher.status]}>{STATUS_LABEL[voucher.status]}</Badge>
                   </TableCell>
@@ -267,7 +267,7 @@ export function DamagedGoodsView({ canApprove }: DamagedGoodsViewProps) {
                     <TableRow>
                       <TableHead>Ảnh</TableHead>
                       <TableHead>Tên</TableHead>
-                      <TableHead>SL</TableHead>
+                      <TableHead className="text-right">SL</TableHead>
                       <TableHead>Lý do</TableHead>
                       <TableHead className="text-right">Giá trị</TableHead>
                     </TableRow>
@@ -277,7 +277,7 @@ export function DamagedGoodsView({ canApprove }: DamagedGoodsViewProps) {
                       <TableRow key={i}>
                         <TableCell><img src={item.productImage} alt={item.productName} className="size-10 rounded object-cover" /></TableCell>
                         <TableCell className="font-medium">{item.productName}</TableCell>
-                        <TableCell>{item.qty} {item.unit}</TableCell>
+                        <TableCell className="text-right">{item.qty} {item.unit}</TableCell>
                         <TableCell className="text-muted-foreground">{item.reason}</TableCell>
                         <TableCell className="text-right">{formatVND(item.estimatedValue)}</TableCell>
                       </TableRow>

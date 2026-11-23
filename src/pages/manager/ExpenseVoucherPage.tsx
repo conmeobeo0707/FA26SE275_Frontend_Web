@@ -4,7 +4,8 @@ import { SortableTableHead, type SortDir } from "@/components/common/SortableTab
 import { parseIsoWeekValue, toIsoWeekValue, WeekPicker } from "@/components/common/WeekPicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
+import { ExpenseVoucherSummaryCards } from "./ExpenseVoucherSummaryCards"
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -96,6 +98,8 @@ type FilterMode = "year" | "month" | "week"
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
 
+const toIsoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
 /** `"yyyy-MM"` keys for every month `report-detail` needs to cover `[from, toExclusive)`. */
 function monthKeysInRange(from: Date, toExclusive: Date): string[] {
   const keys: string[] = []
@@ -139,8 +143,6 @@ export default function ExpenseVoucherPage() {
   const [categories, setCategories] = useState<ApiExpenseCategory[]>([])
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
   const [vouchers, setVouchers] = useState<ApiExpenseVoucher[]>([])
-  const [totalApproved, setTotalApproved] = useState(0)
-  const [totalsByCategory, setTotalsByCategory] = useState<{ name: string; total: number }[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -205,16 +207,6 @@ export default function ExpenseVoucherPage() {
         return createdAt >= from && createdAt < to
       })
       setVouchers(inRange)
-
-      const byCategory = new Map<string, number>()
-      let total = 0
-      inRange.forEach((v) => {
-        if (v.status !== "ACTIVE") return
-        total += v.amount
-        byCategory.set(v.expenseCategoryName, (byCategory.get(v.expenseCategoryName) ?? 0) + v.amount)
-      })
-      setTotalApproved(total)
-      setTotalsByCategory([...byCategory.entries()].map(([name, categoryTotal]) => ({ name, total: categoryTotal })))
     } catch {
       setError("Không thể tải danh sách phiếu chi. Vui lòng thử lại.")
     } finally {
@@ -347,28 +339,13 @@ export default function ExpenseVoucherPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
-        <Card className="w-full lg:w-80">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Tổng chi {periodRange().label}: <span className="text-foreground">{formatVND(totalApproved)}</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-1 text-sm">
-            {totalsByCategory.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Chưa có chi phí nào trong kỳ</p>
-            ) : (
-              totalsByCategory.map((row) => (
-                <div key={row.name} className="flex justify-between">
-                  <span className="text-muted-foreground">{row.name}</span>
-                  <span className="font-medium">{formatVND(row.total)}</span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
+
+      <ExpenseVoucherSummaryCards
+        from={toIsoDate(periodRange().from)}
+        to={toIsoDate(periodRange().to)}
+        periodLabel={periodRange().label}
+      />
 
       <Tabs defaultValue="vouchers">
         <TabsList>
@@ -448,12 +425,12 @@ export default function ExpenseVoucherPage() {
                     <TableRow>
                       <TableHead>Mã PC</TableHead>
                       <TableHead>Danh mục</TableHead>
-                      <SortableTableHead label="Số tiền" field="amount" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                      <SortableTableHead label="Số tiền" field="amount" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="text-right" />
                       <TableHead>Mô tả</TableHead>
                       <TableHead>TT</TableHead>
                       <TableHead>Người tạo</TableHead>
                       <SortableTableHead label="Ngày" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
-                      <TableHead className="text-right">Thao tác</TableHead>
+                      <TableHead className="text-right"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -465,7 +442,7 @@ export default function ExpenseVoucherPage() {
                           <TableCell>
                             <Badge variant="outline">{voucher.expenseCategoryName}</Badge>
                           </TableCell>
-                          <TableCell className="font-bold">{formatVND(voucher.amount)}</TableCell>
+                          <TableCell className="text-right font-bold">{formatVND(voucher.amount)}</TableCell>
                           <TableCell className="max-w-48 truncate text-muted-foreground">{voucher.reason}</TableCell>
                           <TableCell>
                             <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
@@ -473,15 +450,7 @@ export default function ExpenseVoucherPage() {
                           <TableCell className="text-muted-foreground">{voucher.createdBy.fullName ?? "—"}</TableCell>
                           <TableCell className="text-muted-foreground">{formatDate(voucher.createdAt)}</TableCell>
                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
-                              {status === "active" && (
-                                <>
-                                  <Button variant="ghost" size="sm" onClick={() => openEditDialog(voucher)}>Sửa</Button>
-                                  <Button variant="ghost" size="sm" onClick={() => openCancelDialog(voucher)}>Hủy</Button>
-                                </>
-                              )}
-                            </div>
+                            <Button variant="ghost" size="sm" onClick={() => setViewTarget(voucher)}>Xem</Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -610,6 +579,32 @@ export default function ExpenseVoucherPage() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Người tạo</span><span>{viewTarget.createdBy.fullName ?? "—"}</span></div>
                 <p className="text-muted-foreground">{viewTarget.reason}</p>
               </div>
+              {toUiStatus(viewTarget.status) === "active" && (
+                <SheetFooter className="flex-row flex-wrap justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const voucher = viewTarget
+                      setViewTarget(null)
+                      openEditDialog(voucher)
+                    }}
+                  >
+                    Sửa
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      const voucher = viewTarget
+                      setViewTarget(null)
+                      openCancelDialog(voucher)
+                    }}
+                  >
+                    Hủy
+                  </Button>
+                </SheetFooter>
+              )}
             </>
           )}
         </SheetContent>

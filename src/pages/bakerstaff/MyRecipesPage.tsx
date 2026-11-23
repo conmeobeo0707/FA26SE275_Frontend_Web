@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChefHat, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
+import { ChefHat, Clock, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,13 +27,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
 import { recipeApiService } from "@/services/recipeApiService"
-import { recipeBookmarkService } from "@/services/recipeBookmarkService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
-import { recipeRatingService } from "@/services/recipeRatingService"
+import { fetchAllPages } from "@/services/pageParams"
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeStatus } from "@/types"
+import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { ApiRecipeDifficulty, ApiRecipeStatus } from "@/types"
 
 // ─── INTERFACES ───
 type RecipeDifficulty = "easy" | "medium" | "hard"
@@ -48,9 +48,7 @@ interface Recipe {
   cookTime: number
   servings: number
   status: RecipeStatus
-  // "likeCount" approximates bookmarks (the backend has no separate "like"
-  // feature). "averageRating" is sampled from recipeRatingService, not a
-  // true aggregate — see RatingOverview.tsx for the same approach.
+  // "likeCount" approximates bookmarks (the backend has no separate "like" feature).
   likeCount: number
   commentCount: number
   averageRating: number
@@ -88,29 +86,23 @@ export default function MyRecipesPage() {
   const [statusTab, setStatusTab] = useState<RecipeStatus | "all">("all")
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     if (!user) return
     let cancelled = false
+    setIsLoading(true)
 
     Promise.all([
-      recipeApiService.search({ userId: user.id, size: 100 }),
+      fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params })),
       recipeCategoryService.list(undefined, { size: 100 }),
     ])
-      .then(async ([page, categoryPage]) => {
+      .then(async ([allRecipes, categoryPage]) => {
         if (cancelled) return
         const categoryNames = new Map(categoryPage.content.map((c) => [c.id, c.name]))
         const mapped = await Promise.all(
-          page.content.map(async (recipe) => {
-            const [bookmarkPage, commentPage, ratingPage] = await Promise.all([
-              recipeBookmarkService.listByRecipe(recipe.id),
-              recipeCommentService.listByRecipe(recipe.id),
-              recipeRatingService.listByRecipe(recipe.id, undefined, { size: 200 }),
-            ])
-            const averageRating =
-              ratingPage.content.length > 0
-                ? ratingPage.content.reduce((sum, r) => sum + r.score, 0) / ratingPage.content.length
-                : 0
+          allRecipes.map(async (recipe) => {
+            const commentPage = await recipeCommentService.listByRecipe(recipe.id)
             const result: Recipe = {
               id: recipe.id,
               title: recipe.title,
@@ -122,9 +114,9 @@ export default function MyRecipesPage() {
               cookTime: recipe.cookTimeMinutes ?? 0,
               servings: recipe.servings ?? 0,
               status: API_TO_UI_STATUS[recipe.recipeStatus ?? "DRAFT"] ?? "draft",
-              likeCount: bookmarkPage.totalElements,
+              likeCount: recipe.bookmarkCount ?? 0,
               commentCount: commentPage.totalElements,
-              averageRating,
+              averageRating: recipe.averageRating ?? 0,
               totalSteps: recipe.steps.length,
               createdAt: recipe.createdAt,
               updatedAt: recipe.createdAt,
@@ -136,6 +128,9 @@ export default function MyRecipesPage() {
       })
       .catch(() => {
         if (!cancelled) setError("Không thể tải danh sách công thức. Vui lòng thử lại.")
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
       })
 
     return () => {
@@ -154,21 +149,30 @@ export default function MyRecipesPage() {
         description: full.description,
         videoId: full.videoId,
         imageIds: full.imageIds,
-        difficulty: full.difficulty,
-        prepTimeMinutes: full.prepTimeMinutes,
-        cookTimeMinutes: full.cookTimeMinutes,
-        servings: full.servings,
+        difficulty: full.difficulty ?? ApiRecipeDifficulty.Easy,
+        prepTimeMinutes: full.prepTimeMinutes ?? 0,
+        cookTimeMinutes: full.cookTimeMinutes ?? 0,
+        servings: full.servings ?? 1,
         recipeStatus: nextStatus,
-        tools: full.tools.map((tool) => ({ name: tool.name })),
+        // `full.tools`/`.ingredients` are catalog-shaped (their `id` IS the catalog tool/ingredient
+        // id — see API_REFERENCE.md anomaly #16), so round-tripping them back just needs id+quantity.
+        tools: full.tools.map((tool) => ({ toolId: tool.id, quantity: tool.quantity ?? 1 })),
         ingredients: full.ingredients.map((ingredient) => ({
-          name: ingredient.name,
-          unit: ingredient.unit,
-          quantity: ingredient.quantity,
+          ingredientId: ingredient.id,
+          quantity: ingredient.quantity ?? 0,
         })),
         steps: full.steps.map((step) => ({
           stepNumber: step.stepNumber,
           instruction: step.instruction,
+          durationMinutes: step.durationMinutes ?? 0,
+          notes: step.notes,
+          recipeStepType: step.recipeStepType,
           imageIds: step.imageIds,
+          // Must round-trip these too — the backend requires every recipe-level ingredient's
+          // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
+          // omitting them makes every step look like it uses nothing, which fails that check.
+          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity })),
+          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity })),
         })),
       })
       setRecipes((current) =>
@@ -211,12 +215,20 @@ export default function MyRecipesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Công thức của tôi</h1>
-          <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">
-            <span>{recipes.length} tổng</span>
-            <span>{published.length} đã đăng</span>
-            <span>{draft.length} nháp</span>
-            {published.length > 0 && <span>⭐ {avgRating.toFixed(1)} trung bình</span>}
-          </div>
+          {isLoading ? (
+            <Skeleton className="mt-2 h-4 w-64" />
+          ) : (
+            <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">
+              <span>{recipes.length} tổng</span>
+              <span>{published.length} đã đăng</span>
+              <span>{draft.length} nháp</span>
+              {published.length > 0 && (
+                <span className="flex items-center gap-1">
+                  <Star className={`size-3.5 ${RATING_STAR_CLASS}`} /> {avgRating.toFixed(1)} trung bình
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
       </div>
@@ -229,7 +241,36 @@ export default function MyRecipesPage() {
         </TabsList>
       </Tabs>
 
-      {filteredRecipes.length === 0 ? (
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="overflow-hidden py-0">
+              <Skeleton className="aspect-[16/9] w-full rounded-none" />
+              <CardContent className="flex flex-col gap-2 p-4">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-5/6" />
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-3 w-14" />
+                  <Skeleton className="h-3 w-14" />
+                  <Skeleton className="h-3 w-10" />
+                </div>
+              </CardContent>
+              <div className="flex items-center justify-between border-t px-4 py-3">
+                <Skeleton className="h-5 w-14 rounded-full" />
+                <div className="flex items-center gap-1">
+                  <Skeleton className="h-8 w-12" />
+                  <Skeleton className="h-8 w-12" />
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : filteredRecipes.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <ChefHat className="size-10 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Bạn chưa có công thức nào</p>
@@ -248,7 +289,7 @@ export default function MyRecipesPage() {
                 <p className="line-clamp-1 font-semibold">{recipe.title}</p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span>⏱ {recipe.prepTime + recipe.cookTime} phút</span>
+                  <span className="flex items-center gap-1"><Clock className="size-3" /> {recipe.prepTime + recipe.cookTime} phút</span>
                   <span className="flex items-center gap-1"><Users className="size-3" /> {recipe.servings} người</span>
                   <span>{recipe.totalSteps} bước</span>
                 </div>

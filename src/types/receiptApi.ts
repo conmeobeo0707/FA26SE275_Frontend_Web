@@ -39,3 +39,12 @@ export interface CreateReceiptVoucherRequest {
   amount: number;
   note?: string;
 }
+
+/** `GET /api/v1/receipt-vouchers/summary` — snapshot for the stat cards, no time filter. See `RECEIPT_VOUCHER_SUMMARY_API_SPEC.md`. */
+export interface ReceiptVoucherSummary {
+  totalVouchers: number;
+  totalAmount: number;
+  averagePerVoucher: number;
+  /** Count of vouchers created by the currently authenticated user (any time). */
+  myVoucherCount: number;
+}

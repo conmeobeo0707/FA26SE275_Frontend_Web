@@ -474,8 +474,8 @@ export default function ProductManagementPage() {
                   <TableHead>SKU</TableHead>
                   <TableHead>Tên</TableHead>
                   <TableHead>Danh mục</TableHead>
-                  <TableHead>Giá bán</TableHead>
-                  <TableHead>Tồn</TableHead>
+                  <TableHead className="text-right">Giá bán</TableHead>
+                  <TableHead className="text-right">Tồn</TableHead>
                   <TableHead>ĐV</TableHead>
                   <TableHead>TT</TableHead>
                   <TableHead>Ngày</TableHead>
@@ -493,8 +493,8 @@ export default function ProductManagementPage() {
                     <TableCell>
                       <Badge variant="outline">{product.category.name}</Badge>
                     </TableCell>
-                    <TableCell>{formatVND(product.price)}</TableCell>
-                    <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
+                    <TableCell className="text-right">{formatVND(product.price)}</TableCell>
+                    <TableCell className={`text-right ${stockClass(product.stockQty)}`}>{product.stockQty}</TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>
                       <Badge className={product.status === "active" ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.danger}>
