@@ -49,6 +49,7 @@ import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
 import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
+import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
 import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
@@ -150,6 +151,7 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
             <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
             <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
+            <Route path={ROUTES.MANAGER.financialReport} element={<FinancialReportPage />} />
           </Route>
 
           {/* Staff only */}

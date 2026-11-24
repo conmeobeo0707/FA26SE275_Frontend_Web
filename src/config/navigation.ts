@@ -26,6 +26,7 @@ import {
   Carrot,
   BrainCircuit,
   GraduationCap,
+  ChartNoAxesCombined,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -60,6 +61,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Phiếu chi", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["MANAGER"], section: "Thu chi" },
   { label: "Thanh toán", path: ROUTES.MANAGER.payments, icon: Wallet, roles: ["MANAGER"], section: "Thu chi" },
   { label: "Dòng tiền", path: ROUTES.MANAGER.cashFlow, icon: Wallet, roles: ["MANAGER"], section: "Thu chi" },
+  { label: "Báo cáo tài chính", path: ROUTES.MANAGER.financialReport, icon: ChartNoAxesCombined, roles: ["MANAGER"], section: "Báo cáo" },
   { label: "Nhà cung cấp", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
   { label: "Công nợ nhà cung cấp", path: ROUTES.MANAGER.supplierDebt, icon: HandCoins, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
   { label: "Kho hàng", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["MANAGER"], section: "Quản lý" },

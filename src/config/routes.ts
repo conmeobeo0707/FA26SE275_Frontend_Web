@@ -63,6 +63,7 @@ export const ROUTES = {
     damagedGoods: "/manager/damaged-goods",
     requestQuotes: "/manager/request-quotes",
     receiptVouchers: "/manager/receipt-vouchers",
+    financialReport: "/manager/financial-report",
   },
 
   // Staff (was QA Staff + Staff Helper)
