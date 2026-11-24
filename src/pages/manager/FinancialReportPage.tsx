@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MonthPicker } from "@/components/common/MonthPicker";
 import { PageHeader } from "@/components/common/PageHeader";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatVND } from "@/lib/format";
@@ -110,14 +111,7 @@ export default function FinancialReportPage() {
         <form className="financial-report-controls flex flex-wrap items-end gap-3" onSubmit={applyMonth}>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="report-month" className="text-sm font-medium">Tháng báo cáo</label>
-            <input
-              id="report-month"
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              required
-            />
+            <MonthPicker id="report-month" value={month} onChange={setMonth} className="h-9 w-40" />
           </div>
           <Button type="submit">Xem báo cáo</Button>
         </form>
@@ -156,7 +150,7 @@ export default function FinancialReportPage() {
                 <thead>
                   <tr className="border-y bg-primary/10">
                     <th scope="col" className="px-3 py-3 text-left font-semibold">Chỉ tiêu</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-center font-semibold">
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-semibold">
                       Tổng (₫)
                     </th>
                     <th aria-hidden="true" />
@@ -174,7 +168,7 @@ export default function FinancialReportPage() {
                       >
                         {row.label}
                       </th>
-                      <td className={`whitespace-nowrap px-3 py-3 text-center tabular-nums ${row.isNetProfit && row.value < 0 ? "text-destructive" : ""}`}>
+                      <td className={`whitespace-nowrap px-3 py-3 text-right tabular-nums ${row.isNetProfit && row.value < 0 ? "text-destructive" : ""}`}>
                         {formatVND(row.value)}
                       </td>
                       <td aria-hidden="true" />
