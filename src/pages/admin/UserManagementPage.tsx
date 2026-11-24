@@ -1,8 +1,20 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
+import { adminCustomerService } from "@/services/adminCustomerService"
+import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
 import { formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -15,16 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +43,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
-import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -51,133 +52,152 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-// ─── INTERFACES (update to match schema.json) ───
-// Values match the backend's `role` column exactly (ADMIN/MANAGER/STAFF/BAKER_STAFF/CUSTOMER).
-type UserRole = "ADMIN" | "MANAGER" | "STAFF" | "BAKER_STAFF" | "CUSTOMER"
-type UserStatus = "active" | "inactive"
-
-interface User {
-  id: string
-  fullName: string
-  email: string
-  phone: string
-  role: UserRole
-  status: UserStatus
-  createdAt: string
-  avatar: string
-}
-
+// ─── NOTES ───
+// Backend only manages CUSTOMER accounts here — STAFF/MANAGER/BAKER_STAFF accounts
+// (which have their own create endpoint) live in StaffManagementPage.tsx instead.
+// GET /api/v1/admin/customers has no server-side pagination/search yet, so those
+// stay client-side here; update/status-change do hit real endpoints.
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: "Quản trị viên",
-  MANAGER: "Quản lý",
-  STAFF: "Nhân viên",
-  BAKER_STAFF: "Thợ làm bánh",
-  CUSTOMER: "Khách hàng",
+const STATUS_LABELS: Record<AccountStatus, string> = {
+  [AccountStatus.Active]: "Đang HĐ",
+  [AccountStatus.Blocked]: "Bị khóa",
+  [AccountStatus.Inactive]: "Vô hiệu",
 }
 
-const ROLE_BADGE_CLASS: Record<UserRole, string> = {
-  ADMIN: STATUS_TONE_CLASS.danger,
-  MANAGER: STATUS_TONE_CLASS.active,
-  STAFF: STATUS_TONE_CLASS.success,
-  BAKER_STAFF: STATUS_TONE_CLASS.warning,
-  CUSTOMER: STATUS_TONE_CLASS.info,
+const STATUS_BADGE_CLASS: Record<AccountStatus, string> = {
+  [AccountStatus.Active]: STATUS_TONE_CLASS.success,
+  [AccountStatus.Blocked]: STATUS_TONE_CLASS.danger,
+  [AccountStatus.Inactive]: STATUS_TONE_CLASS.warning,
 }
 
-const STATUS_BADGE_CLASS: Record<UserStatus, string> = {
-  active: STATUS_TONE_CLASS.success,
-  inactive: STATUS_TONE_CLASS.danger,
+const SKILL_LABELS: Record<SkillLevel, string> = {
+  [SkillLevel.Beginner]: "Mới bắt đầu",
+  [SkillLevel.Intermediate]: "Trung cấp",
+  [SkillLevel.Advanced]: "Nâng cao",
 }
-
-// ─── MOCK DATA ───
-const MOCK_USERS: User[] = [
-  { id: "1", fullName: "Nguyễn Văn An", email: "an@baker.vn", phone: "0901234567", role: "MANAGER", status: "active", createdAt: "2026-01-15", avatar: PLACEHOLDER_AVATAR },
-  { id: "2", fullName: "Trần Thị Bình", email: "binh@baker.vn", phone: "0912345678", role: "STAFF", status: "active", createdAt: "2026-02-20", avatar: PLACEHOLDER_AVATAR },
-  { id: "3", fullName: "Lê Minh Cường", email: "cuong@baker.vn", phone: "0923456789", role: "BAKER_STAFF", status: "inactive", createdAt: "2026-03-10", avatar: PLACEHOLDER_AVATAR },
-  { id: "4", fullName: "Phạm Thị Dung", email: "dung@baker.vn", phone: "0934567890", role: "STAFF", status: "active", createdAt: "2026-04-05", avatar: PLACEHOLDER_AVATAR },
-  { id: "5", fullName: "Ngô Văn Hải", email: "hai@baker.vn", phone: "0945678901", role: "BAKER_STAFF", status: "active", createdAt: "2026-05-12", avatar: PLACEHOLDER_AVATAR },
-  { id: "6", fullName: "Đặng Thị Lan", email: "lan@baker.vn", phone: "0956789012", role: "CUSTOMER", status: "active", createdAt: "2026-06-01", avatar: PLACEHOLDER_AVATAR },
-  { id: "7", fullName: "Vũ Minh Phát", email: "phat@baker.vn", phone: "0967890123", role: "ADMIN", status: "active", createdAt: "2026-01-01", avatar: PLACEHOLDER_AVATAR },
-  { id: "8", fullName: "Hoàng Thị Quỳnh", email: "quynh@baker.vn", phone: "0978901234", role: "MANAGER", status: "inactive", createdAt: "2026-07-20", avatar: PLACEHOLDER_AVATAR },
-]
-// TODO: const { data: MOCK_USERS = [], isLoading, isError } = useQuery({ queryKey: ['admin-users'], queryFn: () => api.get('/admin/users') })
 
 const PAGE_SIZE = 10
 
-type RoleFilter = UserRole | "all"
-type StatusFilter = UserStatus | "all"
+type StatusFilter = AccountStatus | "all"
 
-interface UserFormState {
+interface CustomerFormState {
   fullName: string
-  email: string
   phone: string
-  role: UserRole
-  active: boolean
+  address: string
+  dateOfBirth: string
+  gender: string
 }
 
-const EMPTY_FORM: UserFormState = {
+const EMPTY_FORM: CustomerFormState = {
   fullName: "",
-  email: "",
   phone: "",
-  role: "STAFF",
-  active: true,
+  address: "",
+  dateOfBirth: "",
+  gender: "",
 }
 
 export default function UserManagementPage() {
-  const isLoading = false
-  const isError = false
+  const [customers, setCustomers] = useState<AdminCustomerResponse[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isError, setIsError] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const [search, setSearch] = useState("")
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [page, setPage] = useState(1)
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingUser, setEditingUser] = useState<User | null>(null)
-  const [form, setForm] = useState<UserFormState>(EMPTY_FORM)
+  const [editingCustomer, setEditingCustomer] = useState<AdminCustomerResponse | null>(null)
+  const [form, setForm] = useState<CustomerFormState>(EMPTY_FORM)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = useState<AdminCustomerResponse | null>(null)
 
-  const filteredUsers = useMemo(() => {
+  async function loadCustomers() {
+    setIsLoading(true)
+    setIsError(false)
+    try {
+      setCustomers(await adminCustomerService.list())
+    } catch {
+      setIsError(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadCustomers()
+  }, [])
+
+  const filteredCustomers = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return MOCK_USERS.filter((user) => {
+    return customers.filter((customer) => {
       const matchesTerm =
         !term ||
-        user.fullName.toLowerCase().includes(term) ||
-        user.email.toLowerCase().includes(term)
-      const matchesRole = roleFilter === "all" || user.role === roleFilter
-      const matchesStatus = statusFilter === "all" || user.status === statusFilter
-      return matchesTerm && matchesRole && matchesStatus
+        customer.fullName.toLowerCase().includes(term) ||
+        customer.email.toLowerCase().includes(term)
+      const matchesStatus = statusFilter === "all" || customer.status === statusFilter
+      return matchesTerm && matchesStatus
     })
-  }, [search, roleFilter, statusFilter])
+  }, [search, statusFilter, customers])
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE))
-  const pagedUsers = filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE))
+  const pagedCustomers = filteredCustomers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  function openCreateDialog() {
-    setEditingUser(null)
-    setForm(EMPTY_FORM)
+  function openEditDialog(customer: AdminCustomerResponse) {
+    setEditingCustomer(customer)
+    setForm({
+      fullName: customer.fullName,
+      phone: customer.phone ?? "",
+      address: customer.address ?? "",
+      dateOfBirth: customer.dateOfBirth ?? "",
+      gender: customer.gender ?? "",
+    })
+    setActionError(null)
     setDialogOpen(true)
   }
 
-  function openEditDialog(user: User) {
-    setEditingUser(user)
-    setForm({
-      fullName: user.fullName,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
-      active: user.status === "active",
-    })
-    setDialogOpen(true)
+  async function handleSaveCustomer() {
+    if (!editingCustomer) return
+    setIsSaving(true)
+    setActionError(null)
+    try {
+      await adminCustomerService.update(editingCustomer.customerId, {
+        fullName: form.fullName,
+        phone: form.phone || undefined,
+        address: form.address || undefined,
+        dateOfBirth: form.dateOfBirth || undefined,
+        gender: form.gender || undefined,
+      })
+      setDialogOpen(false)
+      await loadCustomers()
+    } catch {
+      setActionError("Không thể lưu tài khoản. Vui lòng thử lại.")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleConfirmToggleStatus() {
+    if (!deactivateTarget) return
+    setActionError(null)
+    try {
+      await adminCustomerService.setStatus(deactivateTarget.customerId, {
+        status: deactivateTarget.status === AccountStatus.Active ? AccountStatus.Inactive : AccountStatus.Active,
+      })
+      setDeactivateTarget(null)
+      await loadCustomers()
+    } catch {
+      setActionError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
+      {actionError && <p className="text-sm text-destructive">{actionError}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý tài khoản</h1>
-        <Button onClick={openCreateDialog}>Thêm tài khoản</Button>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý tài khoản khách hàng</h1>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -194,25 +214,6 @@ export default function UserManagementPage() {
           />
         </div>
         <Select
-          value={roleFilter}
-          onValueChange={(value) => {
-            setRoleFilter(value as RoleFilter)
-            setPage(1)
-          }}
-        >
-          <SelectTrigger className="w-full sm:w-48">
-            <SelectValue placeholder="Tất cả vai trò" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả vai trò</SelectItem>
-            <SelectItem value="ADMIN">Quản trị viên</SelectItem>
-            <SelectItem value="MANAGER">Quản lý</SelectItem>
-            <SelectItem value="STAFF">Nhân viên</SelectItem>
-            <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
-            <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select
           value={statusFilter}
           onValueChange={(value) => {
             setStatusFilter(value as StatusFilter)
@@ -224,8 +225,9 @@ export default function UserManagementPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả trạng thái</SelectItem>
-            <SelectItem value="active">Đang hoạt động</SelectItem>
-            <SelectItem value="inactive">Vô hiệu hóa</SelectItem>
+            <SelectItem value={AccountStatus.Active}>Đang hoạt động</SelectItem>
+            <SelectItem value={AccountStatus.Blocked}>Bị khóa</SelectItem>
+            <SelectItem value={AccountStatus.Inactive}>Vô hiệu hóa</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -233,15 +235,13 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <TableRowsSkeleton
-              columns={["avatar", "text", "text", "text", "badge", "badge", "text", "actions"]}
-            />
+            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "badge", "text", "actions"]} />
           ) : isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />
               <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
             </div>
-          ) : pagedUsers.length === 0 ? (
+          ) : pagedCustomers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <UserX className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
@@ -254,30 +254,30 @@ export default function UserManagementPage() {
                   <TableHead>Họ tên</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>SĐT</TableHead>
-                  <TableHead>Vai trò</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Ngày tạo</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedUsers.map((user) => (
-                  <TableRow key={user.id}>
+                {pagedCustomers.map((customer) => (
+                  <TableRow key={customer.customerId}>
                     <TableCell>
-                      <img src={user.avatar} alt={user.fullName} className="size-8 rounded-full" />
+                      <img
+                        src={customer.avatarUrl || PLACEHOLDER_AVATAR}
+                        alt={customer.fullName}
+                        className="size-8 rounded-full"
+                      />
                     </TableCell>
-                    <TableCell className="font-medium">{user.fullName}</TableCell>
-                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
-                    <TableCell>{user.phone}</TableCell>
+                    <TableCell className="font-medium">{customer.fullName}</TableCell>
+                    <TableCell className="text-muted-foreground">{customer.email}</TableCell>
+                    <TableCell>{customer.phone || "—"}</TableCell>
                     <TableCell>
-                      <Badge className={ROLE_BADGE_CLASS[user.role]}>{ROLE_LABELS[user.role]}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={STATUS_BADGE_CLASS[user.status]}>
-                        {user.status === "active" ? "Đang HĐ" : "Vô hiệu"}
+                      <Badge className={STATUS_BADGE_CLASS[customer.status]}>
+                        {STATUS_LABELS[customer.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(user.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(customer.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -286,13 +286,12 @@ export default function UserManagementPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEditDialog(user)}>Xem</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => openEditDialog(user)}>Sửa</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openEditDialog(customer)}>Sửa</DropdownMenuItem>
                           <DropdownMenuItem
-                            variant={user.status === "active" ? "destructive" : "default"}
-                            onClick={() => setDeactivateTarget(user)}
+                            variant={customer.status === AccountStatus.Active ? "destructive" : "default"}
+                            onClick={() => setDeactivateTarget(customer)}
                           >
-                            {user.status === "active" ? "Vô hiệu hóa" : "Kích hoạt"}
+                            {customer.status === AccountStatus.Active ? "Vô hiệu hóa" : "Kích hoạt"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -305,83 +304,82 @@ export default function UserManagementPage() {
         </CardContent>
       </Card>
 
-      {!isLoading && !isError && filteredUsers.length > 0 && (
-        <DataPagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-        />
+      {!isLoading && !isError && filteredCustomers.length > 0 && (
+        <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingUser ? "Sửa tài khoản" : "Thêm tài khoản"}</DialogTitle>
-            <DialogDescription>
-              {editingUser ? "Cập nhật thông tin tài khoản." : "Nhập thông tin để tạo tài khoản mới."}
-            </DialogDescription>
+            <DialogTitle>Sửa tài khoản khách hàng</DialogTitle>
+            <DialogDescription>Cập nhật thông tin hồ sơ khách hàng.</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-4">
-              <img src={PLACEHOLDER_AVATAR} alt="Avatar" className="size-14 rounded-full" />
-              <Button type="button" variant="outline" size="sm">
-                Thay ảnh
-              </Button>
+          {editingCustomer && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src={editingCustomer.avatarUrl || PLACEHOLDER_AVATAR}
+                  alt={editingCustomer.fullName}
+                  className="size-12 rounded-full"
+                />
+                <div>
+                  <p className="font-medium">{editingCustomer.email}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {editingCustomer.skillLevel ? SKILL_LABELS[editingCustomer.skillLevel] : "Chưa chọn trình độ"} ·{" "}
+                    Email {editingCustomer.emailVerified ? "đã xác thực" : "chưa xác thực"}
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="customer-fullname">Họ tên*</Label>
+                <Input
+                  id="customer-fullname"
+                  value={form.fullName}
+                  onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="customer-phone">SĐT</Label>
+                <Input
+                  id="customer-phone"
+                  value={form.phone}
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="customer-address">Địa chỉ</Label>
+                <Input
+                  id="customer-address"
+                  value={form.address}
+                  onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="customer-dob">Ngày sinh</Label>
+                <Input
+                  id="customer-dob"
+                  type="date"
+                  value={form.dateOfBirth}
+                  onChange={(e) => setForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="customer-gender">Giới tính</Label>
+                <Input
+                  id="customer-gender"
+                  value={form.gender}
+                  onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}
+                />
+              </div>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="user-fullname">Họ tên*</Label>
-              <Input
-                id="user-fullname"
-                value={form.fullName}
-                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="user-email">Email*</Label>
-              <Input
-                id="user-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="user-phone">SĐT</Label>
-              <Input
-                id="user-phone"
-                value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Vai trò*</Label>
-              <Select value={form.role} onValueChange={(value) => setForm((f) => ({ ...f, role: value as UserRole }))}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ADMIN">Quản trị viên</SelectItem>
-                  <SelectItem value="MANAGER">Quản lý</SelectItem>
-                  <SelectItem value="STAFF">Nhân viên</SelectItem>
-                  <SelectItem value="BAKER_STAFF">Thợ làm bánh</SelectItem>
-                  <SelectItem value="CUSTOMER">Khách hàng</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="user-active">Trạng thái</Label>
-              <Switch
-                id="user-active"
-                checked={form.active}
-                onCheckedChange={(checked) => setForm((f) => ({ ...f, active: checked }))}
-              />
-            </div>
-          </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Hủy
             </Button>
-            <Button onClick={() => setDialogOpen(false)}>Lưu</Button>
+            <Button onClick={handleSaveCustomer} disabled={isSaving}>
+              {isSaving ? "Đang lưu…" : "Lưu"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -390,16 +388,16 @@ export default function UserManagementPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deactivateTarget?.status === "active" ? "Vô hiệu hóa tài khoản" : "Kích hoạt tài khoản"}
+              {deactivateTarget?.status === AccountStatus.Active ? "Vô hiệu hóa tài khoản" : "Kích hoạt tài khoản"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc muốn {deactivateTarget?.status === "active" ? "vô hiệu hóa" : "kích hoạt"} tài khoản{" "}
-              {deactivateTarget?.fullName}?
+              Bạn có chắc muốn {deactivateTarget?.status === AccountStatus.Active ? "vô hiệu hóa" : "kích hoạt"} tài
+              khoản {deactivateTarget?.fullName}?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setDeactivateTarget(null)}>Xác nhận</AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Users,
   UserCog,
-  Store,
   ShieldAlert,
   FileWarning,
   Package,
@@ -47,7 +46,6 @@ export const navigationItems: NavigationItem[] = [
   // Admin — order below is the sidebar display order within each section.
   { label: "Tài khoản", path: ROUTES.ADMIN.users, icon: Users, roles: ["ADMIN"], section: "Quản lý" },
   { label: "Nhân viên", path: ROUTES.ADMIN.staff, icon: UserCog, roles: ["ADMIN"], section: "Quản lý" },
-  { label: "Cửa hàng", path: ROUTES.ADMIN.stores, icon: Store, roles: ["ADMIN"], section: "Quản lý" },
   { label: "Báo cáo", path: ROUTES.ADMIN.reports, icon: FileWarning, roles: ["ADMIN"], section: "Báo cáo & kiểm duyệt" },
   { label: "Kiểm duyệt AI", path: ROUTES.ADMIN.moderation, icon: ShieldAlert, roles: ["ADMIN"], section: "Báo cáo & kiểm duyệt" },
   { label: "Kho tri thức gợi ý", path: ROUTES.ADMIN.recommendationKnowledge, icon: BrainCircuit, roles: ["ADMIN"], section: "Gợi ý món ăn" },
@@ -81,7 +79,6 @@ export const navigationItems: NavigationItem[] = [
 
   // Bakerstaff — order below is the sidebar display order within each section.
   { label: "Công thức", path: ROUTES.BAKERSTAFF.recipes, icon: ChefHat, roles: ["BAKER_STAFF"], section: "Công thức" },
-  // { label: "Tạo công thức", path: ROUTES.BAKERSTAFF.recipeCreate, icon: Upload, roles: ["BAKER_STAFF"], section: "Công thức" },
   { label: "Video AI", path: ROUTES.BAKERSTAFF.aiVideo, icon: Sparkles, roles: ["BAKER_STAFF"], section: "Nội dung AI" },
   { label: "Bình luận", path: ROUTES.BAKERSTAFF.comments, icon: MessageSquare, roles: ["BAKER_STAFF"], section: "Tương tác khách hàng" },
   { label: "Đánh giá", path: ROUTES.BAKERSTAFF.ratings, icon: Star, roles: ["BAKER_STAFF"], section: "Tương tác khách hàng" },

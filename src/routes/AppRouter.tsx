@@ -32,7 +32,6 @@ import Support from "@/pages/support/Support";
 
 import UserManagement from "@/pages/admin/UserManagementPage";
 import StaffManagement from "@/pages/admin/StaffManagementPage";
-import StoreManagement from "@/pages/admin/StoreManagement";
 import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
@@ -124,7 +123,6 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.ADMIN.users} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
-            <Route path={ROUTES.ADMIN.stores} element={<StoreManagement />} />
             <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />

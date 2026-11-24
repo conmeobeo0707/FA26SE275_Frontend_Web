@@ -14,6 +14,7 @@ export * from "./cart";
 export * from "./hobby";
 export * from "./customerProfile";
 export * from "./adminAccount";
+export * from "./adminCustomer";
 export * from "./expenseApi";
 export * from "./notificationApi";
 export * from "./wallet";

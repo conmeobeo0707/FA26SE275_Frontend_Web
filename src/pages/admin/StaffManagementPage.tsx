@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Search, Users } from "lucide-react"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
@@ -7,6 +7,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -54,14 +55,18 @@ import {
 // ─── INTERFACES ───
 // Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
 // CUSTOMER) — see UserManagementPage.tsx for the broader, still-mocked view.
-type StaffStatus = "active" | "inactive"
-
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=S"
-const toStaffStatus = (status: StaffAccount["status"]): StaffStatus => (status === "ACTIVE" ? "active" : "inactive")
 
-const STATUS_BADGE_CLASS: Record<StaffStatus, string> = {
-  active: STATUS_TONE_CLASS.success,
-  inactive: STATUS_TONE_CLASS.danger,
+const STATUS_LABELS: Record<AccountStatus, string> = {
+  [AccountStatus.Active]: "Đang HĐ",
+  [AccountStatus.Blocked]: "Bị khóa",
+  [AccountStatus.Inactive]: "Vô hiệu",
+}
+
+const STATUS_BADGE_CLASS: Record<AccountStatus, string> = {
+  [AccountStatus.Active]: STATUS_TONE_CLASS.success,
+  [AccountStatus.Blocked]: STATUS_TONE_CLASS.danger,
+  [AccountStatus.Inactive]: STATUS_TONE_CLASS.warning,
 }
 
 const ROLE_LABELS: Record<StaffRole, string> = {
@@ -70,7 +75,10 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   [StaffRole.BakerStaff]: "Thợ làm bánh",
 }
 
-type StatusFilter = StaffStatus | "all"
+type StatusFilter = AccountStatus | "all"
+
+const PAGE_SIZE = 10
+const SEARCH_DEBOUNCE_MS = 300
 
 interface StaffFormState {
   fullName: string
@@ -95,6 +103,8 @@ export default function StaffManagementPage() {
 
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<StaffAccount | null>(null)
@@ -103,11 +113,20 @@ export default function StaffManagementPage() {
 
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
 
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   async function loadStaff() {
     setIsLoading(true)
     setError(null)
     try {
-      setStaff(await adminAccountService.list())
+      const result = await adminAccountService.list({
+        status: statusFilter === "all" ? undefined : statusFilter,
+        search: search.trim() || undefined,
+        page: page - 1,
+        size: PAGE_SIZE,
+      })
+      setStaff(result.content)
+      setTotalPages(Math.max(1, result.totalPages))
     } catch {
       setError("Không thể tải danh sách nhân viên. Vui lòng thử lại.")
     } finally {
@@ -116,20 +135,13 @@ export default function StaffManagementPage() {
   }
 
   useEffect(() => {
-    loadStaff()
-  }, [])
-
-  const filteredStaff = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return staff.filter((member) => {
-      const matchesTerm =
-        !term ||
-        member.fullName.toLowerCase().includes(term) ||
-        member.email.toLowerCase().includes(term)
-      const matchesStatus = statusFilter === "all" || toStaffStatus(member.status) === statusFilter
-      return matchesTerm && matchesStatus
-    })
-  }, [staff, search, statusFilter])
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(loadStaff, SEARCH_DEBOUNCE_MS)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter, page])
 
   function openCreateDialog() {
     setEditingStaff(null)
@@ -205,17 +217,27 @@ export default function StaffManagementPage() {
             placeholder="Tìm theo tên hoặc email..."
             className="pl-9"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
           />
         </div>
-        <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
+        <Select
+          value={statusFilter}
+          onValueChange={(value) => {
+            setStatusFilter(value as StatusFilter)
+            setPage(1)
+          }}
+        >
           <SelectTrigger className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả trạng thái" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả trạng thái</SelectItem>
-            <SelectItem value="active">Đang hoạt động</SelectItem>
-            <SelectItem value="inactive">Vô hiệu hóa</SelectItem>
+            <SelectItem value={AccountStatus.Active}>Đang hoạt động</SelectItem>
+            <SelectItem value={AccountStatus.Blocked}>Bị khóa</SelectItem>
+            <SelectItem value={AccountStatus.Inactive}>Vô hiệu hóa</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -226,7 +248,7 @@ export default function StaffManagementPage() {
             <TableRowsSkeleton
               columns={["avatar", "text", "text", "text", "text", "badge", "text", "actions"]}
             />
-          ) : filteredStaff.length === 0 ? (
+          ) : staff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Users className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Chưa có nhân viên nào</p>
@@ -246,8 +268,7 @@ export default function StaffManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStaff.map((member) => {
-                  const status = toStaffStatus(member.status)
+                {staff.map((member) => {
                   return (
                   <TableRow key={member.id}>
                     <TableCell>
@@ -258,8 +279,8 @@ export default function StaffManagementPage() {
                     <TableCell>{member.phone}</TableCell>
                     <TableCell>{ROLE_LABELS[member.role]}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_BADGE_CLASS[status]}>
-                        {status === "active" ? "Đang HĐ" : "Vô hiệu"}
+                      <Badge className={STATUS_BADGE_CLASS[member.status]}>
+                        {STATUS_LABELS[member.status]}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(member.createdAt)}</TableCell>
@@ -273,10 +294,10 @@ export default function StaffManagementPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => openEditDialog(member)}>Sửa</DropdownMenuItem>
                           <DropdownMenuItem
-                            variant={status === "active" ? "destructive" : "default"}
+                            variant={member.status === AccountStatus.Active ? "destructive" : "default"}
                             onClick={() => setDeactivateTarget(member)}
                           >
-                            {status === "active" ? "Vô hiệu hóa" : "Kích hoạt"}
+                            {member.status === AccountStatus.Active ? "Vô hiệu hóa" : "Kích hoạt"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -289,6 +310,10 @@ export default function StaffManagementPage() {
           )}
         </CardContent>
       </Card>
+
+      {!isLoading && staff.length > 0 && (
+        <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

@@ -35,6 +35,10 @@ Object.assign(PATH_LABELS, EXTRA_PATH_LABELS);
 // in config/routes.ts) — dropped from the breadcrumb, it's just a URL namespace, not a page.
 const ROLE_SEGMENTS = new Set(["admin", "manager", "staff", "bakerstaff"]);
 
+// URL namespace segments that aren't pages themselves (no PATH_LABELS entry, nothing
+// to link to) — dropped from the breadcrumb wherever they appear, not just at index 0.
+const NON_PAGE_SEGMENTS = new Set(["recommendations"]);
+
 function toLabel(segment: string) {
   if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Chi tiết";
   return segment
@@ -59,7 +63,8 @@ export function Breadcrumbs() {
   // for styling/lookup even though its array index isn't segments.length - 1.
   const visibleIndexes = segments
     .map((_, index) => index)
-    .filter((index) => !(index === 0 && ROLE_SEGMENTS.has(segments[0])));
+    .filter((index) => !(index === 0 && ROLE_SEGMENTS.has(segments[0])))
+    .filter((index) => !NON_PAGE_SEGMENTS.has(segments[index]));
   const lastVisibleIndex = visibleIndexes[visibleIndexes.length - 1];
 
   return (

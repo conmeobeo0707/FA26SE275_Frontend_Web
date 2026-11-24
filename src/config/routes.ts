@@ -35,7 +35,6 @@ export const ROUTES = {
     dashboard: "/admin/dashboard",
     users: "/admin/users",
     staff: "/admin/staff",
-    stores: "/admin/stores",
     reports: "/admin/reports",
     moderation: "/admin/moderation",
     recommendationKnowledge: "/admin/recommendations/knowledge",
