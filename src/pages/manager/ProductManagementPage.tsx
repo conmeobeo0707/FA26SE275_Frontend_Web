@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDate } from "@/lib/format"
-import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
@@ -13,14 +12,6 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,7 +29,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -47,8 +37,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ProductCardSkeleton } from "@/components/ui/skeleton-patterns"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Table,
   TableBody,
@@ -67,51 +55,30 @@ interface Product {
   sku: string
   category: Category
   price: number
-  // No backend field for cost/import price on this DTO — stays local-only,
-  // see the dialog's note.
-  costPrice: number
-  /** Weight of the base unit in grams - required by the backend for any unit that is for sale. */
-  weightGram: number | null
   stockQty: number
   unit: ProductUnit
   status: "active" | "inactive"
   image: string
-  description: string
   createdAt: string
-  units: ApiProduct["units"]
 }
 
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 
 function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): Product {
-  const baseUnit = apiProduct.units.find((unit) => unit.base) ?? apiProduct.units[0]
+  const baseUnit = apiProduct.units.find((unit) => unit.base && unit.status === ApiProductStatus.Active) ?? apiProduct.units[0]
   return {
     id: apiProduct.productId,
     name: apiProduct.name,
     sku: apiProduct.sku,
     category: { id: apiProduct.categoryId ?? "", name: categoryNames.get(apiProduct.categoryId ?? "") ?? "" },
     price: baseUnit?.sellingPrice ?? 0,
-    costPrice: 0,
-    weightGram: baseUnit?.weightGram ?? null,
     stockQty: apiProduct.stockQuantity,
     unit: (baseUnit?.unitName ?? "cái") as ProductUnit,
     status: apiProduct.status === "ACTIVE" ? "active" : "inactive",
     image: apiProduct.imgUrl || PLACEHOLDER_IMG,
-    description: apiProduct.description ?? "",
     createdAt: apiProduct.createdAt,
-    units: apiProduct.units,
   }
-}
-
-interface ProductUnitDraft {
-  unitId?: string
-  unitName: string
-  conversionFactor: string
-  base: boolean
-  sellingPrice: string
-  sale: boolean
-  status?: ApiProduct["units"][number]["status"]
 }
 
 function stockClass(qty: number) {
@@ -124,51 +91,17 @@ type CategoryFilter = string | "all"
 type StatusFilter = Product["status"] | "all"
 type ViewMode = "grid" | "table"
 
-interface ProductFormState {
-  name: string
-  sku: string
-  categoryId: string
-  units: ProductUnitDraft[]
-  // No backend field for cost price or a directly-settable stock quantity on
-  // this DTO (stock comes from inventory/goods-receipt flows elsewhere) —
-  // both stay local-only; see the dialog's note.
-  costPrice: string
-  weightGram: string
-  description: string
-  active: boolean
-  imgUrl: string
-}
-
-const EMPTY_FORM: ProductFormState = {
-  name: "",
-  sku: "",
-  categoryId: "",
-  units: [{ unitName: "kg", conversionFactor: "1", base: true, sellingPrice: "", sale: true, status: "ACTIVE" }],
-  costPrice: "",
-  weightGram: "",
-  description: "",
-  active: true,
-  imgUrl: "",
-}
-
 export default function ProductManagementPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  // Separate from `error` (which is shown inside the create/edit dialog) so a failed load is visible on the page itself.
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("grid")
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
-
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
-  const [isSaving, setIsSaving] = useState(false)
-  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
 
@@ -209,111 +142,6 @@ export default function ProductManagementPage() {
       return matchesTerm && matchesCategory && matchesStatus
     })
   }, [products, search, categoryFilter, statusFilter])
-
-  function openEditDialog(product: Product) {
-    setEditingProduct(product)
-    setForm({
-      name: product.name,
-      sku: product.sku,
-      categoryId: product.category.id,
-      units: product.units.map((unit) => ({
-        unitId: unit.unitId,
-        unitName: unit.unitName,
-        conversionFactor: String(unit.conversionFactor),
-        base: unit.base,
-        sellingPrice: String(unit.sellingPrice),
-        sale: unit.sale ?? true,
-        status: unit.status,
-      })),
-      costPrice: String(product.costPrice),
-      weightGram: product.weightGram === null ? "" : String(product.weightGram),
-      description: product.description,
-      active: product.status === "active",
-      imgUrl: product.image === PLACEHOLDER_IMG ? "" : product.image,
-    })
-    setDialogOpen(true)
-  }
-
-  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (!file) return
-    try {
-      const media = await mediaService.uploadImage(file)
-      setForm((f) => ({ ...f, imgUrl: media.url }))
-    } catch (e) {
-      setError(getApiErrorMessage(e, "Không tải được ảnh lên. Vui lòng thử lại."))
-    }
-  }
-
-  async function handleSaveProduct() {
-    const weight = Number(form.weightGram)
-    if (!form.name.trim() || !form.sku.trim()) return setError("Tên và SKU là bắt buộc.")
-    if (!Number.isInteger(weight) || weight < 1 || weight > 1_000_000) {
-      return setError("Cân nặng phải là số nguyên gram từ 1 đến 1.000.000 (BE bắt buộc cho đơn vị bán).")
-    }
-    if (form.units.some((unit) => !unit.unitName.trim() || !Number.isFinite(Number(unit.sellingPrice)) || Number(unit.sellingPrice) < 0)) {
-      setIsSaving(false)
-      return setError("Mỗi đơn vị cần có tên và giá bán hợp lệ.")
-    }
-    setIsSaving(true)
-    setError(null)
-    try {
-      // Weight is only required (and meaningful) for units that are for sale.
-      const formUnits = form.units.map((unit) => ({
-        unitId: unit.unitId,
-        unitName: unit.unitName.trim(),
-        conversionFactor: Number(unit.conversionFactor) || 1,
-        base: unit.base,
-        sale: unit.sale,
-        sellingPrice: Number(unit.sellingPrice) || 0,
-        status: unit.status ?? ApiProductStatus.Active,
-        weightGram: unit.sale ? weight : undefined,
-      }))
-      if (editingProduct) {
-        // Update replaces the whole unit list and every product field, so start from the stored
-        // product and only overwrite what this form edits - otherwise other fields (brand, stock
-        // thresholds, etc.) would be dropped. Units removed from the form are marked INACTIVE
-        // rather than deleted, since existing stock/lot history may reference them.
-        const full = await productApiService.get(editingProduct.id)
-        const formUnitIds = new Set(formUnits.map((unit) => unit.unitId).filter(Boolean))
-        const removedUnits = full.units
-          .filter((unit) => !formUnitIds.has(unit.unitId) && unit.status !== "INACTIVE")
-          .map((unit) => ({ ...unit, status: ApiProductStatus.Inactive }))
-        await productApiService.update(editingProduct.id, {
-          sku: form.sku.trim(),
-          name: form.name.trim(),
-          description: form.description || undefined,
-          categoryId: form.categoryId || undefined,
-          imgUrl: form.imgUrl || undefined,
-          discountPercent: full.discountPercent,
-          storageGuide: full.storageGuide,
-          minStock: full.minStock,
-          maxStock: full.maxStock,
-          status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-          brand: full.brand,
-          combo: full.combo,
-          units: [...formUnits, ...removedUnits],
-        })
-      } else {
-        await productApiService.create({
-          sku: form.sku.trim(),
-          name: form.name.trim(),
-          description: form.description || undefined,
-          categoryId: form.categoryId || undefined,
-          imgUrl: form.imgUrl || undefined,
-          status: form.active ? ApiProductStatus.Active : ApiProductStatus.Inactive,
-          units: formUnits,
-        })
-      }
-      setDialogOpen(false)
-      await loadProducts()
-    } catch (e) {
-      setError(getApiErrorMessage(e, "Không lưu được sản phẩm. Vui lòng thử lại.", { 409: "SKU đã tồn tại." }))
-    } finally {
-      setIsSaving(false)
-    }
-  }
 
   async function handleToggleActive(product: Product) {
     setError(null)
@@ -410,6 +238,8 @@ export default function ProductManagementPage() {
         </Select>
       </div>
 
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -448,7 +278,7 @@ export default function ProductManagementPage() {
                 </p>
               </CardContent>
               <div className="flex items-center justify-between border-t px-4 py-3">
-                <Button variant="outline" size="sm" onClick={() => openEditDialog(product)}>Sửa</Button>
+                <Button variant="outline" size="sm" asChild><Link to={ROUTES.MANAGER.productEdit(product.id)}>Sửa</Link></Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm">Thao tác</Button>
@@ -508,7 +338,7 @@ export default function ProductManagementPage() {
                           <Button variant="ghost" size="sm">Thao tác</Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEditDialog(product)}>Sửa</DropdownMenuItem>
+                          <DropdownMenuItem asChild><Link to={ROUTES.MANAGER.productEdit(product.id)}>Sửa</Link></DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleToggleActive(product)}>
                             {product.status === "active" ? "Ngừng bán" : "Kích hoạt"}
                           </DropdownMenuItem>
@@ -523,102 +353,6 @@ export default function ProductManagementPage() {
           </CardContent>
         </Card>
       )}
-
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Sửa sản phẩm</DialogTitle>
-            <DialogDescription>
-              Cập nhật thông tin sản phẩm.
-            </DialogDescription>
-          </DialogHeader>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-[35%_1fr]">
-            <div className="group relative aspect-square overflow-hidden rounded-md border">
-              <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Preview" className="size-full object-cover" />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>Chọn ảnh</Button>
-              </div>
-              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-            </div>
-            <div className="grid gap-3">
-              <div className="grid gap-2">
-                <Label htmlFor="p-name">Tên*</Label>
-                <Input id="p-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="p-sku">SKU*</Label>
-                <Input id="p-sku" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label>Danh mục*</Label>
-                  <Select value={form.categoryId} onValueChange={(value) => setForm((f) => ({ ...f, categoryId: value }))}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                  <Label>Đơn vị bán*</Label>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setForm((current) => ({ ...current, units: [...current.units, { unitName: "", conversionFactor: "1", base: current.units.length === 0, sellingPrice: "", sale: true, status: "ACTIVE" }] }))}>Thêm đơn vị</Button>
-                </div>
-                {form.units.map((unit, index) => <div key={unit.unitId ?? `unit-${index}`} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_120px_140px_auto]">
-                  <div className="grid gap-1"><Label>Tên đơn vị</Label><Input value={unit.unitName} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, unitName: event.target.value } : item) }))} /></div>
-                  <div className="grid gap-1"><Label>Quy đổi cơ sở</Label><Input type="number" min="0.01" step="0.01" value={unit.conversionFactor} disabled={unit.base} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, conversionFactor: event.target.value } : item) }))} /></div>
-                  <div className="grid gap-1"><Label>Giá bán</Label><Input type="number" min="0" step="0.01" value={unit.sellingPrice} onChange={(event) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, sellingPrice: event.target.value } : item) }))} /></div>
-                  <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="product-base-unit" checked={unit.base} onChange={() => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => ({ ...item, base: unitIndex === index, conversionFactor: unitIndex === index ? "1" : item.conversionFactor })) }))} /> Cơ sở</label>
-                    <label className="flex items-center gap-2 text-sm"><Switch checked={unit.sale} onCheckedChange={(checked) => setForm((current) => ({ ...current, units: current.units.map((item, unitIndex) => unitIndex === index ? { ...item, sale: checked } : item) }))} /> Bán</label>
-                    <Button type="button" size="sm" variant="ghost" disabled={form.units.length === 1} onClick={() => setForm((current) => ({ ...current, units: current.units.filter((_, unitIndex) => unitIndex !== index) }))}>Xóa</Button>
-                  </div>
-                </div>)}
-                <p className="text-xs text-muted-foreground">Hệ số quy đổi tính theo đơn vị cơ sở. Khi cập nhật, đơn vị bỏ khỏi danh sách sẽ được chuyển sang INACTIVE.</p>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="p-cost">Giá nhập</Label>
-                <Input id="p-cost" type="number" value={form.costPrice} onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value }))} />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Giá nhập chưa được lưu — API sản phẩm hiện không có trường này.
-              </p>
-              <div className="grid gap-2">
-                <Label htmlFor="p-weight">Cân nặng đơn vị (gram)*</Label>
-                <Input
-                  id="p-weight"
-                  type="number"
-                  min={1}
-                  max={1000000}
-                  step={1}
-                  value={form.weightGram}
-                  onChange={(e) => setForm((f) => ({ ...f, weightGram: e.target.value }))}
-                />
-                <p className="text-xs text-muted-foreground">Dùng để tính phí vận chuyển; BE bắt buộc cho đơn vị bán.</p>
-              </div>
-              {editingProduct && (
-                <p className="text-sm text-muted-foreground">Tồn kho hiện tại: {editingProduct.stockQty} {editingProduct.unit}</p>
-              )}
-              <div className="grid gap-2">
-                <Label htmlFor="p-desc">Mô tả</Label>
-                <Textarea id="p-desc" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="p-active">Trạng thái</Label>
-                <Switch id="p-active" checked={form.active} onCheckedChange={(checked) => setForm((f) => ({ ...f, active: checked }))} />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Hủy</Button>
-            <Button onClick={handleSaveProduct} disabled={isSaving}>{isSaving ? "Đang lưu…" : "Lưu"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, ImagePlus, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
+import { getApiErrorMessage } from "@/lib/apiError"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -68,8 +69,12 @@ const EMPTY_FORM: ProductFormState = {
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
 
 export default function ProductCreatePage() {
-  const navigate = useNavigate()
   const { productId } = useParams<{ productId: string }>()
+  return <ProductForm key={productId ?? "create"} productId={productId} />
+}
+
+function ProductForm({ productId }: { productId?: string }) {
+  const navigate = useNavigate()
   const isEditMode = Boolean(productId)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [categories, setCategories] = useState<ApiProductCategory[]>([])
@@ -79,9 +84,11 @@ export default function ProductCreatePage() {
   const [isLoadingProduct, setIsLoadingProduct] = useState(Boolean(productId))
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
-  const [loadedProductStatus, setLoadedProductStatus] = useState<ApiProductStatus | null>(null)
+  const [loadedProduct, setLoadedProduct] = useState<ApiProduct | null>(null)
+  const [productLoadError, setProductLoadError] = useState<string | null>(null)
   const [createdProductId, setCreatedProductId] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -90,10 +97,12 @@ export default function ProductCreatePage() {
       .then((categoryList) => {
         if (!isMounted) return
         setCategories(categoryList)
-        setForm((currentForm) => ({
-          ...currentForm,
-          categoryId: currentForm.categoryId || categoryList[0]?.productCategoryId || "",
-        }))
+        if (!isEditMode) {
+          setForm((currentForm) => ({
+            ...currentForm,
+            categoryId: currentForm.categoryId || categoryList[0]?.productCategoryId || "",
+          }))
+        }
       })
       .catch(() => {
         if (isMounted) setError("Không thể tải danh mục sản phẩm. Vui lòng thử lại.")
@@ -102,17 +111,18 @@ export default function ProductCreatePage() {
         if (isMounted) setIsLoadingCategories(false)
       })
     return () => { isMounted = false }
-  }, [])
+  }, [isEditMode])
 
   useEffect(() => {
     if (!productId) return
     let isMounted = true
     setIsLoadingProduct(true)
+    setProductLoadError(null)
     productApiService.get(productId)
       .then(async (product) => {
         const comboItems = product.combo ? await productApiService.getComboItems(productId) : []
         if (!isMounted) return
-        setLoadedProductStatus(product.status)
+        setLoadedProduct(product)
         setForm({
           name: product.name,
           sku: product.sku,
@@ -124,7 +134,7 @@ export default function ProductCreatePage() {
           maxStock: product.maxStock == null ? "" : String(product.maxStock),
           combo: product.combo,
           comboComponents: comboItems.map((item) => ({ productId: item.productId, quantity: String(item.quantity) })),
-          units: product.units.map((unit) => ({
+          units: product.units.filter((unit) => unit.status === ApiProductStatus.Active).map((unit) => ({
             unitId: unit.unitId,
             status: unit.status,
             unitName: unit.unitName,
@@ -140,7 +150,7 @@ export default function ProductCreatePage() {
         })
       })
       .catch(() => {
-        if (isMounted) setError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
+        if (isMounted) setProductLoadError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
       })
       .finally(() => {
         if (isMounted) setIsLoadingProduct(false)
@@ -174,13 +184,16 @@ export default function ProductCreatePage() {
   async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ""
-    if (!file) return
+    if (!file || isUploadingImage || isSaving) return
+    setIsUploadingImage(true)
     setError(null)
     try {
       const media = await mediaService.uploadImage(file)
       setForm((currentForm) => ({ ...currentForm, imgUrl: media.url }))
-    } catch {
-      setError("Không thể tải ảnh lên. Vui lòng thử lại.")
+    } catch (error) {
+      setError(getApiErrorMessage(error, "Không thể tải ảnh lên. Vui lòng thử lại."))
+    } finally {
+      setIsUploadingImage(false)
     }
   }
 
@@ -231,6 +244,7 @@ export default function ProductCreatePage() {
 
   async function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving || isUploadingImage) return
     setError(null)
 
     const validationMessage = validateForm()
@@ -260,7 +274,7 @@ export default function ProductCreatePage() {
         maxStock: form.maxStock === "" ? undefined : Number(form.maxStock),
         status: form.active
           ? ApiProductStatus.Active
-          : loadedProductStatus === ApiProductStatus.Discontinue
+          : loadedProduct?.status === ApiProductStatus.Discontinue
             ? ApiProductStatus.Discontinue
             : ApiProductStatus.Inactive,
         brand: form.brand.trim() || undefined,
@@ -308,6 +322,18 @@ export default function ProductCreatePage() {
     }
   }
 
+  if (productLoadError) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Cập nhật sản phẩm</h1>
+        <p role="alert" className="text-sm text-destructive">{productLoadError}</p>
+        <Button variant="outline" asChild>
+          <Link to={ROUTES.MANAGER.products}><ArrowLeft className="mr-2 size-4" />Quay lại danh sách</Link>
+        </Button>
+      </div>
+    )
+  }
+
   if (isLoadingProduct) {
     return <div className="mx-auto w-full max-w-5xl py-12 text-center text-muted-foreground">Đang tải thông tin sản phẩm…</div>
   }
@@ -336,8 +362,8 @@ export default function ProductCreatePage() {
                 <div className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
                   <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Product preview" className="size-full object-cover" />
                   <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
-                      <ImagePlus className="mr-2 size-4" />Chọn ảnh
+                    <Button type="button" size="sm" variant="secondary" disabled={isUploadingImage || isSaving} onClick={() => imageInputRef.current?.click()}>
+                      <ImagePlus className="mr-2 size-4" />{isUploadingImage ? "Đang tải ảnh…" : "Chọn ảnh"}
                     </Button>
                   </div>
                   <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
@@ -523,12 +549,12 @@ export default function ProductCreatePage() {
             </section>
 
             <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              <span>Số lượng tồn và giá vốn được ghi nhận qua phiếu nhập kho.</span>
+              <span>{loadedProduct ? <>Tồn kho hiện tại: {loadedProduct.stockQuantity} {loadedProduct.units.find((unit) => unit.base && unit.status === ApiProductStatus.Active)?.unitName}</> : "Số lượng tồn và giá vốn được ghi nhận qua phiếu nhập kho."}</span>
               <span>Ngưỡng tồn tính theo đơn vị cơ sở.</span>
             </div>
             <div className="flex flex-col-reverse justify-end gap-2 border-t pt-5 sm:flex-row">
               <Button type="button" variant="outline" asChild><Link to={ROUTES.MANAGER.products}>Hủy</Link></Button>
-              <Button type="submit" disabled={isSaving || isLoadingCategories || categories.length === 0 || (form.combo && (isLoadingProducts || availableProducts.length === 0))}>
+              <Button type="submit" disabled={isSaving || isUploadingImage || isLoadingCategories || categories.length === 0 || (form.combo && (isLoadingProducts || availableProducts.length === 0))}>
                 {isSaving ? "Đang lưu…" : createdProductId ? "Hoàn tất combo" : isEditMode ? "Lưu thay đổi" : "Tạo sản phẩm"}
               </Button>
             </div>

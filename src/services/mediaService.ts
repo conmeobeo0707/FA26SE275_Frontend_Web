@@ -23,7 +23,9 @@ export const mediaService = {
   },
 
   async uploadImage(file: File): Promise<Media> {
-    return upload("/api/v1/media/images", file);
+    const [image] = await mediaService.uploadImages([file]);
+    if (!image?.url) throw new Error("Image upload returned no URL.");
+    return image;
   },
 
   async uploadVideo(file: File): Promise<Media> {
