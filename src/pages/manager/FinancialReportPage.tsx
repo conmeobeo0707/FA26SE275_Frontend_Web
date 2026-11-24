@@ -2,12 +2,54 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MonthPicker } from "@/components/common/MonthPicker";
 import { PageHeader } from "@/components/common/PageHeader";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatVND } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { financialReportService } from "@/services/financialReportService";
 import type { FinancialReportMonth } from "@/types";
+
+// Mirrors `getStatementRows`'s fixed 10-line shape (which row is indented/bold) so the skeleton
+// doesn't jump around once the real statement swaps in.
+const SKELETON_ROWS = [
+  { indent: false, bold: true },
+  { indent: true, bold: false },
+  { indent: false, bold: true },
+  { indent: false, bold: false },
+  { indent: false, bold: true },
+  { indent: false, bold: false },
+  { indent: true, bold: false },
+  { indent: true, bold: false },
+  { indent: false, bold: true },
+  { indent: false, bold: true },
+];
+
+/** Mimics the statement paper (title block + 2-column row table) while the report loads. */
+function FinancialReportSkeleton() {
+  return (
+    <section role="status" aria-label="Đang tải báo cáo tài chính" className="rounded-lg border bg-card p-4 sm:p-8">
+      <div className="mb-6 flex flex-col items-center gap-2">
+        <Skeleton className="h-7 w-72 max-w-full" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-3 w-44" />
+      </div>
+      <div className="mx-auto flex w-full max-w-xl flex-col">
+        <div className="flex items-center justify-between border-y bg-primary/10 px-3 py-3">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+        {SKELETON_ROWS.map((row, i) => (
+          <div key={i} className="flex items-center justify-between border-b px-3 py-3">
+            <Skeleton className={cn("h-4", row.indent ? "ml-7 w-32" : row.bold ? "w-52" : "w-40")} />
+            <Skeleton className={cn("h-4 w-20", row.bold && "h-5")} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 const now = new Date();
 const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -20,9 +62,19 @@ interface StatementRow {
   isIndented?: boolean;
 }
 
-function formatMonth(month: string): string {
+/** "30/11/2026" — the last calendar day of `"yyyy-MM"`, for the "for the month ended ..." caption. */
+function endOfMonthLabel(month: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
-  return match ? `Tháng ${match[2]}/${match[1]}` : month;
+  if (!match) return month;
+  const year = Number(match[1]);
+  const monthNum = Number(match[2]);
+  const lastDay = new Date(year, monthNum, 0).getDate();
+  return `${String(lastDay).padStart(2, "0")}/${match[2]}/${year}`;
+}
+
+/** Accounting convention: negative amounts in parentheses, e.g. "(1.234 ₫)" instead of "-1.234 ₫". */
+function formatStatementValue(value: number): string {
+  return value < 0 ? `(${formatVND(Math.abs(value))})` : formatVND(value);
 }
 
 function getStatementRows(report: FinancialReportMonth): StatementRow[] {
@@ -124,28 +176,28 @@ export default function FinancialReportPage() {
         )}
 
         {isLoading ? (
-          <div role="status" className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            Đang tải báo cáo tài chính...
-          </div>
+          <FinancialReportSkeleton />
         ) : data ? (
           <section className="financial-report-paper rounded-lg border bg-card p-4 sm:p-8">
             <div className="mb-6 text-center">
               <h2 className="text-2xl font-bold tracking-tight">Báo cáo kết quả hoạt động kinh doanh</h2>
-              <p className="mt-1 text-base font-medium">{formatMonth(appliedMonth)}</p>
+              <p className="mt-1 text-base font-medium">
+                Cho tháng kết thúc ngày {endOfMonthLabel(appliedMonth)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">Đơn vị: VNĐ</p>
               <p className="mt-2 text-sm text-muted-foreground">
                 Số đơn hàng đã giao: {data.deliveredOrders.toLocaleString("vi-VN")}
               </p>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] border-collapse text-sm">
+              <table className="mx-auto w-full max-w-xl min-w-[420px] border-collapse text-sm">
                 <caption className="sr-only">
-                  Báo cáo kết quả hoạt động kinh doanh tháng {formatMonth(appliedMonth)}
+                  Báo cáo kết quả hoạt động kinh doanh cho tháng kết thúc ngày {endOfMonthLabel(appliedMonth)}
                 </caption>
                 <colgroup>
-                  <col className="w-[32%]" />
-                  <col className="w-[20%]" />
-                  <col className="w-[48%]" />
+                  <col className="w-[70%]" />
+                  <col className="w-[30%]" />
                 </colgroup>
                 <thead>
                   <tr className="border-y bg-primary/10">
@@ -153,7 +205,6 @@ export default function FinancialReportPage() {
                     <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-semibold">
                       Tổng (₫)
                     </th>
-                    <th aria-hidden="true" />
                   </tr>
                 </thead>
                 <tbody>
@@ -168,10 +219,9 @@ export default function FinancialReportPage() {
                       >
                         {row.label}
                       </th>
-                      <td className={`whitespace-nowrap px-3 py-3 text-right tabular-nums ${row.isNetProfit && row.value < 0 ? "text-destructive" : ""}`}>
-                        {formatVND(row.value)}
+                      <td className={`whitespace-nowrap px-3 py-3 text-right tabular-nums ${row.value < 0 ? "text-destructive" : ""}`}>
+                        {formatStatementValue(row.value)}
                       </td>
-                      <td aria-hidden="true" />
                     </tr>
                   ))}
                 </tbody>
