@@ -51,7 +51,6 @@ export const ROUTES = {
     productEditPattern: "/manager/products/:productId/edit",
     productCategories: "/manager/product-categories",
     orders: "/manager/orders",
-    payments: "/manager/payments",
     expenseVouchers: "/manager/expense-vouchers",
     cashFlow: "/manager/cash-flow",
     supplierDebt: "/manager/supplier-debt",

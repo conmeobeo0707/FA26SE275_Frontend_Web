@@ -42,7 +42,6 @@ import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCreatePage from "@/pages/manager/ProductCreatePage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
-import PaymentManagement from "@/pages/manager/PaymentManagement";
 import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
 import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
@@ -139,7 +138,6 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
-            <Route path={ROUTES.MANAGER.payments} element={<PaymentManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
             <Route path={ROUTES.MANAGER.cashFlow} element={<CashFlow />} />
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />

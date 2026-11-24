@@ -85,7 +85,6 @@ const CANCELLABLE_STATUSES: ApiOrderStatus[] = [
 
 const STATUS_TABS: { value: ApiOrderStatus | "all"; label: string }[] = [
   { value: "all", label: "Tất cả" },
-  { value: "AWAITING_PAYMENT", label: ORDER_STATUS_LABEL.AWAITING_PAYMENT },
   { value: "PENDING", label: ORDER_STATUS_LABEL.PENDING },
   { value: "CONFIRMED", label: ORDER_STATUS_LABEL.CONFIRMED },
   { value: "READY_TO_SHIP", label: ORDER_STATUS_LABEL.READY_TO_SHIP },
