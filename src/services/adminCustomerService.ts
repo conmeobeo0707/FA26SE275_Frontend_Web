@@ -1,14 +1,23 @@
 import type {
+  AccountStatus,
   AdminCustomerResponse,
   AdminUpdateCustomerRequest,
   ApiEnvelope,
+  SpringPage,
   UpdateAccountStatusRequest,
 } from "@/types";
 import api from "./api";
 
+export interface ListCustomersParams {
+  status?: AccountStatus;
+  search?: string;
+  page?: number;
+  size?: number;
+}
+
 export const adminCustomerService = {
-  async list(): Promise<AdminCustomerResponse[]> {
-    const res = await api.get<ApiEnvelope<AdminCustomerResponse[]>>("/api/v1/admin/customers");
+  async list(params: ListCustomersParams = {}): Promise<SpringPage<AdminCustomerResponse>> {
+    const res = await api.get<ApiEnvelope<SpringPage<AdminCustomerResponse>>>("/api/v1/admin/customers", { params });
     return res.data.data;
   },
 

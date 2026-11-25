@@ -54,7 +54,7 @@ import {
 
 // ─── INTERFACES ───
 // Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
-// CUSTOMER) — see UserManagementPage.tsx for the broader, still-mocked view.
+// CUSTOMER) — see UserManagementPage.tsx for the customer-account equivalent.
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=S"
 
 const STATUS_LABELS: Record<AccountStatus, string> = {

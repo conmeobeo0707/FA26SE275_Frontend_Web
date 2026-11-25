@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, Search, UserX } from "lucide-react"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
@@ -55,8 +55,6 @@ import {
 // ─── NOTES ───
 // Backend only manages CUSTOMER accounts here — STAFF/MANAGER/BAKER_STAFF accounts
 // (which have their own create endpoint) live in StaffManagementPage.tsx instead.
-// GET /api/v1/admin/customers has no server-side pagination/search yet, so those
-// stay client-side here; update/status-change do hit real endpoints.
 const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
@@ -78,6 +76,7 @@ const SKILL_LABELS: Record<SkillLevel, string> = {
 }
 
 const PAGE_SIZE = 10
+const SEARCH_DEBOUNCE_MS = 300
 
 type StatusFilter = AccountStatus | "all"
 
@@ -106,6 +105,7 @@ export default function UserManagementPage() {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<AdminCustomerResponse | null>(null)
@@ -114,11 +114,20 @@ export default function UserManagementPage() {
 
   const [deactivateTarget, setDeactivateTarget] = useState<AdminCustomerResponse | null>(null)
 
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   async function loadCustomers() {
     setIsLoading(true)
     setIsError(false)
     try {
-      setCustomers(await adminCustomerService.list())
+      const result = await adminCustomerService.list({
+        status: statusFilter === "all" ? undefined : statusFilter,
+        search: search.trim() || undefined,
+        page: page - 1,
+        size: PAGE_SIZE,
+      })
+      setCustomers(result.content)
+      setTotalPages(Math.max(1, result.totalPages))
     } catch {
       setIsError(true)
     } finally {
@@ -127,23 +136,13 @@ export default function UserManagementPage() {
   }
 
   useEffect(() => {
-    loadCustomers()
-  }, [])
-
-  const filteredCustomers = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return customers.filter((customer) => {
-      const matchesTerm =
-        !term ||
-        customer.fullName.toLowerCase().includes(term) ||
-        customer.email.toLowerCase().includes(term)
-      const matchesStatus = statusFilter === "all" || customer.status === statusFilter
-      return matchesTerm && matchesStatus
-    })
-  }, [search, statusFilter, customers])
-
-  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE))
-  const pagedCustomers = filteredCustomers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(loadCustomers, SEARCH_DEBOUNCE_MS)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter, page])
 
   function openEditDialog(customer: AdminCustomerResponse) {
     setEditingCustomer(customer)
@@ -241,7 +240,7 @@ export default function UserManagementPage() {
               <AlertTriangle className="size-8 text-destructive" />
               <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
             </div>
-          ) : pagedCustomers.length === 0 ? (
+          ) : customers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <UserX className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
@@ -260,7 +259,7 @@ export default function UserManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedCustomers.map((customer) => (
+                {customers.map((customer) => (
                   <TableRow key={customer.customerId}>
                     <TableCell>
                       <img
@@ -304,7 +303,7 @@ export default function UserManagementPage() {
         </CardContent>
       </Card>
 
-      {!isLoading && !isError && filteredCustomers.length > 0 && (
+      {!isLoading && !isError && customers.length > 0 && (
         <DataPagination page={page} totalPages={totalPages} onPageChange={setPage} />
       )}
 
