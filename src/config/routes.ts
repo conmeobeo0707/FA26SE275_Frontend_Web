@@ -33,7 +33,7 @@ export const ROUTES = {
   // Admin
   ADMIN: {
     dashboard: "/admin/dashboard",
-    users: "/admin/users",
+    customers: "/admin/customers",
     staff: "/admin/staff",
     reports: "/admin/reports",
     moderation: "/admin/moderation",

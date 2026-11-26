@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,10 +7,10 @@ import type { TFunction } from "i18next";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AvatarUpload } from "@/components/common/AvatarUpload";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { ROUTES, dashboardPathForRole } from "@/config/routes";
@@ -28,20 +28,10 @@ const createOnboardingSchema = (t: TFunction<"onboarding">) =>
 
 type OnboardingFormValues = z.infer<ReturnType<typeof createOnboardingSchema>>;
 
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
 export default function Onboarding() {
   const { t } = useTranslation("onboarding");
   const { user, completeOnboarding } = useAuth();
   const navigate = useNavigate();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatar, setAvatar] = useState<string | undefined>(user?.avatar);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -56,18 +46,15 @@ export default function Onboarding() {
     return <Navigate to={user ? dashboardPathForRole(user.role) : ROUTES.dashboard} replace />;
   }
 
-  function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_AVATAR_BYTES) {
-      setFormError("avatarTooLarge");
-      return;
-    }
+  function handleAvatarSelect(file: File) {
     setFormError(null);
     const reader = new FileReader();
     reader.onload = () => setAvatar(typeof reader.result === "string" ? reader.result : undefined);
     reader.readAsDataURL(file);
+  }
+
+  function handleAvatarError() {
+    setFormError("avatarTooLarge");
   }
 
   async function finish(payload: Parameters<typeof completeOnboarding>[0]) {
@@ -92,19 +79,17 @@ export default function Onboarding() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="flex items-center gap-4">
-              <Avatar className="size-16">
-                <AvatarImage src={avatar} alt="" />
-                <AvatarFallback>{getInitials(form.watch("name") || user.name)}</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-medium">{t("avatar")}</p>
-                <Button type="button" variant="outline" size="sm" className="mt-1" onClick={() => fileInputRef.current?.click()}>
-                  {avatar ? t("avatarChange") : t("avatarUpload")}
-                </Button>
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
-              </div>
-            </div>
+            <AvatarUpload
+              src={avatar}
+              name={form.watch("name") || user.name}
+              onFileSelect={handleAvatarSelect}
+              onRemove={avatar ? () => setAvatar(undefined) : undefined}
+              onError={handleAvatarError}
+              maxSizeBytes={MAX_AVATAR_BYTES}
+              uploadLabel={t("avatarUpload")}
+              changeLabel={t("avatarChange")}
+              removeLabel={t("avatarRemove")}
+            />
 
             <FormField
               control={form.control}

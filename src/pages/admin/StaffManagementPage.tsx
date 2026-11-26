@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react"
-import { Search, Users } from "lucide-react"
+import { Check, Copy, Search, Users } from "lucide-react"
+import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
-import { formatDateTime } from "@/lib/format"
+import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { cn } from "@/lib/utils"
 
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -42,6 +45,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Table,
@@ -55,10 +66,9 @@ import {
 // ─── INTERFACES ───
 // Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
 // CUSTOMER) — see UserManagementPage.tsx for the customer-account equivalent.
-const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=S"
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
-  [AccountStatus.Active]: "Đang HĐ",
+  [AccountStatus.Active]: "Hoạt động",
   [AccountStatus.Blocked]: "Bị khóa",
   [AccountStatus.Inactive]: "Vô hiệu",
 }
@@ -73,6 +83,30 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   [StaffRole.Staff]: "Nhân viên",
   [StaffRole.Manager]: "Quản lý",
   [StaffRole.BakerStaff]: "Thợ làm bánh",
+}
+
+const ROLE_BADGE_CLASS: Record<StaffRole, string> = {
+  [StaffRole.Staff]: STATUS_TONE_CLASS.info,
+  [StaffRole.Manager]: STATUS_TONE_CLASS.active,
+  [StaffRole.BakerStaff]: STATUS_TONE_CLASS.progress,
+}
+
+/** Initials for the avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/)
+  if (parts.length === 0) return "?"
+  const first = parts[0][0] ?? ""
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
+  return (first + last).toUpperCase()
+}
+
+async function copyToClipboard(value: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast.success(`Đã sao chép ${label}`)
+  } catch {
+    toast.error(`Không thể sao chép ${label}`)
+  }
 }
 
 type StatusFilter = AccountStatus | "all"
@@ -112,6 +146,7 @@ export default function StaffManagementPage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
+  const [detailTarget, setDetailTarget] = useState<StaffAccount | null>(null)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -246,7 +281,7 @@ export default function StaffManagementPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <TableRowsSkeleton
-              columns={["avatar", "text", "text", "text", "text", "badge", "text", "actions"]}
+              columns={["text", "text", "text", "text", "badge", "text", "actions"]}
             />
           ) : staff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
@@ -257,7 +292,6 @@ export default function StaffManagementPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Ảnh</TableHead>
                   <TableHead>Họ tên</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>SĐT</TableHead>
@@ -268,16 +302,20 @@ export default function StaffManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {staff.map((member) => {
-                  return (
+                {staff.map((member) => (
                   <TableRow key={member.id}>
-                    <TableCell>
-                      <img src={member.avatarUrl || PLACEHOLDER_AVATAR} alt={member.fullName} className="size-8 rounded-full" />
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-1.5">
+                        <Avatar size="sm">
+                          <AvatarImage src={member.avatarUrl} alt={member.fullName} />
+                          <AvatarFallback>{initialsOf(member.fullName)}</AvatarFallback>
+                        </Avatar>
+                        <span>{member.fullName}</span>
+                      </div>
                     </TableCell>
-                    <TableCell className="font-medium">{member.fullName}</TableCell>
                     <TableCell className="text-muted-foreground">{member.email}</TableCell>
-                    <TableCell>{member.phone}</TableCell>
-                    <TableCell>{ROLE_LABELS[member.role]}</TableCell>
+                    <TableCell>{member.phone || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{ROLE_LABELS[member.role]}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE_CLASS[member.status]}>
                         {STATUS_LABELS[member.status]}
@@ -292,6 +330,9 @@ export default function StaffManagementPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setDetailTarget(member)}>
+                            Xem chi tiết
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEditDialog(member)}>Sửa</DropdownMenuItem>
                           <DropdownMenuItem
                             variant={member.status === AccountStatus.Active ? "destructive" : "default"}
@@ -303,8 +344,7 @@ export default function StaffManagementPage() {
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                  )
-                })}
+                ))}
               </TableBody>
             </Table>
           )}
@@ -325,7 +365,10 @@ export default function StaffManagementPage() {
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-4">
-              <img src={PLACEHOLDER_AVATAR} alt="Avatar" className="size-14 rounded-full" />
+              <Avatar size="lg">
+                <AvatarImage src={editingStaff?.avatarUrl} alt={form.fullName} />
+                <AvatarFallback>{initialsOf(form.fullName || "?")}</AvatarFallback>
+              </Avatar>
               <Button type="button" variant="outline" size="sm">
                 Thay ảnh
               </Button>
@@ -394,6 +437,98 @@ export default function StaffManagementPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+        <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Chi tiết nhân viên</SheetTitle>
+            <SheetDescription>Thông tin đầy đủ của tài khoản nhân viên.</SheetDescription>
+          </SheetHeader>
+          {detailTarget && (
+            <div className="flex flex-col gap-6 px-4 pb-4">
+              <div className="flex items-center gap-4">
+                <Avatar className="size-16">
+                  <AvatarImage src={detailTarget.avatarUrl} alt={detailTarget.fullName} />
+                  <AvatarFallback className="text-lg">{initialsOf(detailTarget.fullName)}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col gap-1">
+                  <p className="font-semibold">{detailTarget.fullName}</p>
+                  <p className="text-sm text-muted-foreground">{detailTarget.email}</p>
+                  <Badge className={cn("w-fit", ROLE_BADGE_CLASS[detailTarget.role])}>
+                    {ROLE_LABELS[detailTarget.role]}
+                  </Badge>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Trạng thái</span>
+                  <Badge className={cn("w-fit", STATUS_BADGE_CLASS[detailTarget.status])}>
+                    {STATUS_LABELS[detailTarget.status]}
+                  </Badge>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">SĐT</span>
+                  <span>{detailTarget.phone || "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Giới tính</span>
+                  <span>{detailTarget.gender || "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Ngày sinh</span>
+                  <span>{detailTarget.dateOfBirth ? formatDate(detailTarget.dateOfBirth) : "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Ngày tạo</span>
+                  <span>{formatDateTime(detailTarget.createdAt)}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Cập nhật lúc</span>
+                  <span>{formatDateTime(detailTarget.updatedAt)}</span>
+                </div>
+                <div className="col-span-2 flex flex-col gap-1">
+                  <span className="text-muted-foreground">Địa chỉ</span>
+                  <span>{detailTarget.address || "—"}</span>
+                </div>
+              </div>
+
+              <Separator />
+
+              <CopyableId label="Account ID" value={detailTarget.id} />
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function CopyableId({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
+      <div className="flex flex-col overflow-hidden">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="truncate font-mono text-xs" title={value}>
+          {value}
+        </span>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7 shrink-0"
+        onClick={async () => {
+          await copyToClipboard(value, label)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
+        }}
+      >
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      </Button>
     </div>
   )
 }

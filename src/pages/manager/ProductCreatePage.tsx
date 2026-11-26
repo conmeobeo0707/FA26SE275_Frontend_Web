@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, ImagePlus, Plus } from "lucide-react"
+import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
@@ -9,6 +9,7 @@ import { ApiProductStatus } from "@/types"
 import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertRequest } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -65,13 +66,11 @@ const EMPTY_FORM: ProductFormState = {
   imgUrl: "",
 }
 
-const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
-
 export default function ProductCreatePage() {
   const navigate = useNavigate()
   const { productId } = useParams<{ productId: string }>()
   const isEditMode = Boolean(productId)
-  const imageInputRef = useRef<HTMLInputElement>(null)
+  const [imageUpload, setImageUpload] = useState<UploadedFile | null>(null)
   const [categories, setCategories] = useState<ApiProductCategory[]>([])
   const [availableProducts, setAvailableProducts] = useState<ApiProduct[]>([])
   const [hasLoadedProducts, setHasLoadedProducts] = useState(false)
@@ -171,17 +170,27 @@ export default function ProductCreatePage() {
     return () => { isMounted = false }
   }, [form.combo, hasLoadedProducts])
 
-  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
+  async function handleImageFilesChange(selectedFiles: File[]) {
+    const file = selectedFiles[0]
     if (!file) return
+    const uploadId = `${file.name}-${Date.now()}`
     setError(null)
+    setImageUpload({ id: uploadId, file, progress: 0, status: "uploading" })
     try {
-      const media = await mediaService.uploadImage(file)
+      const media = await mediaService.uploadImage(file, (percent) => {
+        setImageUpload((current) => (current?.id === uploadId ? { ...current, progress: percent } : current))
+      })
+      setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "completed", progress: 100 } : current))
       setForm((currentForm) => ({ ...currentForm, imgUrl: media.url }))
     } catch {
+      setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "error", errorMessage: "Tải ảnh lên thất bại" } : current))
       setError("Không thể tải ảnh lên. Vui lòng thử lại.")
     }
+  }
+
+  function handleImageRemove() {
+    setImageUpload(null)
+    setForm((currentForm) => ({ ...currentForm, imgUrl: "" }))
   }
 
   function buildComboItems(): ComboItemRequest[] {
@@ -330,18 +339,24 @@ export default function ProductCreatePage() {
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
             {createdProductId && <p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm">Sản phẩm đã được tạo; lần gửi tiếp theo chỉ lưu thành phần combo, các thông tin sản phẩm khác không được cập nhật.</p>}
 
-            <section className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
+            <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
                 <Label>Ảnh sản phẩm</Label>
-                <div className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
-                  <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Product preview" className="size-full object-cover" />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
-                      <ImagePlus className="mr-2 size-4" />Chọn ảnh
-                    </Button>
+                {!imageUpload && form.imgUrl && (
+                  <div className="flex items-center gap-3 rounded-lg border p-3">
+                    <img src={form.imgUrl} alt="Product preview" className="size-12 shrink-0 rounded-md object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Ảnh sản phẩm hiện tại</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={handleImageRemove}>Xóa</Button>
                   </div>
-                  <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-                </div>
+                )}
+                <FileUploadCard
+                  multiple={false}
+                  title="Ảnh sản phẩm"
+                  description="Tải lên ảnh đại diện cho sản phẩm"
+                  files={imageUpload ? [imageUpload] : []}
+                  onFilesChange={handleImageFilesChange}
+                  onFileRemove={handleImageRemove}
+                />
               </div>
 
               <div className="grid content-start gap-4 sm:grid-cols-2">

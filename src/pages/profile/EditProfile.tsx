@@ -1,9 +1,8 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate } from "react-router-dom";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +11,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DatePicker } from "@/components/common/DatePicker";
+import { AvatarUpload } from "@/components/common/AvatarUpload";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 
@@ -27,14 +27,9 @@ const editProfileSchema = z.object({
 
 type EditProfileValues = z.infer<typeof editProfileSchema>;
 
-function getInitials(name: string) {
-  return name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
-}
-
 export default function EditProfile() {
   const { user, updateProfile, uploadAvatar, removeAvatar } = useAuth();
   const navigate = useNavigate();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [isAvatarBusy, setIsAvatarBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -52,14 +47,7 @@ export default function EditProfile() {
 
   if (!user) return null;
 
-  async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError("Hình ảnh phải nhỏ hơn 2MB.");
-      return;
-    }
+  async function handleAvatarSelect(file: File) {
     setAvatarError(null);
     setIsAvatarBusy(true);
     try {
@@ -98,31 +86,17 @@ export default function EditProfile() {
       <PageHeader title="Chỉnh sửa hồ sơ" description="Cập nhật thông tin hồ sơ công khai của bạn." />
       <Card>
         <CardContent className="space-y-6 pt-6">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback className="text-lg">{getInitials(user.name)}</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col gap-1">
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isAvatarBusy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {user.avatar ? "Đổi ảnh đại diện" : "Tải ảnh đại diện"}
-                </Button>
-                {user.avatar && (
-                  <Button type="button" variant="ghost" size="sm" disabled={isAvatarBusy} onClick={handleRemoveAvatar}>
-                    Xóa
-                  </Button>
-                )}
-              </div>
-              <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
-              {avatarError && <p className="text-xs text-destructive">{avatarError}</p>}
-            </div>
+          <div className="flex flex-col gap-2">
+            <AvatarUpload
+              src={user.avatar}
+              name={user.name}
+              isUploading={isAvatarBusy}
+              onFileSelect={handleAvatarSelect}
+              onRemove={user.avatar ? handleRemoveAvatar : undefined}
+              onError={setAvatarError}
+              maxSizeBytes={MAX_AVATAR_BYTES}
+            />
+            {avatarError && <p className="text-xs text-destructive">{avatarError}</p>}
           </div>
 
           <Form {...form}>

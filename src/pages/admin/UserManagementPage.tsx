@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, Search, UserX } from "lucide-react"
+import { AlertTriangle, BadgeCheck, Check, Copy, Search, UserX } from "lucide-react"
+import { toast } from "sonner"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
-import { formatDateTime } from "@/lib/format"
+import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { cn } from "@/lib/utils"
 
 import {
   AlertDialog,
@@ -15,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -42,6 +45,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Table,
@@ -55,10 +66,9 @@ import {
 // ─── NOTES ───
 // Backend only manages CUSTOMER accounts here — STAFF/MANAGER/BAKER_STAFF accounts
 // (which have their own create endpoint) live in StaffManagementPage.tsx instead.
-const PLACEHOLDER_AVATAR = "https://placehold.co/40x40/d4b896/6b3d1e?text=U"
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
-  [AccountStatus.Active]: "Đang HĐ",
+  [AccountStatus.Active]: "Hoạt động",
   [AccountStatus.Blocked]: "Bị khóa",
   [AccountStatus.Inactive]: "Vô hiệu",
 }
@@ -73,6 +83,30 @@ const SKILL_LABELS: Record<SkillLevel, string> = {
   [SkillLevel.Beginner]: "Mới bắt đầu",
   [SkillLevel.Intermediate]: "Trung cấp",
   [SkillLevel.Advanced]: "Nâng cao",
+}
+
+const SKILL_BADGE_CLASS: Record<SkillLevel, string> = {
+  [SkillLevel.Beginner]: STATUS_TONE_CLASS.info,
+  [SkillLevel.Intermediate]: STATUS_TONE_CLASS.progress,
+  [SkillLevel.Advanced]: STATUS_TONE_CLASS.success,
+}
+
+/** Initials for the avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/)
+  if (parts.length === 0) return "?"
+  const first = parts[0][0] ?? ""
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
+  return (first + last).toUpperCase()
+}
+
+async function copyToClipboard(value: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast.success(`Đã sao chép ${label}`)
+  } catch {
+    toast.error(`Không thể sao chép ${label}`)
+  }
 }
 
 const PAGE_SIZE = 10
@@ -113,6 +147,7 @@ export default function UserManagementPage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const [deactivateTarget, setDeactivateTarget] = useState<AdminCustomerResponse | null>(null)
+  const [detailTarget, setDetailTarget] = useState<AdminCustomerResponse | null>(null)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -196,7 +231,7 @@ export default function UserManagementPage() {
     <div className="flex flex-col gap-6">
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý tài khoản khách hàng</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản lý khách hàng</h1>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -234,7 +269,9 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "badge", "text", "actions"]} />
+            <TableRowsSkeleton
+              columns={["text", "text", "icon-text", "text", "text", "badge", "text", "actions"]}
+            />
           ) : isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />
@@ -249,10 +286,11 @@ export default function UserManagementPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Ảnh</TableHead>
                   <TableHead>Họ tên</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Email xác thực</TableHead>
                   <TableHead>SĐT</TableHead>
+                  <TableHead>Trình độ</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Ngày tạo</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
@@ -261,16 +299,26 @@ export default function UserManagementPage() {
               <TableBody>
                 {customers.map((customer) => (
                   <TableRow key={customer.customerId}>
-                    <TableCell>
-                      <img
-                        src={customer.avatarUrl || PLACEHOLDER_AVATAR}
-                        alt={customer.fullName}
-                        className="size-8 rounded-full"
-                      />
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-1.5">
+                        <Avatar size="sm">
+                          <AvatarImage src={customer.avatarUrl} alt={customer.fullName} />
+                          <AvatarFallback>{initialsOf(customer.fullName)}</AvatarFallback>
+                        </Avatar>
+                        <span>{customer.fullName}</span>
+                      </div>
                     </TableCell>
-                    <TableCell className="font-medium">{customer.fullName}</TableCell>
                     <TableCell className="text-muted-foreground">{customer.email}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        {customer.emailVerified && <BadgeCheck className="size-3.5" />}
+                        {customer.emailVerified ? "Đã xác thực" : "Chưa xác thực"}
+                      </span>
+                    </TableCell>
                     <TableCell>{customer.phone || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {customer.skillLevel ? SKILL_LABELS[customer.skillLevel] : "—"}
+                    </TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE_CLASS[customer.status]}>
                         {STATUS_LABELS[customer.status]}
@@ -285,6 +333,9 @@ export default function UserManagementPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setDetailTarget(customer)}>
+                            Xem chi tiết
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEditDialog(customer)}>Sửa</DropdownMenuItem>
                           <DropdownMenuItem
                             variant={customer.status === AccountStatus.Active ? "destructive" : "default"}
@@ -316,11 +367,10 @@ export default function UserManagementPage() {
           {editingCustomer && (
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-3">
-                <img
-                  src={editingCustomer.avatarUrl || PLACEHOLDER_AVATAR}
-                  alt={editingCustomer.fullName}
-                  className="size-12 rounded-full"
-                />
+                <Avatar size="lg">
+                  <AvatarImage src={editingCustomer.avatarUrl} alt={editingCustomer.fullName} />
+                  <AvatarFallback>{initialsOf(editingCustomer.fullName)}</AvatarFallback>
+                </Avatar>
                 <div>
                   <p className="font-medium">{editingCustomer.email}</p>
                   <p className="text-sm text-muted-foreground">
@@ -400,6 +450,115 @@ export default function UserManagementPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+        <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Chi tiết khách hàng</SheetTitle>
+            <SheetDescription>Thông tin đầy đủ của tài khoản khách hàng.</SheetDescription>
+          </SheetHeader>
+          {detailTarget && (
+            <div className="flex flex-col gap-6 px-4 pb-4">
+              <div className="flex items-center gap-4">
+                <Avatar className="size-16">
+                  <AvatarImage src={detailTarget.avatarUrl} alt={detailTarget.fullName} />
+                  <AvatarFallback className="text-lg">{initialsOf(detailTarget.fullName)}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col gap-1">
+                  <p className="font-semibold">{detailTarget.fullName}</p>
+                  <p className="text-sm text-muted-foreground">{detailTarget.email}</p>
+                  <Badge
+                    className={
+                      detailTarget.emailVerified ? STATUS_TONE_CLASS.success : STATUS_TONE_CLASS.neutral
+                    }
+                  >
+                    {detailTarget.emailVerified ? "Email đã xác thực" : "Email chưa xác thực"}
+                  </Badge>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Trạng thái</span>
+                  <Badge className={cn("w-fit", STATUS_BADGE_CLASS[detailTarget.status])}>
+                    {STATUS_LABELS[detailTarget.status]}
+                  </Badge>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Trình độ</span>
+                  {detailTarget.skillLevel ? (
+                    <Badge className={cn("w-fit", SKILL_BADGE_CLASS[detailTarget.skillLevel])}>
+                      {SKILL_LABELS[detailTarget.skillLevel]}
+                    </Badge>
+                  ) : (
+                    <span>Chưa chọn</span>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">SĐT</span>
+                  <span>{detailTarget.phone || "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Giới tính</span>
+                  <span>{detailTarget.gender || "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Ngày sinh</span>
+                  <span>{detailTarget.dateOfBirth ? formatDate(detailTarget.dateOfBirth) : "—"}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">Ngày tạo</span>
+                  <span>{formatDateTime(detailTarget.createdAt)}</span>
+                </div>
+                <div className="col-span-2 flex flex-col gap-1">
+                  <span className="text-muted-foreground">Địa chỉ</span>
+                  <span>{detailTarget.address || "—"}</span>
+                </div>
+                <div className="col-span-2 flex flex-col gap-1">
+                  <span className="text-muted-foreground">Cập nhật lúc</span>
+                  <span>{formatDateTime(detailTarget.updatedAt)}</span>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="flex flex-col gap-2 text-sm">
+                <CopyableId label="Customer ID" value={detailTarget.customerId} />
+                <CopyableId label="User ID" value={detailTarget.userId} />
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function CopyableId({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
+      <div className="flex flex-col overflow-hidden">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="truncate font-mono text-xs" title={value}>
+          {value}
+        </span>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7 shrink-0"
+        onClick={async () => {
+          await copyToClipboard(value, label)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
+        }}
+      >
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      </Button>
     </div>
   )
 }
