@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { CatalogPicker, type CatalogOption } from "@/components/bakerstaff/CatalogPicker"
 import { ROUTES } from "@/config/routes"
+import { getApiErrorMessage, getDuplicateNameErrorMessage } from "@/lib/apiError"
 import { ingredientService } from "@/services/ingredientService"
 import { mediaService } from "@/services/mediaService"
 import { recipeApiService } from "@/services/recipeApiService"
@@ -43,11 +44,14 @@ import {
 } from "@/types"
 
 // ─── INTERFACES ───
-// Ingredients/tools now reference the shared catalog by id (`ingredientId`/`toolId`) — see
-// API_REFERENCE.md §18/§20/§21. `title`/`videoUrl` on a step have no home on the backend's
-// RecipeStepEmbeddedRequest DTO — they stay as local-only editor state, same as `tags`.
-interface IngredientRow { localId: string; ingredientId: string | null; name: string; unit: string; quantity: number }
-interface ToolRow { localId: string; toolId: string | null; name: string; quantity: number }
+// [Luồng B] This editor only ever saves through the full `POST`/`PUT /api/v1/recipes`, so every
+// ingredient/tool row (recipe-level AND step-level) carries the CATALOG id (`ingredientId`/`toolId`),
+// never the recipe-row id (`ApiRecipe.ingredients[].id`) used by the standalone step endpoints (Luồng A).
+// `title`/`videoUrl` on a step have no home on the backend's RecipeStepEmbeddedRequest DTO — they
+// stay as local-only editor state, same as `tags`.
+// `note` is a free-text per-line annotation sent through to the backend alongside quantity.
+interface IngredientRow { localId: string; ingredientId: string | null; name: string; unit: string; quantity: number; note: string }
+interface ToolRow { localId: string; toolId: string | null; name: string; quantity: number; note: string }
 type StepType = "preparation" | "cooking"
 interface RecipeStep {
   id: string
@@ -116,9 +120,9 @@ const DIFFICULTY_FROM_API: Record<ApiRecipeDifficulty, RecipeDifficulty> = {
   HARD: "hard",
 }
 
-// The catalog ingredient (`/api/v1/ingredients`) owns a single `unit` — it isn't per recipe-line.
-// Picking a unit here persists it onto that catalog entry (affects every recipe referencing it),
-// mirroring what the "Danh mục nguyên liệu" management page does.
+// The unit belongs to this recipe's line only (BE `RecipeIngredient.unit`, sent as
+// `IngredientEmbeddedRequest.unit`); the catalog `IngredientRequest` has no `unit`, so picking one
+// here never touches the shared catalog.
 const INGREDIENT_UNITS = ["g", "kg", "ml", "lít", "muỗng canh", "muỗng cà phê", "cái", "quả", "lá", "nhúm", "vừa đủ"]
 
 function IngredientRowsEditor({
@@ -135,20 +139,10 @@ function IngredientRowsEditor({
   onUpdate: (localId: string, changes: Partial<IngredientRow>) => void
   onRemove: (localId: string) => void
 }) {
-  async function handleUnitChange(ingredient: IngredientRow, unit: string) {
-    onUpdate(ingredient.localId, { unit })
-    if (!ingredient.ingredientId) return
-    try {
-      await ingredientService.update(ingredient.ingredientId, { name: ingredient.name, unit })
-    } catch {
-      // best-effort — the catalog's unit stays as it was server-side; local UI keeps the new value
-    }
-  }
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Chọn từ danh mục nguyên liệu chung — đổi đơn vị ở đây sẽ cập nhật cho cả danh mục.</p>
+        <p className="text-xs text-muted-foreground">Chọn từ danh mục nguyên liệu chung — đơn vị chỉ áp dụng cho công thức này.</p>
         <Button type="button" variant="outline" size="sm" onClick={onAdd}>Thêm nguyên liệu</Button>
       </div>
       {rows.map((ingredient) => {
@@ -166,10 +160,11 @@ function IngredientRowsEditor({
                     const page = await ingredientService.list(q, { size: 8 })
                     return page.content.map((item) => ({ id: item.id, name: item.name, hint: item.unit }))
                   }}
-                  onSelect={(option) => onUpdate(ingredient.localId, { ingredientId: option.id, name: option.name, unit: option.hint ?? "" })}
+                  // Keep a unit already picked for this line; otherwise prefill from the catalog hint if the BE sends one.
+                  onSelect={(option) => onUpdate(ingredient.localId, { ingredientId: option.id, name: option.name, unit: ingredient.unit || option.hint || "" })}
                   onCreate={async (name) => {
-                    const created = await ingredientService.create({ name, unit: "g" })
-                    return { id: created.id, name: created.name, hint: created.unit }
+                    const created = await ingredientService.create({ name })
+                    return { id: created.id, name: created.name, hint: created.unit || undefined }
                   }}
                   createLabel={(name) => `+ Tạo nguyên liệu mới "${name}"`}
                 />
@@ -180,7 +175,7 @@ function IngredientRowsEditor({
                 value={ingredient.quantity}
                 onChange={(e) => onUpdate(ingredient.localId, { quantity: Number(e.target.value) || 0 })}
               />
-              <Select value={ingredient.unit || undefined} onValueChange={(v) => handleUnitChange(ingredient, v)}>
+              <Select value={ingredient.unit || undefined} onValueChange={(v) => onUpdate(ingredient.localId, { unit: v })}>
                 <SelectTrigger className="w-28"><SelectValue placeholder="Đơn vị" /></SelectTrigger>
                 <SelectContent>
                   {INGREDIENT_UNITS.map((unit) => (
@@ -195,6 +190,12 @@ function IngredientRowsEditor({
                 <X className="size-4" />
               </Button>
             </div>
+            <Input
+              className="ml-6"
+              placeholder="Ghi chú (không bắt buộc)"
+              value={ingredient.note}
+              onChange={(e) => onUpdate(ingredient.localId, { note: e.target.value })}
+            />
             {used !== null && (
               <p className={`ml-6 text-xs ${balanced ? "text-success" : "text-destructive"}`}>
                 Đã phân bổ ở các bước: {used}/{ingredient.quantity} {ingredient.unit}
@@ -260,6 +261,12 @@ function ToolRowsEditor({
                 <X className="size-4" />
               </Button>
             </div>
+            <Input
+              className="ml-6"
+              placeholder="Ghi chú (không bắt buộc)"
+              value={tool.note}
+              onChange={(e) => onUpdate(tool.localId, { note: e.target.value })}
+            />
             {overusedStep && (
               <p className="ml-6 text-xs text-destructive">
                 Bước {overusedStep.stepNumber} đang dùng nhiều hơn số lượng {tool.quantity} này — giảm số lượng ở bước đó hoặc tăng số lượng ở đây.
@@ -279,11 +286,13 @@ function StepIngredientChecklist({
   selected,
   onToggle,
   onQuantityChange,
+  onNoteChange,
 }: {
   options: IngredientRow[]
   selected: IngredientRow[]
   onToggle: (option: IngredientRow, checked: boolean) => void
   onQuantityChange: (localId: string, quantity: number) => void
+  onNoteChange: (localId: string, note: string) => void
 }) {
   const available = options.filter((option) => option.ingredientId && option.name)
   if (available.length === 0) {
@@ -306,6 +315,12 @@ function StepIngredientChecklist({
                   onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
                 />
                 <span className="w-10 text-xs text-muted-foreground">{option.unit}</span>
+                <Input
+                  className="h-7 w-32"
+                  placeholder="Ghi chú"
+                  value={match.note}
+                  onChange={(e) => onNoteChange(match.localId, e.target.value)}
+                />
               </>
             )}
           </div>
@@ -320,11 +335,13 @@ function StepToolChecklist({
   selected,
   onToggle,
   onQuantityChange,
+  onNoteChange,
 }: {
   options: ToolRow[]
   selected: ToolRow[]
   onToggle: (option: ToolRow, checked: boolean) => void
   onQuantityChange: (localId: string, quantity: number) => void
+  onNoteChange: (localId: string, note: string) => void
 }) {
   const available = options.filter((option) => option.toolId && option.name)
   if (available.length === 0) {
@@ -339,12 +356,20 @@ function StepToolChecklist({
             <Checkbox checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
             <span className="flex-1 text-sm">{option.name}</span>
             {match && (
-              <Input
-                type="number"
-                className="h-7 w-16"
-                value={match.quantity}
-                onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
-              />
+              <>
+                <Input
+                  type="number"
+                  className="h-7 w-16"
+                  value={match.quantity}
+                  onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
+                />
+                <Input
+                  className="h-7 w-32"
+                  placeholder="Ghi chú"
+                  value={match.note}
+                  onChange={(e) => onNoteChange(match.localId, e.target.value)}
+                />
+              </>
             )}
           </div>
         )
@@ -370,18 +395,22 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     prepTime: recipe.prepTimeMinutes ?? 0,
     cookTime: recipe.cookTimeMinutes ?? 0,
     servings: recipe.servings ?? 1,
+    // `ApiRecipe.ingredients[]` is `RecipeIngredientItem`: `id` is the recipe-row id (Luồng A only) —
+    // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `name`.
     ingredients: recipe.ingredients.map((ingredient) => ({
       localId: generateId(),
-      ingredientId: ingredient.id,
-      name: ingredient.name,
-      unit: ingredient.unit,
+      ingredientId: ingredient.ingredientId,
+      name: ingredient.name || ingredient.rawName || "",
+      unit: ingredient.unit ?? "",
       quantity: ingredient.quantity ?? 0,
+      note: ingredient.note ?? "",
     })),
     tools: recipe.tools.map((tool) => ({
       localId: generateId(),
-      toolId: tool.id,
-      name: tool.name,
+      toolId: tool.toolId,
+      name: tool.name || tool.rawName || "",
       quantity: tool.quantity ?? 1,
+      note: tool.note ?? "",
     })),
     steps: recipe.steps
       .slice()
@@ -396,18 +425,22 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
         stepType: step.recipeStepType ? STEP_TYPE_FROM_API[step.recipeStepType] : "preparation",
         image: step.imageUrls?.[0] ?? null,
         imageId: step.imageIds?.[0] ?? null,
+        // Step rows: `link.id` is the step-link id and `link.recipeIngredientId`/`recipeToolId` the
+        // recipe-row id — neither is used here; Luồng B re-sends the catalog `ingredientId`/`toolId`.
         ingredients: step.ingredients.map((link) => ({
           localId: generateId(),
           ingredientId: link.ingredientId,
-          name: link.ingredientName,
-          unit: link.unit,
+          name: link.ingredientName || link.rawName || "",
+          unit: link.unit ?? "",
           quantity: link.quantity,
+          note: link.note ?? "",
         })),
         tools: step.tools.map((link) => ({
           localId: generateId(),
           toolId: link.toolId,
-          name: link.toolName,
+          name: link.toolName || link.rawName || "",
           quantity: link.quantity,
+          note: link.note ?? "",
         })),
       })),
     tags: [],
@@ -416,12 +449,21 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
 }
 
 function toToolEmbedded(tools: ToolRow[]) {
-  return tools.filter((tool) => tool.toolId).map((tool) => ({ toolId: tool.toolId as string, quantity: tool.quantity }))
+  return tools
+    .filter((tool) => tool.toolId)
+    .map((tool) => ({ toolId: tool.toolId as string, quantity: tool.quantity, note: tool.note || undefined }))
 }
-function toIngredientEmbedded(ingredients: IngredientRow[]) {
+/** [Luồng B] catalog-id refs for `RecipeRequest`. `withUnit` is for recipe-level rows only: the BE
+ * (`RecipeServiceImpl.requireUnit`) rejects a recipe ingredient without `unit`, and ignores it on step rows. */
+function toIngredientEmbedded(ingredients: IngredientRow[], withUnit = false) {
   return ingredients
     .filter((ingredient) => ingredient.ingredientId)
-    .map((ingredient) => ({ ingredientId: ingredient.ingredientId as string, quantity: ingredient.quantity }))
+    .map((ingredient) => ({
+      ingredientId: ingredient.ingredientId as string,
+      quantity: ingredient.quantity,
+      unit: withUnit ? ingredient.unit || undefined : undefined,
+      note: ingredient.note || undefined,
+    }))
 }
 
 /**
@@ -457,6 +499,12 @@ function ingredientUsageAcrossSteps(ingredientId: string, steps: RecipeStep[]): 
  * be caught client-side before submitting rather than left for the server to reject.
  */
 function findAllocationError(form: RecipeFormData): string | null {
+  // BE `RecipeServiceImpl.requireUnit` rejects any recipe-level ingredient without a unit.
+  const missingUnit = form.ingredients.find((ingredient) => ingredient.ingredientId && !ingredient.unit.trim())
+  if (missingUnit) {
+    return `Nguyên liệu "${missingUnit.name}" chưa chọn đơn vị.`
+  }
+
   if (form.steps.length === 0) return null
 
   for (const ingredient of form.ingredients) {
@@ -488,12 +536,14 @@ function buildRecipeRequest(form: RecipeFormData, status: "draft" | "published")
     imageIds: form.coverImageId ? [form.coverImageId] : undefined,
     videoId: form.videoId ?? undefined,
     difficulty: DIFFICULTY_TO_API[form.difficulty],
+    // Optional on the BE now (prep/cook ≥ 0, servings ≥ 1) — the inputs stay, but a blank/invalid
+    // servings is omitted rather than sent as 0 (which would fail `@Min(1)`).
     prepTimeMinutes: form.prepTime,
     cookTimeMinutes: form.cookTime,
-    servings: form.servings,
+    servings: form.servings >= 1 ? form.servings : undefined,
     recipeStatus: status === "published" ? ApiRecipeStatus.Published : ApiRecipeStatus.Draft,
     tools: toToolEmbedded(form.tools),
-    ingredients: toIngredientEmbedded(form.ingredients),
+    ingredients: toIngredientEmbedded(form.ingredients, true),
     steps: form.steps.map((step) => ({
       stepNumber: step.stepNumber,
       instruction: step.description,
@@ -561,15 +611,15 @@ export default function RecipeEditorPage() {
       patch({ categoryId: created.id })
       setNewCategoryName("")
       setCategoryDialogOpen(false)
-    } catch {
-      setCategoryError("Không thể tạo danh mục (có thể đã tồn tại).")
+    } catch (err) {
+      setCategoryError(getDuplicateNameErrorMessage(err) ?? "Không thể tạo danh mục (có thể đã tồn tại).")
     } finally {
       setIsCreatingCategory(false)
     }
   }
 
   function addIngredient() {
-    patch({ ingredients: [...form.ingredients, { localId: generateId(), ingredientId: null, name: "", unit: "", quantity: 1 }] })
+    patch({ ingredients: [...form.ingredients, { localId: generateId(), ingredientId: null, name: "", unit: "", quantity: 1, note: "" }] })
   }
   function updateIngredient(localId: string, changes: Partial<IngredientRow>) {
     patch({ ingredients: form.ingredients.map((ing) => (ing.localId === localId ? { ...ing, ...changes } : ing)) })
@@ -588,7 +638,7 @@ export default function RecipeEditorPage() {
   }
 
   function addTool() {
-    patch({ tools: [...form.tools, { localId: generateId(), toolId: null, name: "", quantity: 1 }] })
+    patch({ tools: [...form.tools, { localId: generateId(), toolId: null, name: "", quantity: 1, note: "" }] })
   }
   function updateTool(localId: string, changes: Partial<ToolRow>) {
     patch({ tools: form.tools.map((tool) => (tool.localId === localId ? { ...tool, ...changes } : tool)) })
@@ -621,7 +671,10 @@ export default function RecipeEditorPage() {
     if (!step) return
     if (checked) {
       updateStep(stepId, {
-        ingredients: [...step.ingredients, { localId: generateId(), ingredientId: option.ingredientId, name: option.name, unit: option.unit, quantity: option.quantity || 1 }],
+        ingredients: [
+          ...step.ingredients,
+          { localId: generateId(), ingredientId: option.ingredientId, name: option.name, unit: option.unit, quantity: option.quantity || 1, note: "" },
+        ],
       })
     } else {
       updateStep(stepId, { ingredients: step.ingredients.filter((ing) => ing.ingredientId !== option.ingredientId) })
@@ -632,13 +685,18 @@ export default function RecipeEditorPage() {
     if (!step) return
     updateStep(stepId, { ingredients: step.ingredients.map((ing) => (ing.localId === localId ? { ...ing, quantity } : ing)) })
   }
+  function updateStepIngredientNote(stepId: string, localId: string, note: string) {
+    const step = form.steps.find((s) => s.id === stepId)
+    if (!step) return
+    updateStep(stepId, { ingredients: step.ingredients.map((ing) => (ing.localId === localId ? { ...ing, note } : ing)) })
+  }
 
   function toggleStepTool(stepId: string, option: ToolRow, checked: boolean) {
     const step = form.steps.find((s) => s.id === stepId)
     if (!step) return
     if (checked) {
       updateStep(stepId, {
-        tools: [...step.tools, { localId: generateId(), toolId: option.toolId, name: option.name, quantity: option.quantity || 1 }],
+        tools: [...step.tools, { localId: generateId(), toolId: option.toolId, name: option.name, quantity: option.quantity || 1, note: "" }],
       })
     } else {
       updateStep(stepId, { tools: step.tools.filter((tool) => tool.toolId !== option.toolId) })
@@ -648,6 +706,11 @@ export default function RecipeEditorPage() {
     const step = form.steps.find((s) => s.id === stepId)
     if (!step) return
     updateStep(stepId, { tools: step.tools.map((tool) => (tool.localId === localId ? { ...tool, quantity } : tool)) })
+  }
+  function updateStepToolNote(stepId: string, localId: string, note: string) {
+    const step = form.steps.find((s) => s.id === stepId)
+    if (!step) return
+    updateStep(stepId, { tools: step.tools.map((tool) => (tool.localId === localId ? { ...tool, note } : tool)) })
   }
   function removeStep(id: string) {
     const remaining = form.steps.filter((step) => step.id !== id).map((step, index) => ({ ...step, stepNumber: index + 1 }))
@@ -715,8 +778,10 @@ export default function RecipeEditorPage() {
       const saved = isEdit && id ? await recipeApiService.update(id, payload) : await recipeApiService.create(payload)
       setIsDirty(false)
       navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
-    } catch {
-      setSaveError("Không thể lưu công thức. Vui lòng thử lại.")
+    } catch (err) {
+      // BE validation errors (e.g. "unit is required…", "…exceeds the recipe quantity…") come back as
+      // a 400 with a specific `message` — surface it instead of a generic failure.
+      setSaveError(getApiErrorMessage(err, "Không thể lưu công thức. Vui lòng thử lại.", { 500: "Không thể lưu công thức. Vui lòng thử lại." }))
     } finally {
       setIsSaving(false)
     }
@@ -1002,6 +1067,7 @@ export default function RecipeEditorPage() {
                     selected={step.ingredients}
                     onToggle={(option, checked) => toggleStepIngredient(step.id, option, checked)}
                     onQuantityChange={(localId, quantity) => updateStepIngredientQuantity(step.id, localId, quantity)}
+                    onNoteChange={(localId, note) => updateStepIngredientNote(step.id, localId, note)}
                   />
                 </div>
                 <div className="grid gap-3 rounded-lg border p-3">
@@ -1011,6 +1077,7 @@ export default function RecipeEditorPage() {
                     selected={step.tools}
                     onToggle={(option, checked) => toggleStepTool(step.id, option, checked)}
                     onQuantityChange={(localId, quantity) => updateStepToolQuantity(step.id, localId, quantity)}
+                    onNoteChange={(localId, note) => updateStepToolNote(step.id, localId, note)}
                   />
                 </div>
                 {step.image ? (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChefHat, Clock, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
+import { RecipeImportDialog } from "./RecipeImportDialog"
+import { ChefHat, Clock, FileSpreadsheet, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -36,7 +37,7 @@ import { ApiRecipeDifficulty, ApiRecipeStatus } from "@/types"
 
 // ─── INTERFACES ───
 type RecipeDifficulty = "easy" | "medium" | "hard"
-type RecipeStatus = "draft" | "published" | "hidden"
+type RecipeStatus = "draft" | "published" | "hidden" | "personal"
 interface Recipe {
   id: string
   title: string
@@ -69,15 +70,18 @@ const STATUS_TABS: { value: RecipeStatus | "all"; label: string }[] = [
   { value: "published", label: "Đã đăng" },
   { value: "draft", label: "Nháp" },
   { value: "hidden", label: "Ẩn" },
+  { value: "personal", label: "Cá nhân" },
 ]
 const STATUS_BADGE_CLASS: Record<RecipeStatus, string> = {
   published: STATUS_TONE_CLASS.success,
   draft: STATUS_TONE_CLASS.neutral,
   hidden: STATUS_TONE_CLASS.warning,
+  personal: STATUS_TONE_CLASS.info,
 }
-const STATUS_LABEL: Record<RecipeStatus, string> = { published: "Đã đăng", draft: "Nháp", hidden: "Ẩn" }
+const STATUS_LABEL: Record<RecipeStatus, string> = { published: "Đã đăng", draft: "Nháp", hidden: "Ẩn", personal: "Cá nhân" }
 
-const API_TO_UI_STATUS: Record<string, RecipeStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden" }
+// Typed on `ApiRecipeStatus` so a future BE status fails the build here instead of silently rendering blank.
+const API_TO_UI_STATUS: Record<ApiRecipeStatus, RecipeStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden", PERSONAL: "personal" }
 
 export default function MyRecipesPage() {
   const navigate = useNavigate()
@@ -87,6 +91,8 @@ export default function MyRecipesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [importOpen, setImportOpen] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!user) return
@@ -136,7 +142,7 @@ export default function MyRecipesPage() {
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [user, reloadKey])
 
   async function handleToggleStatus(recipe: Recipe) {
     setError(null)
@@ -154,12 +160,13 @@ export default function MyRecipesPage() {
         cookTimeMinutes: full.cookTimeMinutes ?? 0,
         servings: full.servings ?? 1,
         recipeStatus: nextStatus,
-        // `full.tools`/`.ingredients` are catalog-shaped (their `id` IS the catalog tool/ingredient
-        // id — see API_REFERENCE.md anomaly #16), so round-tripping them back just needs id+quantity.
-        tools: full.tools.map((tool) => ({ toolId: tool.id, quantity: tool.quantity ?? 1 })),
+        // `full.tools`/`.ingredients` are link-shaped — `tool.toolId`/`ingredient.ingredientId` are the
+        // catalog refs to round-trip; `tool.id`/`ingredient.id` are this link row's own id, not the catalog id.
+        tools: full.tools.map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity ?? 1, note: tool.note })),
         ingredients: full.ingredients.map((ingredient) => ({
-          ingredientId: ingredient.id,
+          ingredientId: ingredient.ingredientId,
           quantity: ingredient.quantity ?? 0,
+          note: ingredient.note,
         })),
         steps: full.steps.map((step) => ({
           stepNumber: step.stepNumber,
@@ -171,8 +178,8 @@ export default function MyRecipesPage() {
           // Must round-trip these too — the backend requires every recipe-level ingredient's
           // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
           // omitting them makes every step look like it uses nothing, which fails that check.
-          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity })),
-          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity })),
+          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note })),
+          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity, note: link.note })),
         })),
       })
       setRecipes((current) =>
@@ -230,8 +237,15 @@ export default function MyRecipesPage() {
             </div>
           )}
         </div>
-        <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <FileSpreadsheet className="size-4" /> Import Excel
+          </Button>
+          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
+        </div>
       </div>
+
+      <RecipeImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={() => setReloadKey((key) => key + 1)} />
 
       <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as RecipeStatus | "all")}>
         <TabsList>

@@ -73,8 +73,8 @@ export const navigationItems: NavigationItem[] = [
 
   // Admin — order below is the sidebar display order within each section.
   {
-    label: "Tài khoản",
-    path: ROUTES.ADMIN.users,
+    label: "Khách hàng",
+    path: ROUTES.ADMIN.customers,
     icon: Users,
     roles: ["ADMIN"],
     section: "Quản lý",

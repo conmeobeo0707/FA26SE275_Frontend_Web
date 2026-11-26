@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton"
 
-type ColumnKind = "text" | "avatar" | "badge" | "actions"
+type ColumnKind = "text" | "avatar" | "badge" | "icon-text" | "actions"
 
 interface TableRowsSkeletonProps {
   /** Shape of each column, left to right, matching the real <TableHead> order. */
@@ -22,6 +22,13 @@ export function TableRowsSkeleton({ columns, rows = 5 }: TableRowsSkeletonProps)
           {columns.map((kind, col) => {
             if (kind === "avatar") return <Skeleton key={col} className="size-8 shrink-0 rounded-full" />
             if (kind === "badge") return <Skeleton key={col} className="h-5 w-16 flex-1 max-w-20 rounded-full" />
+            if (kind === "icon-text")
+              return (
+                <div key={col} className="flex flex-1 max-w-24 items-center gap-1.5">
+                  <Skeleton className="size-3.5 shrink-0 rounded-full" />
+                  <Skeleton className="h-4 flex-1" />
+                </div>
+              )
             if (kind === "actions") return <Skeleton key={col} className="ml-auto h-8 w-16 flex-1 max-w-24" />
             return <Skeleton key={col} className="h-4 flex-1" />
           })}

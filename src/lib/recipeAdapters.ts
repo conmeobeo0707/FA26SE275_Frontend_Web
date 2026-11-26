@@ -31,12 +31,12 @@ export function mapApiRecipeToCard(recipe: ApiRecipe, categoryName?: string): Re
     authorName: recipe.userId,
     category: categoryName ?? "",
     difficulty: apiDifficultyToUi(recipe.difficulty),
-    // "HIDDEN" (backend-only, admin-moderated) has no FE equivalent status;
-    // treat it like a draft rather than showing it as published.
+    // "HIDDEN" (admin-moderated) and "PERSONAL" (customer's private video-extracted recipe) have
+    // no FE card equivalent; treat both like a draft rather than showing them as published.
     status: recipe.recipeStatus === "PUBLISHED" ? "published" : "draft",
     durationMinutes: (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0),
     ingredients: recipe.ingredients.map((ingredient) =>
-      [ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(" "),
+      [ingredient.quantity, ingredient.unit, ingredient.name || ingredient.rawName].filter(Boolean).join(" "),
     ),
     steps: recipe.steps
       .slice()

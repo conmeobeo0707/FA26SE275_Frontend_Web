@@ -121,7 +121,7 @@ export function AppRouter() {
           {/* Admin only */}
           <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
             <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
-            <Route path={ROUTES.ADMIN.users} element={<UserManagement />} />
+            <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
             <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />

@@ -10,7 +10,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeVideoService } from "@/services/recipeVideoService";
 import { fetchAllPages } from "@/services/pageParams";
-import type { ApiRecipe } from "@/types";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { NotificationRefType, type ApiRecipe } from "@/types";
 
 type VideoStatus = "not_generated" | "processing" | "ready" | "timed_out";
 
@@ -40,16 +41,29 @@ const TICK_MS = 1000;
 // or navigating away and back, instead of restarting from 0.
 const PROCESSING_STORAGE_KEY = "aiVideoProcessingSince";
 
-function readStoredProcessing(): Record<string, number> {
+// `baselineUrl` is the recipe's `videoUrl` when the render started. A re-render ("Tạo lại") starts with
+// the old video already attached, so "done" means `videoUrl` changed to something else — not merely
+// that one exists. `null` = there was no video yet (or a legacy entry that only stored the start time).
+interface StoredProcessing {
+  startedAt: number;
+  baselineUrl: string | null;
+}
+
+function readStoredProcessing(): Record<string, StoredProcessing> {
   try {
     const raw = localStorage.getItem(PROCESSING_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const parsed: Record<string, number | StoredProcessing> = raw ? JSON.parse(raw) : {};
+    const result: Record<string, StoredProcessing> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      result[id] = typeof value === "number" ? { startedAt: value, baselineUrl: null } : value;
+    }
+    return result;
   } catch {
     return {};
   }
 }
 
-function writeStoredProcessing(map: Record<string, number>) {
+function writeStoredProcessing(map: Record<string, StoredProcessing>) {
   try {
     if (Object.keys(map).length === 0) localStorage.removeItem(PROCESSING_STORAGE_KEY);
     else localStorage.setItem(PROCESSING_STORAGE_KEY, JSON.stringify(map));
@@ -61,47 +75,58 @@ function writeStoredProcessing(map: Record<string, number>) {
 export default function AIVideoGeneration() {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
-  const [processingSince, setProcessingSince] = useState<Record<string, number>>({});
-  const [timedOutIds, setTimedOutIds] = useState<Set<string>>(new Set());
+  // Restored synchronously from storage (not in an effect) so the first render already knows what is
+  // in flight — otherwise the "sync to localStorage" effect below wipes the stored map on mount, and a
+  // StrictMode remount (or any second pass) finds nothing to resume: the row would show "processing"
+  // forever with no poll running to ever clear it.
+  const [processingSince, setProcessingSince] = useState<Record<string, number>>(() => {
+    const resumed: Record<string, number> = {};
+    for (const [recipeId, { startedAt }] of Object.entries(readStoredProcessing())) {
+      if (Date.now() - startedAt <= POLL_TIMEOUT_MS) resumed[recipeId] = startedAt;
+    }
+    return resumed;
+  });
+  const [timedOutIds, setTimedOutIds] = useState<Set<string>>(() => {
+    const expired = new Set<string>();
+    for (const [recipeId, { startedAt }] of Object.entries(readStoredProcessing())) {
+      if (Date.now() - startedAt > POLL_TIMEOUT_MS) expired.add(recipeId);
+    }
+    return expired;
+  });
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const pollTimers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
+  const baselineUrls = useRef<Record<string, string | null>>(
+    Object.fromEntries(Object.entries(readStoredProcessing()).map(([id, value]) => [id, value.baselineUrl])),
+  );
 
   useEffect(() => {
     if (!user) return;
     fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params })).then(setRecipes);
   }, [user]);
 
+  // Resume polling for renders that were already in flight before this tab was closed/navigated
+  // away from, using their original start time. Cleanup clears the timers so a remount restarts them.
   useEffect(() => {
     const timers = pollTimers.current;
+    for (const [recipeId, startedAt] of Object.entries(processingSince)) {
+      pollUntilReady(recipeId, startedAt);
+    }
     return () => {
       Object.values(timers).forEach(clearInterval);
+      for (const key of Object.keys(timers)) delete timers[key];
     };
-  }, []);
-
-  // Resume any renders that were already in flight before this tab was closed/navigated away
-  // from, using their original start time instead of restarting the elapsed timer at 0.
-  useEffect(() => {
-    const stored = readStoredProcessing();
-    const resumed: Record<string, number> = {};
-    const alreadyTimedOut = new Set<string>();
-    for (const [recipeId, startedAt] of Object.entries(stored)) {
-      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-        alreadyTimedOut.add(recipeId);
-      } else {
-        resumed[recipeId] = startedAt;
-        pollUntilReady(recipeId, startedAt);
-      }
-    }
-    if (Object.keys(resumed).length > 0) setProcessingSince((current) => ({ ...current, ...resumed }));
-    if (alreadyTimedOut.size > 0) setTimedOutIds((current) => new Set([...current, ...alreadyTimedOut]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keeps localStorage in sync with whatever is currently processing, so a reload/reopen can
   // restore the right start times above.
   useEffect(() => {
-    writeStoredProcessing(processingSince);
+    writeStoredProcessing(
+      Object.fromEntries(
+        Object.entries(processingSince).map(([id, startedAt]) => [id, { startedAt, baselineUrl: baselineUrls.current[id] ?? null }]),
+      ),
+    );
   }, [processingSince]);
 
   // Only tick a clock while something is actually processing — avoids a pointless re-render loop
@@ -122,6 +147,7 @@ export default function AIVideoGeneration() {
     const timer = pollTimers.current[recipeId];
     if (timer) clearInterval(timer);
     delete pollTimers.current[recipeId];
+    delete baselineUrls.current[recipeId];
     setProcessingSince((current) => {
       const next = { ...current };
       delete next[recipeId];
@@ -130,6 +156,7 @@ export default function AIVideoGeneration() {
   }
 
   function pollUntilReady(recipeId: string, startedAt: number = Date.now()) {
+    clearInterval(pollTimers.current[recipeId]);
     pollTimers.current[recipeId] = setInterval(async () => {
       if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
         stopPolling(recipeId);
@@ -139,12 +166,45 @@ export default function AIVideoGeneration() {
       try {
         const updated = await recipeApiService.get(recipeId);
         setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? updated : recipe)));
-        if (updated.videoUrl) stopPolling(recipeId);
+        if (updated.videoUrl && updated.videoUrl !== (baselineUrls.current[recipeId] ?? null)) stopPolling(recipeId);
       } catch {
         // transient fetch error — keep polling until the timeout
       }
     }, POLL_INTERVAL_MS);
   }
+
+  // The backend pushes a RECIPE_VIDEO notification when a render finishes or fails. React to it right
+  // away instead of waiting for the next poll tick (or the 10-minute timeout, for a failed render).
+  const liveNotifications = useNotificationStore((state) => state.recent);
+  const handledNotificationIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const notification of liveNotifications) {
+      if (notification.refType !== NotificationRefType.RecipeVideo) continue;
+      if (handledNotificationIds.current.has(notification.id)) continue;
+      const recipeId = notification.refId;
+      const startedAt = processingSince[recipeId];
+      // Ignore notifications for renders we aren't tracking, or ones sent before the current render began.
+      if (!startedAt || new Date(notification.createdAt).getTime() < startedAt - 60_000) continue;
+      handledNotificationIds.current.add(notification.id);
+
+      const baseline = baselineUrls.current[recipeId] ?? null;
+      recipeApiService
+        .get(recipeId)
+        .then((updated) => {
+          setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? updated : recipe)));
+          stopPolling(recipeId);
+          if (!updated.videoUrl || updated.videoUrl === baseline) {
+            setError("Tạo video AI thất bại. Vui lòng thử lại.");
+          }
+        })
+        .catch(() => {
+          // Couldn't refetch — let the regular polling pick the result up instead.
+          handledNotificationIds.current.delete(notification.id);
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveNotifications]);
 
   async function handleGenerate(id: string) {
     setError(null);
@@ -154,6 +214,7 @@ export default function AIVideoGeneration() {
       return next;
     });
     const startedAt = Date.now();
+    baselineUrls.current[id] = recipes.find((recipe) => recipe.id === id)?.videoUrl ?? null;
     setProcessingSince((current) => ({ ...current, [id]: startedAt }));
     try {
       await recipeVideoService.render(id);

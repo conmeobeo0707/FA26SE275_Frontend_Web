@@ -4,7 +4,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { fetchAllPages } from "@/services/pageParams";
-import type { ApiRecipe } from "@/types";
+import type { ApiRecipe, ApiRecipeStatus } from "@/types";
+
+const RECIPE_STATUS_LABEL: Record<ApiRecipeStatus, string> = {
+  PUBLISHED: "đã xuất bản",
+  DRAFT: "bản nháp",
+  HIDDEN: "đã ẩn",
+  PERSONAL: "cá nhân",
+};
 
 export function BakerstaffDashboard() {
   const { user } = useAuth();
@@ -64,7 +71,7 @@ export function BakerstaffDashboard() {
             <div key={recipe.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <p className="min-w-0 truncate text-sm font-medium">{recipe.title}</p>
               <Badge variant={recipe.recipeStatus === "PUBLISHED" ? "default" : "outline"} className="capitalize">
-                {recipe.recipeStatus?.toLowerCase() === "published" ? "đã xuất bản" : "bản nháp"}
+                {RECIPE_STATUS_LABEL[recipe.recipeStatus ?? "DRAFT"] ?? "bản nháp"}
               </Badge>
             </div>
           ))}

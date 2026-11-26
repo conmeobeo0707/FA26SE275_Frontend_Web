@@ -4,6 +4,7 @@
   "avatar": "Profile photo",
   "avatarUpload": "Upload photo",
   "avatarChange": "Change photo",
+  "avatarRemove": "Remove photo",
   "avatarTooLarge": "Image must be smaller than 1 MB.",
   "name": "Display name",
   "namePlaceholder": "How should we call you?",
