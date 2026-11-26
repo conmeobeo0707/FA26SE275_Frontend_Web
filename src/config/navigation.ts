@@ -26,7 +26,6 @@ import {
   BrainCircuit,
   GraduationCap,
   ChartNoAxesCombined,
-  FileSpreadsheet,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -307,14 +306,6 @@ export const navigationItems: NavigationItem[] = [
     label: "Danh mục nguyên liệu",
     path: ROUTES.BAKERSTAFF.ingredientCatalog,
     icon: Carrot,
-    roles: ["BAKER_STAFF"],
-    section: "Công thức",
-  },
-
-  {
-    label: "Import công thức Excel",
-    path: ROUTES.recipeImport,
-    icon: FileSpreadsheet,
     roles: ["BAKER_STAFF"],
     section: "Công thức",
   },

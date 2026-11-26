@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CheckCheck, FileText, MessageCircle, Package, Star } from "lucide-react";
+import { Bell, CheckCheck, FileText, MessageCircle, Package, Star, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,6 +16,7 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   COMMENT: MessageCircle,
   RATING: Star,
   REQUEST_QUOTE: FileText,
+  RECIPE_VIDEO: Video,
 };
 
 const PAGE_SIZE = 50;

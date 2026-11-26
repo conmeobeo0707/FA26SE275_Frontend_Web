@@ -27,7 +27,6 @@ import EditProfile from "@/pages/profile/EditProfile";
 
 import Recipes from "@/pages/recipes/Recipes";
 import RecipeDetails from "@/pages/recipes/RecipeDetails";
-import RecipeImportPage from "@/pages/recipes/RecipeImportPage";
 import Reports from "@/pages/reports/Reports";
 import Support from "@/pages/support/Support";
 
@@ -174,7 +173,6 @@ export function AppRouter() {
             <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeDetailPattern} element={<RecipeDetail />} />
-            <Route path={ROUTES.recipeImport} element={<RecipeImportPage />} />
             <Route path={ROUTES.BAKERSTAFF.aiVideo} element={<AIVideoGeneration />} />
             <Route path={ROUTES.BAKERSTAFF.comments} element={<CommentManagement />} />
             <Route path={ROUTES.BAKERSTAFF.ratings} element={<RatingOverview />} />

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChefHat, Clock, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
+import { RecipeImportDialog } from "./RecipeImportDialog"
+import { ChefHat, Clock, FileSpreadsheet, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -90,6 +91,8 @@ export default function MyRecipesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [importOpen, setImportOpen] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!user) return
@@ -139,7 +142,7 @@ export default function MyRecipesPage() {
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [user, reloadKey])
 
   async function handleToggleStatus(recipe: Recipe) {
     setError(null)
@@ -234,8 +237,15 @@ export default function MyRecipesPage() {
             </div>
           )}
         </div>
-        <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <FileSpreadsheet className="size-4" /> Import Excel
+          </Button>
+          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
+        </div>
       </div>
+
+      <RecipeImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={() => setReloadKey((key) => key + 1)} />
 
       <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as RecipeStatus | "all")}>
         <TabsList>
