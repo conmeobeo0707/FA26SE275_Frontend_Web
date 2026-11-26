@@ -82,7 +82,7 @@ const STATUS_BADGE_CLASS: Record<AccountStatus, string> = {
 const ROLE_LABELS: Record<StaffRole, string> = {
   [StaffRole.Staff]: "Nhân viên",
   [StaffRole.Manager]: "Quản lý",
-  [StaffRole.BakerStaff]: "Thợ làm bánh",
+  [StaffRole.BakerStaff]: "Nhân viên làm bánh",
 }
 
 const ROLE_BADGE_CLASS: Record<StaffRole, string> = {

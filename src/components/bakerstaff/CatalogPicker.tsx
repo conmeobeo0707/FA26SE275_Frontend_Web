@@ -3,6 +3,7 @@ import { Check, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { getDuplicateNameErrorMessage } from "@/lib/apiError"
 
 export interface CatalogOption {
   id: string
@@ -37,6 +38,7 @@ export function CatalogPicker({ value, placeholder, onSearch, onSelect, onCreate
   const [options, setOptions] = useState<CatalogOption[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -54,6 +56,7 @@ export function CatalogPicker({ value, placeholder, onSearch, onSelect, onCreate
   function handleChange(next: string) {
     setQuery(next)
     setOpen(true)
+    setCreateError(null)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     if (!next.trim()) {
       setOptions([])
@@ -79,9 +82,12 @@ export function CatalogPicker({ value, placeholder, onSearch, onSelect, onCreate
     const name = query.trim()
     if (!name) return
     setIsCreating(true)
+    setCreateError(null)
     try {
       const created = await onCreate(name)
       handleSelect(created)
+    } catch (err) {
+      setCreateError(getDuplicateNameErrorMessage(err) ?? "Không thể tạo mới (có thể đã tồn tại).")
     } finally {
       setIsCreating(false)
     }
@@ -96,6 +102,7 @@ export function CatalogPicker({ value, placeholder, onSearch, onSelect, onCreate
         value={query}
         onChange={(e) => handleChange(e.target.value)}
       />
+      {createError && <p className="mt-1 text-xs text-destructive">{createError}</p>}
       {open && query.trim() && (
         <div
           className={cn(

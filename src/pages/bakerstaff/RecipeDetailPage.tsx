@@ -35,14 +35,15 @@ import { ApiRecipeDifficulty, ApiRecipeStatus, type ApiRecipe, type ApiRecipeCom
 // (paginated in full) just to draw the 1-5 star distribution breakdown and the ratings list below it.
 
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
-type UiStatus = "draft" | "published" | "hidden"
-const STATUS_LABEL: Record<UiStatus, string> = { draft: "Nháp", published: "Đã đăng", hidden: "Ẩn" }
+type UiStatus = "draft" | "published" | "hidden" | "personal"
+const STATUS_LABEL: Record<UiStatus, string> = { draft: "Nháp", published: "Đã đăng", hidden: "Ẩn", personal: "Cá nhân" }
 const STATUS_BADGE_CLASS: Record<UiStatus, string> = {
   draft: STATUS_TONE_CLASS.neutral,
   published: STATUS_TONE_CLASS.success,
   hidden: STATUS_TONE_CLASS.warning,
+  personal: STATUS_TONE_CLASS.info,
 }
-const API_TO_UI_STATUS: Record<string, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden" }
+const API_TO_UI_STATUS: Record<ApiRecipeStatus, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden", PERSONAL: "personal" }
 
 const PAGE_SIZE = 5
 
@@ -151,12 +152,13 @@ export default function RecipeDetailPage() {
         cookTimeMinutes: recipe.cookTimeMinutes ?? 0,
         servings: recipe.servings ?? 1,
         recipeStatus: nextStatus,
-        // `recipe.tools`/`.ingredients` are catalog-shaped (their `id` IS the catalog tool/ingredient
-        // id — see API_REFERENCE.md anomaly #16), so round-tripping them back just needs id+quantity.
-        tools: recipe.tools.map((tool) => ({ toolId: tool.id, quantity: tool.quantity ?? 1 })),
+        // `recipe.tools`/`.ingredients` are link-shaped — `tool.toolId`/`ingredient.ingredientId` are the
+        // catalog refs to round-trip; `tool.id`/`ingredient.id` are this link row's own id, not the catalog id.
+        tools: recipe.tools.map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity ?? 1, note: tool.note })),
         ingredients: recipe.ingredients.map((ingredient) => ({
-          ingredientId: ingredient.id,
+          ingredientId: ingredient.ingredientId,
           quantity: ingredient.quantity ?? 0,
+          note: ingredient.note,
         })),
         steps: recipe.steps.map((step) => ({
           stepNumber: step.stepNumber,
@@ -168,8 +170,8 @@ export default function RecipeDetailPage() {
           // Must round-trip these too — the backend requires every recipe-level ingredient's
           // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
           // omitting them makes every step look like it uses nothing, which fails that check.
-          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity })),
-          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity })),
+          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note })),
+          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity, note: link.note })),
         })),
       })
       setRecipe(updated)
@@ -314,7 +316,7 @@ export default function RecipeDetailPage() {
             {durationMinutes > 0 && (
               <span className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" /> {durationMinutes} phút</span>
             )}
-            {recipe.servings !== undefined && (
+            {recipe.servings != null && (
               <span className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="size-3" /> {recipe.servings} người</span>
             )}
           </div>
@@ -355,7 +357,8 @@ export default function RecipeDetailPage() {
                 <ul className="flex flex-col gap-1 text-sm">
                   {recipe.ingredients.map((ing) => (
                     <li key={ing.id}>
-                      • {ing.quantity} {ing.unit} {ing.name}
+                      • {ing.quantity} {ing.unit} {ing.name || ing.rawName}
+                      {ing.note && <span className="text-muted-foreground italic"> — {ing.note}</span>}
                     </li>
                   ))}
                 </ul>
@@ -371,8 +374,9 @@ export default function RecipeDetailPage() {
                   <ul className="flex flex-col gap-1 text-sm">
                     {recipe.tools.map((tool) => (
                       <li key={tool.id}>
-                        • {tool.name}
+                        • {tool.name || tool.rawName}
                         {tool.quantity !== undefined && tool.quantity !== 1 ? ` (x${tool.quantity})` : ""}
+                        {tool.note && <span className="text-muted-foreground italic"> — {tool.note}</span>}
                       </li>
                     ))}
                   </ul>
@@ -390,7 +394,7 @@ export default function RecipeDetailPage() {
                       {step.stepNumber}
                     </span>
                     <h3 className="font-semibold">Bước {step.stepNumber}</h3>
-                    {step.durationMinutes > 0 && (
+                    {(step.durationMinutes ?? 0) > 0 && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="size-3" /> {step.durationMinutes} phút</span>
                     )}
                   </div>
@@ -402,14 +406,16 @@ export default function RecipeDetailPage() {
                   {(step.ingredients.length > 0 || step.tools.length > 0) && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {step.ingredients.map((link) => (
-                        <Badge key={link.id} variant="outline">
-                          {link.quantity} {link.unit} {link.ingredientName}
+                        <Badge key={link.id} variant="outline" title={link.note}>
+                          {link.quantity} {link.unit} {link.ingredientName || link.rawName}
+                          {link.note ? ` — ${link.note}` : ""}
                         </Badge>
                       ))}
                       {step.tools.map((link) => (
-                        <Badge key={link.id} variant="outline">
-                          {link.toolName}
+                        <Badge key={link.id} variant="outline" title={link.note}>
+                          {link.toolName || link.rawName}
                           {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
+                          {link.note ? ` — ${link.note}` : ""}
                         </Badge>
                       ))}
                     </div>
