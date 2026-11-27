@@ -5,6 +5,7 @@ export interface ListProductsParams {
   categoryId?: string;
   brand?: string;
   name?: string;
+  keyword?: string;
   status?: ApiProductStatus;
   page?: number;
   size?: number;
@@ -23,7 +24,7 @@ export const productApiService = {
     return res.data.data;
   },
 
-  async update(productId: string, payload: ProductUpsertRequest): Promise<ApiProduct> {
+  async update(productId: string, payload: Omit<ProductUpsertRequest, "units"> & Partial<Pick<ProductUpsertRequest, "units">>): Promise<ApiProduct> {
     const res = await api.put<ApiEnvelope<ApiProduct>>(`/api/products/${productId}`, payload);
     return res.data.data;
   },

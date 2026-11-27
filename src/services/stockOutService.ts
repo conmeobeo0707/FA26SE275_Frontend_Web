@@ -25,6 +25,16 @@ export const stockOutService = {
     return res.data.data;
   },
 
+  async approve(id: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/approve`);
+    return res.data.data;
+  },
+
+  async start(id: string): Promise<ApiStockOutNote> {
+    const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/start`);
+    return res.data.data;
+  },
+
   async complete(id: string): Promise<ApiStockOutNote> {
     const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/complete`);
     return res.data.data;
@@ -37,6 +47,11 @@ export const stockOutService = {
 
   async cancel(id: string, reason: string): Promise<ApiStockOutNote> {
     const res = await api.post<ApiEnvelope<ApiStockOutNote>>(`/api/warehouse/stock-out/${id}/cancel`, { reason });
+    return res.data.data;
+  },
+
+  async pendingExpiredLotDisposals(): Promise<{ lotId: string; code: string }[]> {
+    const res = await api.get<ApiEnvelope<{ lotId: string; code: string }[]>>("/api/warehouse/stock-out/expired-lots/pending");
     return res.data.data;
   },
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { AlertTriangle, ClipboardList, Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
@@ -28,7 +28,8 @@ import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import type { ApiStockLot } from "@/types"
+import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
+import type { ApiProductStatus, ApiStockLot } from "@/types"
 
 type StockStatus = "normal" | "low" | "out"
 
@@ -53,49 +54,68 @@ type CategoryFilter = string | "all"
 type StatusFilter = StockStatus | "all"
 
 interface InventoryViewProps {
-  /** Manager can send low-stock alerts and sees the expiring-lots table; Staff gets a shortcut to create a stocktake session instead. */
+  /** Manager sees warehouse alerts. Staff sees the product catalog and assigned stocktakes. */
   canManage: boolean
 }
 
-/** Product inventory list with stock-status filters, backed by `useInventoryProducts`. Shared by the Manager and Staff inventory pages. */
+
 export function InventoryView({ canManage }: InventoryViewProps) {
   const navigate = useNavigate()
-  const { items, isLoading, error } = useInventoryProducts()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [productStatus, setProductStatus] = useState<ApiProductStatus | "all">("all")
+  const [keyword, setKeyword] = useState("")
+  const [page, setPage] = useState(0)
+  const { items, categories, isLoading, error, totalPages, totalElements, reload } = useInventoryProducts(canManage ? undefined : {
+    page,
+    size: 20,
+    sort: "name,asc",
+    keyword: keyword || undefined,
+    categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+    status: productStatus === "all" ? undefined : productStatus,
+  })
   const [isSendingAlert, setIsSendingAlert] = useState(false)
   const [alertMessage, setAlertMessage] = useState<string | null>(null)
   const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([])
   const [expiringError, setExpiringError] = useState<string | null>(null)
+  const [expiredLots, setExpiredLots] = useState<ApiStockLot[] | null>(null)
+  const [expiredError, setExpiredError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!canManage) return
     inventoryService.expiringLots(30).then(setExpiringLots).catch(() => setExpiringError("Không thể tải cảnh báo hạn sử dụng."))
+    inventoryService.expiredLots().then(setExpiredLots).catch(() => setExpiredError("Không thể tải danh sách lô đã hết hạn."))
   }, [canManage])
 
+  const canSendLowStockAlert = items.some((item) => item.canSendLowStockAlert)
   const outCount = items.filter((item) => item.stockStatus === "out").length
   const lowCount = items.filter((item) => item.stockStatus === "low").length
   const normalCount = items.filter((item) => item.stockStatus === "normal").length
-  const categories = Array.from(new Set(items.map((item) => item.category)))
 
-  const filteredItems = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return items.filter((item) => {
-      const matchesTerm =
-        !term || item.productName.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)
-      const matchesCategory = categoryFilter === "all" || item.category === categoryFilter
-      const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
-      return matchesTerm && matchesCategory && matchesStatus
-    })
-  }, [items, search, categoryFilter, statusFilter])
+  useEffect(() => {
+    if (canManage || search.trim() === keyword) return
+    const timer = window.setTimeout(() => {
+      setKeyword(search.trim())
+      setPage(0)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [search, keyword, canManage])
+
+  const term = search.trim().toLowerCase()
+  const filteredItems = canManage ? items.filter((item) => {
+    const matchesTerm = !term || item.productName.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)
+    const matchesCategory = categoryFilter === "all" || item.categoryId === categoryFilter
+    const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
+    return matchesTerm && matchesCategory && matchesStatus
+  }) : items
 
   async function sendLowStockAlerts() {
     setIsSendingAlert(true)
     setAlertMessage(null)
     try {
       const summary = await productApiService.sendLowStockAlerts()
-      setAlertMessage(`Đã gửi ${summary.notificationsSent} thông báo cho ${summary.lowStockProducts} sản phẩm sắp hết.`)
+      setAlertMessage(`Đã gửi ${summary.notificationsSent} thông báo cho ${summary.lowStockProducts} sản phẩm có tồn thấp.`)
     } catch {
       setAlertMessage("Không thể gửi cảnh báo tồn kho. Vui lòng thử lại.")
     } finally {
@@ -106,10 +126,10 @@ export function InventoryView({ canManage }: InventoryViewProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{canManage ? "Quản lý tồn kho" : "Tồn kho"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{canManage ? "Quản lý tồn kho" : "Sản phẩm"}</h1>
         {canManage ? (
-          <Button variant="outline" onClick={sendLowStockAlerts} disabled={isSendingAlert || lowCount === 0}>
-            {isSendingAlert ? "Đang gửi…" : "Gửi cảnh báo hết hàng"}
+          <Button variant="outline" onClick={sendLowStockAlerts} disabled={isSendingAlert || !canSendLowStockAlert}>
+            {isSendingAlert ? "Đang gửi…" : "Gửi cảnh báo tồn thấp"}
           </Button>
         ) : (
           <Button onClick={() => navigate(ROUTES.STAFF.inventoryCheck)}>
@@ -118,59 +138,45 @@ export function InventoryView({ canManage }: InventoryViewProps) {
         )}
       </div>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={reload}>Thử lại</Button></div>}
       {canManage && alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}
 
-      {outCount > 0 && (
-        canManage ? (
-          <button
-            type="button"
-            onClick={() => setStatusFilter("out")}
-            className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
-          >
-            <AlertTriangle className="size-4" />
-            {outCount} sản phẩm đã hết hàng
-          </button>
-        ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            <AlertTriangle className="size-4" />
-            {outCount} sản phẩm đã hết hàng
-          </div>
-        )
+      {canManage && outCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setStatusFilter("out")}
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
+        >
+          <AlertTriangle className="size-4" />
+          {outCount} sản phẩm đã hết hàng
+        </button>
       )}
-      {lowCount > 0 && (
-        canManage ? (
-          <button
-            type="button"
-            onClick={() => setStatusFilter("low")}
-            className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
-          >
-            <AlertTriangle className="size-4" />
-            {lowCount} sản phẩm sắp hết
-          </button>
-        ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-            <AlertTriangle className="size-4" />
-            {lowCount} sản phẩm sắp hết
-          </div>
-        )
+      {canManage && lowCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setStatusFilter("low")}
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
+        >
+          <AlertTriangle className="size-4" />
+          {lowCount} sản phẩm sắp hết
+        </button>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+        <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
           <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả danh mục</SelectItem>
             {categories.map((cat) => (
-              <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+              <SelectItem key={cat.productCategoryId} value={cat.productCategoryId}>{cat.categoryName}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+        {canManage ? <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
           <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả trạng thái</SelectItem>
@@ -178,14 +184,63 @@ export function InventoryView({ canManage }: InventoryViewProps) {
             <SelectItem value="low">Sắp hết</SelectItem>
             <SelectItem value="out">Hết hàng</SelectItem>
           </SelectContent>
-        </Select>
+        </Select> : (
+          <Select value={productStatus} onValueChange={(value: ApiProductStatus | "all") => { setProductStatus(value); setPage(0) }}>
+            <SelectTrigger className="w-full sm:w-48" aria-label="Trạng thái bán"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả trạng thái bán</SelectItem>
+              {PRODUCT_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>{PRODUCT_STATUS_LABEL[status]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
-      <div className="flex items-center gap-4 text-sm">
+      {canManage ? <div className="flex items-center gap-4 text-sm">
         <span className="text-success">{normalCount} bình thường</span>
         <span className="text-warning">{lowCount} sắp hết</span>
         <span className="text-destructive">{outCount} hết hàng</span>
-      </div>
+      </div> : !isLoading && !error && <p className="text-sm text-muted-foreground">{totalElements} sản phẩm</p>}
+
+      {canManage && (
+        <Card>
+          <CardContent className="p-0">
+            <h2 className="border-b p-4 font-medium">Lô hàng đã hết hạn</h2>
+            {expiredError ? (
+              <p role="alert" className="p-4 text-sm text-destructive">{expiredError}</p>
+            ) : expiredLots === null ? (
+              <p role="status" className="p-4 text-sm text-muted-foreground">Đang tải lô đã hết hạn…</p>
+            ) : expiredLots.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">Không có lô đã hết hạn còn tồn.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Sản phẩm</TableHead>
+                    <TableHead>Mã lô</TableHead>
+                    <TableHead>Số lượng còn</TableHead>
+                    <TableHead>Hạn sử dụng</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {expiredLots.map((lot) => {
+                    const product = items.find((item) => item.id === lot.productId)
+                    return (
+                      <TableRow key={lot.lotId}>
+                        <TableCell>{product?.productName ?? "Không rõ sản phẩm"}</TableCell>
+                        <TableCell>{lot.lotCode}</TableCell>
+                        <TableCell>{lot.currentQuantity} {product?.unit}</TableCell>
+                        <TableCell className="text-destructive">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {canManage && expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
       {canManage && expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
@@ -196,7 +251,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "text", "text", "text", "badge", "text"]} />
+            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "text", "text", "text", "text", "badge", ...(canManage ? ["badge" as const] : []), "text"]} />
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
@@ -209,10 +264,12 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                   <TableHead>Tên</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead>Danh mục</TableHead>
-                  <TableHead className="text-right">Tồn</TableHead>
-                  <TableHead className="text-right">Tối thiểu</TableHead>
+                  <TableHead>Tồn kho</TableHead>
+                  <TableHead>Có thể bán</TableHead>
+                  <TableHead>Tối thiểu</TableHead>
                   <TableHead>ĐV</TableHead>
-                  <TableHead>TT</TableHead>
+                  {canManage && <TableHead>Tình trạng tồn vật lý</TableHead>}
+                  <TableHead>Trạng thái bán</TableHead>
                   <TableHead>Cập nhật</TableHead>
                 </TableRow>
               </TableHeader>
@@ -225,11 +282,15 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">{item.sku}</TableCell>
                     <TableCell>{item.category}</TableCell>
-                    <TableCell className={`text-right ${stockTextClass(item)}`}>{item.currentStock}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">{item.minStock}</TableCell>
+                    <TableCell className={stockTextClass(item)}>{item.currentStock}</TableCell>
+                    <TableCell>{item.saleableQuantity ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{item.minStock}</TableCell>
                     <TableCell>{item.unit}</TableCell>
-                    <TableCell>
+                    {canManage && <TableCell>
                       <Badge className={STOCK_BADGE_CLASS[item.stockStatus]}>{STOCK_LABEL[item.stockStatus]}</Badge>
+                    </TableCell>}
+                    <TableCell>
+                      <Badge className={STATUS_TONE_CLASS[PRODUCT_STATUS_TONE[item.productStatus]]}>{PRODUCT_STATUS_LABEL[item.productStatus]}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(item.lastUpdated)}</TableCell>
                   </TableRow>
@@ -239,6 +300,13 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           )}
         </CardContent>
       </Card>
+      {!canManage && !isLoading && !error && (totalPages > 1 || page > 0) && (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <span className="text-sm text-muted-foreground">Trang {page + 1} / {Math.max(totalPages, 1)}</span>
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
+          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage(page + 1)}>Sau</Button>
+        </div>
+      )}
     </div>
   )
 }

@@ -68,6 +68,7 @@ export interface ApiStockTransaction {
 export const ApiStocktakeStatus = {
   Draft: "DRAFT",
   Assigned: "ASSIGNED",
+  PendingReview: "PENDING_REVIEW",
   PendingDisposal: "PENDING_DISPOSAL",
   Completed: "COMPLETED",
   Cancelled: "CANCELLED",
@@ -160,6 +161,9 @@ export interface ApiStockOutNote {
   createdBy: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
+  startedBy: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
   rejectionReason: string | null;
   stocktakeNoteId: string | null;
   noteId: string;
@@ -201,6 +205,8 @@ export interface StocktakeCreateRequest {
 export interface CountedLot {
   itemId: string;
   actualQuantity: number;
+  damagedQuantity: number;
+  damageReason?: string;
   reason?: string;
   note?: string;
 }
@@ -221,6 +227,8 @@ export interface ApiStocktakeNote {
   handleBy: string | null;
   createdBy: string | null;
   status: ApiStocktakeStatus;
+  reviewedAt: string | null;
+  reviewReturnReason: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -232,6 +240,9 @@ export interface ApiStocktakeItem {
   lotId: string;
   systemQuantity: number;
   actualQuantity: number | null;
+  damagedQuantity: number | null;
+  goodQuantity: number | null;
+  damageReason: string | null;
   diffQuantity: number | null;
   unitCost: number;
   costAmount: number | null;
