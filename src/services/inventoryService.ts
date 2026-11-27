@@ -3,11 +3,13 @@ import api from "./api";
 
 // Note: backend route has no `/v1` segment (`/api/warehouse/inventory`), like the product module.
 export const inventoryService = {
-  async lots(productId: string): Promise<ApiStockLot[]> {
+  async lots(productId: string, includeHistorical = false): Promise<ApiStockLot[]> {
     const res = await api.get<ApiEnvelope<ApiStockLot[]>>("/api/warehouse/inventory/lots", {
-      params: { productId },
+      params: { productId, includeHistorical },
     });
-    return res.data.data;
+    return includeHistorical ? res.data.data : res.data.data.filter(
+      (lot) => lot.currentQuantity > 0 && (lot.status === "STORAGE" || lot.status === "EXPIRED"),
+    );
   },
 
   async expiringLots(withinDays?: number): Promise<ApiStockLot[]> {

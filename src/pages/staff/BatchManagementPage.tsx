@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +33,13 @@ import { ROUTES } from "@/config/routes";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
+import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
 import { stockOutService } from "@/services/stockOutService";
 import { formatDate } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
+
+const PENDING_DISPOSALS_QUERY_KEY = ["pending-expired-lot-disposals"] as const;
 
 type LotViewStatus = "STORAGE" | "EXPIRED" | "EMPTY" | "CANCELED";
 const STATUS_LABEL: Record<LotViewStatus, string> = {
@@ -55,12 +59,14 @@ const dateLabel = (value: string | null) =>
 
 export default function BatchManagementPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [categoryNames, setCategoryNames] = useState<Map<string, string>>(
     new Map(),
   );
   const [selectedProductId, setSelectedProductId] = useState("");
   const [lots, setLots] = useState<ApiStockLot[]>([]);
+  const [lotRefresh, setLotRefresh] = useState(0);
   const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([]);
   const [expiredLots, setExpiredLots] = useState<ApiStockLot[]>([]);
   const [selectedLot, setSelectedLot] = useState<ApiStockLot | null>(null);
@@ -77,6 +83,15 @@ export default function BatchManagementPage() {
     [products],
   );
   const selectedProduct = productMap.get(selectedProductId);
+  const pendingDisposals = useQuery({
+    queryKey: PENDING_DISPOSALS_QUERY_KEY,
+    queryFn: stockOutService.pendingExpiredLotDisposals,
+    enabled: expiredLots.length > 0,
+    refetchInterval: 15_000,
+  });
+  const pendingCodesByLot = new Map(
+    pendingDisposals.data?.map(({ lotId, code }) => [lotId, code]),
+  );
 
   useEffect(() => {
     Promise.allSettled([
@@ -94,11 +109,11 @@ export default function BatchManagementPage() {
               (product) => !product.combo,
             );
             setProducts(inventoryProducts);
-            const firstActiveProduct = inventoryProducts.find(
-              (product) => product.status === "ACTIVE",
+            const firstStockedProduct = inventoryProducts.find(
+              (product) => product.stockQuantity > 0,
             );
-            if (firstActiveProduct)
-              setSelectedProductId(firstActiveProduct.productId);
+            if (firstStockedProduct)
+              setSelectedProductId(firstStockedProduct.productId);
           } else {
             console.error("Failed to load products", productsResult.reason);
             failedLabels.push("danh sách sản phẩm");
@@ -150,12 +165,15 @@ export default function BatchManagementPage() {
       setLots([]);
       return;
     }
+    let active = true;
+    setLots([]);
     setLoading(true);
     setError(null);
     inventoryService
       .lots(selectedProductId)
-      .then(setLots)
+      .then((result) => { if (active) setLots(result); })
       .catch((err) => {
+        if (!active) return;
         console.error(
           "Failed to load lots for product",
           selectedProductId,
@@ -163,22 +181,25 @@ export default function BatchManagementPage() {
         );
         setError("Không thể tải lô của sản phẩm.");
       })
-      .finally(() => setLoading(false));
-  }, [selectedProductId]);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [selectedProductId, lotRefresh]);
 
   function lotStatus(lot: ApiStockLot): LotViewStatus {
     if (lot.status === "CANCELED") return "CANCELED";
     if (lot.currentQuantity <= 0 || lot.status === "EMPTY") return "EMPTY";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     if (
       lot.status === "EXPIRED" ||
-      (lot.expiryDate && new Date(lot.expiryDate).getTime() < Date.now())
+      (lot.expiryDate && new Date(lot.expiryDate + "T00:00:00") < today)
     )
       return "EXPIRED";
     return "STORAGE";
   }
 
   async function disposeExpiredLot() {
-    if (!pendingDisposalLot) return;
+    if (!pendingDisposalLot || isDisposing) return;
     const lot = pendingDisposalLot;
     if (lot.currentQuantity <= 0) {
       setDisposalError("Lô này không còn số lượng để hủy.");
@@ -189,6 +210,12 @@ export default function BatchManagementPage() {
     setDisposalError(null);
     try {
       const stockOutNote = await stockOutService.disposeExpiredLot(lot.lotId);
+      await queryClient.cancelQueries({ queryKey: PENDING_DISPOSALS_QUERY_KEY });
+      queryClient.setQueryData<typeof pendingDisposals.data>(PENDING_DISPOSALS_QUERY_KEY, (current) => [
+        ...(current ?? []).filter((entry) => entry.lotId !== lot.lotId),
+        { lotId: lot.lotId, code: stockOutNote.code },
+      ]);
+      void queryClient.invalidateQueries({ queryKey: PENDING_DISPOSALS_QUERY_KEY });
       setPendingDisposalLot(null);
       setSuccessMessage(
         `Đã gửi quản lý duyệt phiếu hủy ${stockOutNote.code} cho lô ${lot.lotCode}.`,
@@ -200,18 +227,18 @@ export default function BatchManagementPage() {
         ]);
         setExpiredLots(updatedExpiredLots);
         setExpiringLots(updatedExpiringLots);
-        if (selectedProductId === lot.productId) {
-          setLots(await inventoryService.lots(lot.productId));
-        }
+        setLotRefresh((version) => version + 1);
       } catch {
         setError(
-          "Phiếu hủy đã hoàn tất, nhưng không thể tải lại danh sách lô. Hãy làm mới trang.",
+          "Đã gửi phiếu hủy nhưng không thể tải lại danh sách lô. Hãy làm mới trang.",
         );
       }
-    } catch {
-      setDisposalError(
+    } catch (error) {
+      if (getApiErrorStatus(error) === 409) void pendingDisposals.refetch();
+      setDisposalError(getApiErrorMessage(
+        error,
         "Không thể hủy lô. Lô có thể đang được dùng trong phiên kiểm kê hoặc đã thay đổi trạng thái.",
-      );
+      ));
     } finally {
       setIsDisposing(false);
     }
@@ -297,16 +324,21 @@ export default function BatchManagementPage() {
                     <TableCell>{lot.currentQuantity}</TableCell>
                     <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          setDisposalError(null);
-                          setPendingDisposalLot(lot);
-                        }}
-                      >
-                        Hủy toàn bộ lô
-                      </Button>
+                      {pendingCodesByLot.has(lot.lotId) ? (
+                        <Badge className={STATUS_TONE_CLASS.warning}>Đang chờ duyệt · {pendingCodesByLot.get(lot.lotId)}</Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={pendingDisposals.isPending}
+                          onClick={() => {
+                            setDisposalError(null);
+                            setPendingDisposalLot(lot);
+                          }}
+                        >
+                          Hủy toàn bộ lô
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -353,7 +385,7 @@ export default function BatchManagementPage() {
           </SelectTrigger>
           <SelectContent>
             {products
-              .filter((product) => product.status === "ACTIVE")
+              .filter((product) => product.stockQuantity > 0)
               .map((product) => (
                 <SelectItem key={product.productId} value={product.productId}>
                   {product.name} · {product.sku}

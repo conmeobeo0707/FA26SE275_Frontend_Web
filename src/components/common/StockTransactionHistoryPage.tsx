@@ -94,7 +94,7 @@ export default function StockTransactionHistoryPage() {
       return;
     }
     setIsLoadingLots(true);
-    inventoryService.lots(filters.productId)
+    inventoryService.lots(filters.productId, true)
       .then((result) => { if (isMounted) setLots(result); })
       .catch(() => { if (isMounted) setError("Không thể tải danh sách lô của sản phẩm đã chọn."); })
       .finally(() => { if (isMounted) setIsLoadingLots(false); });

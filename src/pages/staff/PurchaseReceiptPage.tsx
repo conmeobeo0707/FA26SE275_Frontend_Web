@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import {
   SortableTableHead,
@@ -34,6 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SupplierPicker } from "@/components/suppliers/SupplierPicker";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -55,42 +57,34 @@ import type {
   ApiProduct,
   ApiStockInDetail,
   ApiStockInNote,
-  ApiSupplier,
   ApiNoteStatus,
   StockInItemRequest,
 } from "@/types";
 
 const PAGE_SIZE = 10;
 const formatVND = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
-/** "Now", rounded up to the next whole minute — used as the default receipt date/time and as the upper bound (receipt date can be any time in the past, just not in the future). */
+// The stock-in API stores receipt dates in Vietnam wall-clock time.
+const receiptDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 function currentReceiptDateTime() {
-  const date = new Date();
-  if (date.getSeconds() > 0 || date.getMilliseconds() > 0)
-    date.setMinutes(date.getMinutes() + 1);
-  date.setSeconds(0, 0);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const parts = Object.fromEntries(
+    receiptDateFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
+
 function localDateToday() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-/**
- * The backend stores/validates `receiptDate` as a zoneless `LocalDateTime` compared against its
- * own server clock, which isn't necessarily the browser's zone. The picker works in the browser's
- * local wall-clock time, so convert to/from the equivalent UTC wall-clock string (what the server
- * clock is assumed to be) when sending to / reading from the API.
- */
-function localWallClockToUtcWallClock(local: string): string {
-  if (!local) return local;
-  const date = new Date(local);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}T${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
-function utcWallClockToLocalWallClock(utc: string): string {
-  if (!utc) return utc;
-  const date = new Date(`${utc.slice(0, 16)}:00Z`);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
 interface DraftRow {
   productId: string;
   unitId: string;
@@ -119,20 +113,14 @@ const STATUS_CLASS: Record<ApiNoteStatus, string> = {
 
 type SortField = "totalAmount" | "paidAmount" | "debtAmount" | "receiptDate";
 
-const SORT_ACCESSOR: Record<SortField, (n: ApiStockInNote) => number> = {
-  totalAmount: (n) => n.totalAmount,
-  paidAmount: (n) => n.paidAmount,
-  debtAmount: (n) => n.debtAmount,
-  receiptDate: (n) => new Date(n.receiptDate).getTime(),
-};
-
 export default function PurchaseReceiptPage() {
   const [notes, setNotes] = useState<ApiStockInNote[]>([]);
-  const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
+  const queryClient = useQueryClient();
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const latestNotesRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,16 +145,21 @@ export default function PurchaseReceiptPage() {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const maxReceiptDate = currentReceiptDateTime();
 
-  const supplierNames = useMemo(
-    () =>
-      new Map(
-        suppliers.map((supplier) => [
-          supplier.supplierId,
-          supplier.supplierName,
-        ]),
-      ),
-    [suppliers],
-  );
+  const supplierIds = [...new Set([
+    ...notes.map((note) => note.supplierId),
+    detail?.note.supplierId,
+    dialogOpen ? supplierId : undefined,
+  ].filter((id): id is string => Boolean(id)))];
+  const supplierQueries = useQueries({
+    queries: supplierIds.map((id) => ({
+      queryKey: ["purchase-receipt-supplier", id],
+      queryFn: () => supplierApiService.get(id),
+      staleTime: 30_000,
+    })),
+  });
+  const supplierNames = new Map(supplierQueries.flatMap(({ data }) =>
+    data ? [[data.supplierId, data.supplierName] as const] : [],
+  ));
   const productById = useMemo(
     () => new Map(products.map((product) => [product.productId, product])),
     [products],
@@ -177,14 +170,8 @@ export default function PurchaseReceiptPage() {
     0,
   );
 
-  const sortedNotes = useMemo(() => {
-    if (!sortField) return notes;
-    const accessor = SORT_ACCESSOR[sortField];
-    const sorted = [...notes].sort((a, b) => accessor(a) - accessor(b));
-    return sortDir === "asc" ? sorted : sorted.reverse();
-  }, [notes, sortField, sortDir]);
-
   function handleSort(field: SortField) {
+    setPage(0);
     if (sortField !== field) {
       setSortField(field);
       setSortDir("asc");
@@ -194,6 +181,7 @@ export default function PurchaseReceiptPage() {
   }
 
   const loadNotes = useCallback(async () => {
+    const requestId = ++latestNotesRequest.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -201,38 +189,33 @@ export default function PurchaseReceiptPage() {
         status: status === "ALL" ? undefined : status,
         page,
         size: PAGE_SIZE,
-        sort: "createdAt,desc",
+        sort: sortField ? `${sortField},${sortDir}` : "createdAt,desc",
       });
+      if (requestId !== latestNotesRequest.current) return;
       setNotes(result.content);
       setTotalPages(result.totalPages);
     } catch {
-      setError("Không thể tải danh sách phiếu nhập.");
+      if (requestId === latestNotesRequest.current) setError("Không thể tải danh sách phiếu nhập.");
     } finally {
-      setIsLoading(false);
+      if (requestId === latestNotesRequest.current) setIsLoading(false);
     }
-  }, [page, status]);
+  }, [page, status, sortField, sortDir]);
 
   useEffect(() => {
     void loadNotes();
   }, [loadNotes]);
 
   useEffect(() => {
-    Promise.all([
-      supplierApiService.list({ page: 0, size: 100, sort: "supplierName,asc" }),
-      productApiService.listAll({ sort: "name,asc" }),
-    ])
-      .then(([supplierPage, productPage]) => {
-        setSuppliers(supplierPage.content);
-        setProducts(productPage);
-      })
-      .catch(() =>
-        setError("Không thể tải danh sách nhà cung cấp và sản phẩm."),
-      );
+    let active = true;
+    productApiService.listAll({ sort: "name,asc" })
+      .then((result) => { if (active) setProducts(result); })
+      .catch(() => { if (active) setError("Không thể tải danh sách sản phẩm."); });
+    return () => { active = false; };
   }, []);
 
   function resetForm() {
     setEditingId(null);
-    setSupplierId(suppliers[0]?.supplierId ?? "");
+    setSupplierId("");
     setReceiptDate(currentReceiptDateTime());
     setPaidAmount("0");
     setNoteText("");
@@ -266,7 +249,7 @@ export default function PurchaseReceiptPage() {
       setSupplierId(stockInDetail.note.supplierId);
       setReceiptDate(
         stockInDetail.note.receiptDate
-          ? utcWallClockToLocalWallClock(stockInDetail.note.receiptDate)
+          ? stockInDetail.note.receiptDate.slice(0, 16)
           : "",
       );
       setPaidAmount(String(stockInDetail.note.paidAmount ?? 0));
@@ -296,18 +279,11 @@ export default function PurchaseReceiptPage() {
   }
 
   async function saveNote() {
-    const nowTime = Date.now();
-    const selectedReceiptTime = receiptDate
-      ? new Date(receiptDate).getTime()
-      : Number.NaN;
     if (!supplierId) {
       setFormError("Vui lòng chọn nhà cung cấp.");
       return;
     }
-    if (
-      receiptDate &&
-      (!Number.isFinite(selectedReceiptTime) || selectedReceiptTime > nowTime)
-    ) {
+    if (receiptDate && receiptDate > currentReceiptDateTime()) {
       setFormError("Ngày nhập không được ở tương lai.");
       return;
     }
@@ -346,9 +322,7 @@ export default function PurchaseReceiptPage() {
     try {
       const payload = {
         supplierId,
-        receiptDate: receiptDate
-          ? localWallClockToUtcWallClock(receiptDate)
-          : undefined,
+        receiptDate: receiptDate || undefined,
         paidAmount: Number(paidAmount) || 0,
         note: noteText || undefined,
         items,
@@ -436,7 +410,7 @@ export default function PurchaseReceiptPage() {
             setFormError(null);
             setDialogOpen(true);
           }}
-          disabled={!suppliers.length || !products.length}
+          disabled={!products.length}
         >
           <Plus className="size-4" /> Tạo phiếu nhập
         </Button>
@@ -496,7 +470,7 @@ export default function PurchaseReceiptPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedNotes.length === 0 ? (
+                {notes.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={8}
@@ -506,7 +480,7 @@ export default function PurchaseReceiptPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  sortedNotes.map((stockInNote) => (
+                  notes.map((stockInNote) => (
                     <TableRow key={stockInNote.noteId}>
                       <TableCell className="font-medium">
                         {stockInNote.code}
@@ -686,25 +660,20 @@ export default function PurchaseReceiptPage() {
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label>Nhà cung cấp*</Label>
-                <Select value={supplierId} onValueChange={setSupplierId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn nhà cung cấp" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {suppliers.map((supplier) => (
-                      <SelectItem
-                        key={supplier.supplierId}
-                        value={supplier.supplierId}
-                      >
-                        {supplier.supplierName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="purchase-receipt-supplier">Nhà cung cấp*</Label>
+                <SupplierPicker
+                  id="purchase-receipt-supplier"
+                  value={supplierId}
+                  selectedName={supplierNames.get(supplierId)}
+                  disabled={isSaving}
+                  onSelect={(supplier) => {
+                    queryClient.setQueryData(["purchase-receipt-supplier", supplier.supplierId], supplier);
+                    setSupplierId(supplier.supplierId);
+                  }}
+                />
               </div>
               <div className="grid gap-2">
-                <Label>Ngày nhập</Label>
+                <Label>Ngày nhập (giờ Việt Nam)</Label>
                 <DateTimePicker
                   value={receiptDate}
                   onChange={setReceiptDate}
@@ -765,7 +734,7 @@ export default function PurchaseReceiptPage() {
                         <SelectContent>
                           {products
                             .filter(
-                              (item) => !item.combo && item.status === "ACTIVE",
+                              (item) => !item.combo && (item.status !== "DISCONTINUE" || item.productId === row.productId),
                             )
                             .map((item) => (
                               <SelectItem

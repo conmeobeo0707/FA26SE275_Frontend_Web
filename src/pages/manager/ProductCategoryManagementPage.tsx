@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productCategoryService } from "@/services/productCategoryService";
+import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
 import { formatDate } from "@/lib/format";
 import type { ApiProductCategory, ProductCategoryRequest } from "@/types";
 
@@ -48,7 +49,16 @@ export default function ProductCategoryManagementPage() {
     if (!window.confirm(`Xóa danh mục ${category.categoryName}?`)) return;
     setError(null);
     try { await productCategoryService.remove(category.productCategoryId); await loadCategories(); }
-    catch { setError("Không thể xóa danh mục đang được sản phẩm sử dụng."); }
+    catch (error) {
+      if (getApiErrorStatus(error) === 404) {
+        await loadCategories();
+        setError("Danh mục đã được xóa.");
+        return;
+      }
+      setError(getApiErrorMessage(error, "Không thể xóa danh mục. Vui lòng thử lại.", {
+        409: "Không thể xóa danh mục đang được sản phẩm sử dụng.",
+      }));
+    }
   }
 
   return <div className="flex flex-col gap-6">

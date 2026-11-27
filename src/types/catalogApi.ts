@@ -52,6 +52,7 @@ export interface ApiProduct {
   minStock?: number;
   maxStock?: number;
   stockQuantity: number;
+  saleableQuantity?: number;
   status: ApiProductStatus;
   brand?: string;
   combo: boolean;
@@ -74,6 +75,7 @@ export interface ProductUpsertRequest {
   brand?: string;
   combo?: boolean;
   units: ProductUnitRequest[];
+  comboItems?: ComboItemRequest[];
 }
 
 export interface UnitPriceHistory {

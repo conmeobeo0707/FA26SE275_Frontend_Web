@@ -24,6 +24,7 @@ import {
   PackagePlus,
   Banknote,
   Layers,
+  History,
   ChartNoAxesCombined,
 } from "lucide-react";
 import { ROUTES } from "./routes";
@@ -59,8 +60,10 @@ export const navigationItems: NavigationItem[] = [
   { label: "Báo cáo tài chính", path: ROUTES.MANAGER.financialReport, icon: ChartNoAxesCombined, roles: ["MANAGER"], section: "Báo cáo" },
   { label: "Nhà cung cấp", path: ROUTES.MANAGER.suppliers, icon: Truck, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
   { label: "Công nợ nhà cung cấp", path: ROUTES.MANAGER.supplierDebt, icon: HandCoins, roles: ["MANAGER"], section: "Nhà cung cấp & công nợ" },
+  { label: "Phiếu nhập hàng", path: ROUTES.MANAGER.purchaseReceipts, icon: PackagePlus, roles: ["MANAGER"], section: "Quản lý" },
   { label: "Kho hàng", path: ROUTES.MANAGER.inventory, icon: Boxes, roles: ["MANAGER"], section: "Quản lý" },
   { label: "Kiểm kho", path: ROUTES.MANAGER.inventoryCheck, icon: ClipboardList, roles: ["MANAGER"], section: "Quản lý" },
+  { label: "Lịch sử kho", path: ROUTES.MANAGER.stockTransactions, icon: History, roles: ["MANAGER"], section: "Quản lý" },
   { label: "Phiếu xuất hủy", path: ROUTES.MANAGER.damagedGoods, icon: FileWarning, roles: ["MANAGER"], section: "Quản lý" },
 
   // Staff — order below is the sidebar display order within each section.
@@ -73,6 +76,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Sản phẩm", path: ROUTES.STAFF.inventory, icon: Boxes, roles: ["STAFF"], section: "Quản lý" },
   { label: "Lô hàng", path: ROUTES.STAFF.batches, icon: Layers, roles: ["STAFF"], section: "Quản lý" },
   { label: "Kiểm kho", path: ROUTES.STAFF.inventoryCheck, icon: ClipboardList, roles: ["STAFF"], section: "Quản lý" },
+  { label: "Lịch sử kho", path: ROUTES.STAFF.stockTransactions, icon: History, roles: ["STAFF"], section: "Quản lý" },
   { label: "Phiếu xuất hủy", path: ROUTES.STAFF.damagedGoods, icon: AlertTriangle, roles: ["STAFF"], section: "Quản lý" },
 
   // Bakerstaff — order below is the sidebar display order within each section.

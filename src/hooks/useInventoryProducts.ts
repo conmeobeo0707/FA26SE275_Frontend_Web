@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { productApiService } from "@/services/productApiService";
+import { useQuery } from "@tanstack/react-query";
+import { productApiService, type ListProductsParams } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
-import type { ApiProduct } from "@/types";
+import { ApiProductStatus, type ApiProduct } from "@/types";
 
 export interface InventoryProductRow {
   id: string;
@@ -11,6 +11,9 @@ export interface InventoryProductRow {
   categoryId: string;
   sku: string;
   currentStock: number;
+  saleableQuantity?: number;
+  productStatus: ApiProductStatus;
+  canSendLowStockAlert: boolean;
   minStock: number;
   unit: string;
   lastUpdated: string;
@@ -20,7 +23,7 @@ export interface InventoryProductRow {
 const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P";
 
 function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): InventoryProductRow {
-  const baseUnit = product.units.find((unit) => unit.base) ?? product.units[0];
+  const baseUnit = product.units.find((unit) => unit.base && unit.status === "ACTIVE") ?? product.units[0];
   const minStock = product.minStock ?? 0;
   const currentStock = product.stockQuantity;
 
@@ -32,6 +35,9 @@ function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): In
     categoryId: product.categoryId ?? "",
     sku: product.sku,
     currentStock,
+    saleableQuantity: product.status === ApiProductStatus.Active ? product.saleableQuantity : 0,
+    productStatus: product.status,
+    canSendLowStockAlert: !product.combo && product.status !== ApiProductStatus.Discontinue && currentStock <= minStock,
     minStock,
     unit: baseUnit?.unitName ?? "—",
     lastUpdated: product.updatedAt || product.createdAt,
@@ -39,31 +45,32 @@ function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): In
   };
 }
 
-export function useInventoryProducts() {
-  const [items, setItems] = useState<InventoryProductRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function useInventoryProducts(params?: ListProductsParams) {
+  const categoryQuery = useQuery({
+    queryKey: ["manager-product-categories"],
+    queryFn: productCategoryService.list,
+  });
+  const productQuery = useQuery({
+    queryKey: ["manager-products", "inventory", params],
+    queryFn: async () => {
+      if (params) return productApiService.list(params);
+      const content = await productApiService.listAll({ sort: "name,asc" });
+      return { content, totalPages: 1, totalElements: content.length };
+    },
+  });
+  const categories = categoryQuery.data ?? [];
+  const categoryNames = new Map(categories.map((category) => [category.productCategoryId, category.categoryName]));
 
-  const reload = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [productPage, categories] = await Promise.all([
-        productApiService.listAll({ sort: "name,asc" }),
-        productCategoryService.list(),
-      ]);
-      const categoryNames = new Map(categories.map((category) => [category.productCategoryId, category.categoryName]));
-      setItems(productPage.map((product) => mapProduct(product, categoryNames)));
-    } catch {
-      setError("Không thể tải dữ liệu tồn kho. Vui lòng thử lại.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  return { items, isLoading, error, reload };
+  return {
+    items: (productQuery.data?.content ?? []).map((product) => mapProduct(product, categoryNames)),
+    categories,
+    isLoading: productQuery.isPending || categoryQuery.isPending,
+    error: productQuery.isError || categoryQuery.isError ? "Không thể tải dữ liệu sản phẩm. Vui lòng thử lại." : null,
+    totalPages: productQuery.data?.totalPages ?? 0,
+    totalElements: productQuery.data?.totalElements ?? 0,
+    reload: () => {
+      void productQuery.refetch();
+      void categoryQuery.refetch();
+    },
+  };
 }

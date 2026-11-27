@@ -7,7 +7,7 @@ export function useLotCodes(productIds: string[]) {
   useEffect(() => {
     if (!productIds.length) return;
     let active = true;
-    Promise.all(productIds.map((id) => inventoryService.lots(id).catch(() => [])))
+    Promise.all(productIds.map((id) => inventoryService.lots(id, true).catch(() => [])))
       .then((results) => {
         if (!active) return;
         setCodes((previous) => {
