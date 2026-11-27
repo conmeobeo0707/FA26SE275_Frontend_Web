@@ -1,9 +1,29 @@
 import axios from "axios";
 import type { RecipeImportRowError } from "@/types";
 
-/** Pulls the backend's `ApiResponse.message` out of an axios error, with an optional per-status override. */
-export function getApiErrorMessage(error: unknown, fallback: string, byStatus?: Partial<Record<number, string>>): string {
+/** Optional lookups a caller can supply so coded messages can name the offending row. */
+export interface ApiErrorContext {
+  /** Resolves a catalog / recipe-row id found in the error's `data` to a display name. */
+  itemName?: (id: string) => string | undefined;
+}
+
+type ApiErrorData = Record<string, unknown>;
+
+/**
+ * Pulls the backend's `ApiResponse.message` out of an axios error, with an optional per-status override.
+ * A BE error `code` with a Vietnamese entry in `API_ERROR_MESSAGES` wins over both; codes with no entry
+ * (every other module) keep the old behaviour. The BE `message` is English and meant for devs/logs — for
+ * recipe flows use `getRecipeErrorMessage`, which never surfaces it.
+ */
+export function getApiErrorMessage(
+  error: unknown,
+  fallback: string,
+  byStatus?: Partial<Record<number, string>>,
+  context?: ApiErrorContext,
+): string {
   if (axios.isAxiosError<{ message?: string }>(error)) {
+    const coded = getCodedErrorMessage(error, context);
+    if (coded) return coded;
     const status = error.response?.status;
     if (status !== undefined && byStatus?.[status]) return byStatus[status] as string;
     return error.response?.data?.message ?? fallback;
@@ -16,43 +36,110 @@ export function getApiErrorStatus(error: unknown): number | undefined {
 }
 
 /**
- * Backend error enum code (e.g. `TOOL_NAME_ALREADY_EXISTS`). The `ApiResponse` envelope's documented
- * shape is `{ message, success, data }` with no dedicated `code` field, so a BE error may surface its
- * enum name either as a separate `code`/`errorCode` property or literally as `message` itself — this
- * checks both so callers can match on the code regardless of which convention the endpoint uses.
+ * Backend error enum code (e.g. `TOOL_NAME_ALREADY_EXISTS`) — `ApiResponse.code`, set for every
+ * `AppException`. Errors that don't go through `AppException` (`@Valid`, `ResponseStatusException`,
+ * 500s) carry no code.
  */
 export function getApiErrorCode(error: unknown): string | undefined {
-  if (!axios.isAxiosError<{ code?: string; errorCode?: string; message?: string }>(error)) return undefined;
-  const data = error.response?.data;
-  return data?.code ?? data?.errorCode ?? data?.message;
+  if (!axios.isAxiosError<{ code?: string }>(error)) return undefined;
+  return error.response?.data?.code ?? undefined;
 }
 
-/** Duplicate-name error codes shared by the Tool/RecipeCategory/Ingredient create-or-update forms. */
-export const DUPLICATE_NAME_ERROR_MESSAGES: Record<string, string> = {
+/** `ApiResponse.data` of an error response when it is an object (step errors carry ids and quantities here). */
+function getApiErrorData(error: unknown): ApiErrorData {
+  if (!axios.isAxiosError<{ data?: unknown }>(error)) return {};
+  const data = error.response?.data?.data;
+  return typeof data === "object" && data !== null && !Array.isArray(data) ? (data as ApiErrorData) : {};
+}
+
+/** "Bước 2 · Bột mì: " — which step / row an error is about, from whatever the BE put in `data`. */
+function errorSubject(data: ApiErrorData, context?: ApiErrorContext): string {
+  const parts: string[] = [];
+  if (typeof data.stepNumber === "number") parts.push(`Bước ${data.stepNumber}`);
+  for (const key of ["ingredientId", "recipeIngredientId", "toolId", "recipeToolId"]) {
+    const id = data[key];
+    const name = typeof id === "string" ? context?.itemName?.(id) : undefined;
+    if (name) {
+      parts.push(name);
+      break;
+    }
+  }
+  return parts.length ? `${parts.join(" · ")}: ` : "";
+}
+
+const NAME_ERRORS: Record<string, string> = {
   NAME_REQUIRED: "Tên không được để trống.",
+  INVALID_INGREDIENT_NAME: "Tên nguyên liệu không hợp lệ hoặc đang để trống.",
   TOOL_NAME_ALREADY_EXISTS: "Tên dụng cụ này đã tồn tại.",
   CATEGORY_NAME_ALREADY_EXISTS: "Tên danh mục này đã tồn tại.",
   NAME_ALREADY_IN_USE: "Tên này đã được sử dụng.",
 };
 
+/** Plain code → Vietnamese message. */
+const STATIC_ERRORS: Record<string, string> = {
+  ...NAME_ERRORS,
+  RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
+  RECIPE_ACCESS_DENIED: "Bạn không có quyền chỉnh sửa hoặc xóa công thức này.",
+  PERSONAL_STATUS_LOCKED: "Chỉ chủ sở hữu mới đặt được trạng thái Cá nhân.",
+  RECIPE_ALREADY_HIDDEN: "Công thức này đã bị ẩn.",
+  RECIPE_STEP_NOT_FOUND: "Không tìm thấy bước này.",
+  RECIPE_STEP_INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu của bước này.",
+  RECIPE_STEP_TOOL_NOT_FOUND: "Không tìm thấy dụng cụ của bước này.",
+  RECIPE_INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu của công thức.",
+  RECIPE_TOOL_NOT_FOUND: "Không tìm thấy dụng cụ của công thức.",
+  TOOL_NOT_FOUND: "Không tìm thấy dụng cụ.",
+  CATEGORY_NOT_FOUND: "Không tìm thấy danh mục.",
+};
+
+/** Codes whose message depends on `data` (ids, step number, quantities). */
+const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorContext) => string> = {
+  STEP_INGREDIENT_DUPLICATE: (d, c) => `${errorSubject(d, c)}Nguyên liệu này đã có trong bước.`,
+  STEP_TOOL_DUPLICATE: (d, c) => `${errorSubject(d, c)}Dụng cụ này đã có trong bước.`,
+  DUPLICATE_ITEM_IDS: (d) =>
+    `${d.itemType === "tool" ? "Một dụng cụ" : "Một nguyên liệu"} xuất hiện nhiều lần trong ${d.scope === "recipe step" ? "cùng một bước" : "công thức"}.`,
+  STEP_QUANTITY_EXCEEDS_RECIPE: (d, c) =>
+    `${errorSubject(d, c)}Số lượng ở các bước (${d.total ?? d.quantity}) vượt số lượng của công thức (${d.recipeQuantity}).`,
+  STEP_QUANTITY_MISMATCH: (d, c) =>
+    `${errorSubject(d, c)}Tổng số lượng ở các bước (${d.total}) phải bằng đúng số lượng của công thức (${d.recipeQuantity}).`,
+  STEP_ITEM_NOT_IN_RECIPE: (d, c) => `${errorSubject(d, c)}Mục này chưa có trong danh sách của công thức.`,
+  RECIPE_ITEM_USED_BY_STEPS: (d, c) => `${errorSubject(d, c)}Mục này vẫn đang được dùng ở các bước, hãy gỡ khỏi bước trước.`,
+  RECIPE_QUANTITY_BELOW_STEP_USAGE: (d, c) =>
+    `${errorSubject(d, c)}Số lượng của công thức (${d.recipeQuantity}) nhỏ hơn số lượng đã dùng ở các bước (${d.used ?? d.maxUsed}).`,
+};
+
+/** Vietnamese message for an error that carries a known BE `code`, or `undefined`. */
+function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string | undefined {
+  const code = getApiErrorCode(error);
+  if (!code) return undefined;
+  const dynamic = DYNAMIC_ERRORS[code];
+  if (dynamic) return dynamic(getApiErrorData(error), context);
+  return STATIC_ERRORS[code];
+}
+
+const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
+  403: "Bạn không có quyền thực hiện thao tác này.",
+  404: "Không tìm thấy dữ liệu yêu cầu.",
+  413: "Tệp tải lên quá lớn.",
+};
+
+/**
+ * Error message for recipe / catalog flows: BE `code` first, then a generic Vietnamese message for the
+ * status, then `fallback`. Never returns the BE's English `message`.
+ */
+export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
+  const coded = getCodedErrorMessage(error, context);
+  if (coded) return coded;
+  const status = getApiErrorStatus(error);
+  return (status !== undefined && RECIPE_STATUS_ERRORS[status]) || fallback;
+}
+
 /**
  * Name-input error message for a Tool/RecipeCategory/Ingredient create-or-update failure, or `undefined`
- * if the error isn't a name error.
- *
- * As of BE `dev` (post-7195e4f) `GlobalExceptionHandler.handleAppException` serializes only
- * `exception.getMessage()` — the enum code (`TOOL_NAME_ALREADY_EXISTS`, `CATEGORY_NAME_ALREADY_EXISTS`,
- * `NAME_ALREADY_IN_USE`, `NAME_REQUIRED`) never reaches the client. The messages it does send are already
- * specific Vietnamese text (e.g. "Dụng cụ 'X' đã tồn tại", "Tên không được để trống"), so: match the code
- * if the BE ever starts sending one, otherwise use the BE message for 409 (duplicate) / 400 (required).
+ * if the error isn't a name error (callers then show their own Vietnamese fallback).
  */
 export function getDuplicateNameErrorMessage(error: unknown): string | undefined {
   const code = getApiErrorCode(error);
-  if (code && DUPLICATE_NAME_ERROR_MESSAGES[code]) return DUPLICATE_NAME_ERROR_MESSAGES[code];
-  const status = getApiErrorStatus(error);
-  if (status === 409 || status === 400) {
-    return axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || undefined : undefined;
-  }
-  return undefined;
+  return code ? NAME_ERRORS[code] : undefined;
 }
 
 function isRowErrorArray(value: unknown): value is RecipeImportRowError[] {
