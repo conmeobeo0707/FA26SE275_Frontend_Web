@@ -396,11 +396,11 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     cookTime: recipe.cookTimeMinutes ?? 0,
     servings: recipe.servings ?? 1,
     // `ApiRecipe.ingredients[]` is `RecipeIngredientItem`: `id` is the recipe-row id (Luồng A only) —
-    // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `name`.
+    // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `ingredientName`.
     ingredients: recipe.ingredients.map((ingredient) => ({
       localId: generateId(),
       ingredientId: ingredient.ingredientId,
-      name: ingredient.name || ingredient.rawName || "",
+      name: ingredient.ingredientName || ingredient.rawName || "",
       unit: ingredient.unit ?? "",
       quantity: ingredient.quantity ?? 0,
       note: ingredient.note ?? "",
@@ -408,7 +408,7 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     tools: recipe.tools.map((tool) => ({
       localId: generateId(),
       toolId: tool.toolId,
-      name: tool.name || tool.rawName || "",
+      name: tool.toolName || tool.rawName || "",
       quantity: tool.quantity ?? 1,
       note: tool.note ?? "",
     })),

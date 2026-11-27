@@ -357,7 +357,7 @@ export default function RecipeDetailPage() {
                 <ul className="flex flex-col gap-1 text-sm">
                   {recipe.ingredients.map((ing) => (
                     <li key={ing.id}>
-                      • {ing.quantity} {ing.unit} {ing.name || ing.rawName}
+                      • {ing.quantity} {ing.unit} {ing.ingredientName || ing.rawName}
                       {ing.note && <span className="text-muted-foreground italic"> — {ing.note}</span>}
                     </li>
                   ))}
@@ -374,7 +374,7 @@ export default function RecipeDetailPage() {
                   <ul className="flex flex-col gap-1 text-sm">
                     {recipe.tools.map((tool) => (
                       <li key={tool.id}>
-                        • {tool.name || tool.rawName}
+                        • {tool.toolName || tool.rawName}
                         {tool.quantity !== undefined && tool.quantity !== 1 ? ` (x${tool.quantity})` : ""}
                         {tool.note && <span className="text-muted-foreground italic"> — {tool.note}</span>}
                       </li>
