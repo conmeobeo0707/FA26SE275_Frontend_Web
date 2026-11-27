@@ -22,6 +22,12 @@ export interface ApiEnvelope<T> {
   data: T;
 }
 
+export interface ApiErrorBody {
+  success: false;
+  message: string;
+  code?: string;
+}
+
 /** The backend's custom pager, used by the `recipe/*` module (`PageResponse<T>`). */
 export interface ApiPageResponse<T> {
   content: T[];

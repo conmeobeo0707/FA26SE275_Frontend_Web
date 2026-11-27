@@ -56,8 +56,9 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
-import type { ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
+import type { ApiEnvelope, ApiErrorBody, ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import type { AxiosError } from "axios"
 
 // The backend's expense voucher has only two states — ACTIVE (every voucher
 // is recorded as active the moment it's created, there's no draft/approval
@@ -268,8 +269,16 @@ export default function ExpenseVoucherPage() {
       }
       setDialogOpen(false)
       await loadPeriod()
-    } catch {
-      setError("Không thể lưu phiếu chi. Vui lòng thử lại.")
+    } catch (err) {
+      const data = (err as AxiosError<ApiErrorBody>)?.response?.data
+
+    if (data?.code === 'REQUIRE_MANAGER_ROLE') {
+    setError('Bạn cần quyền Manager để tạo phiếu chi cho danh mục này.')
+  } else if (data?.message) {
+    setError(data.message)
+  } else {
+    setError('Không thể lưu phiếu chi. Vui lòng thử lại.')
+  }
     } finally {
       setIsSaving(false)
     }
