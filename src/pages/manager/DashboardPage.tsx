@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, CalendarDays, Package, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react"
+import { AlertTriangle, Package, ShoppingCart, TrendingDown, TrendingUp } from "lucide-react"
 import {
   Bar,
   BarChart,
@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ROUTES } from "@/config/routes"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderStatus, ApiOrderSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -106,17 +106,8 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
-            <CalendarDays className="size-5" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Khoảng thời gian</p>
-            <p className="text-xs text-muted-foreground">Chọn kỳ báo cáo cần xem</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Khoảng thời gian báo cáo">
+      <div className="flex items-center justify-end gap-2">
+        <div className="inline-flex rounded-md border p-1">
           {([
             { value: "today", label: "Hôm nay" },
             { value: "week", label: "7 ngày" },
@@ -125,13 +116,8 @@ export default function DashboardPage() {
             <Button
               key={option.value}
               type="button"
-              variant="outline"
-              aria-pressed={period === option.value}
-              className={`h-10 border px-3 text-sm font-medium ${
-                period === option.value
-                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
-                  : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80"
-              }`}
+              size="sm"
+              variant={period === option.value ? "default" : "ghost"}
               onClick={() => setPeriod(option.value)}
             >
               {option.label}
@@ -230,17 +216,17 @@ export default function DashboardPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>#</TableHead>
+                  <TableHead className="text-center">#</TableHead>
                   <TableHead>Sản phẩm</TableHead>
                   <TableHead>Danh mục</TableHead>
-                  <TableHead>SL bán</TableHead>
+                  <TableHead className="text-right">SL bán</TableHead>
                   <TableHead className="text-right">Doanh thu</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {MOCK_TOP.map((product, index) => (
                   <TableRow key={product.id}>
-                    <TableCell className="text-muted-foreground">{index + 1}</TableCell>
+                    <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <img src={product.image} alt={product.name} className="size-8 rounded object-cover" />
@@ -250,7 +236,7 @@ export default function DashboardPage() {
                     <TableCell>
                       <Badge variant="outline">{product.category}</Badge>
                     </TableCell>
-                    <TableCell>{product.soldQty}</TableCell>
+                    <TableCell className="text-right">{product.soldQty}</TableCell>
                     <TableCell className="text-right">{formatVND(product.revenue)}</TableCell>
                   </TableRow>
                 ))}
@@ -269,7 +255,7 @@ export default function DashboardPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{order.code}</p>
                   <p className="truncate text-xs text-muted-foreground">{order.receiverName}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">{formatDateTime(order.createdAt)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span className="text-sm font-medium">{formatVND(order.total)}</span>

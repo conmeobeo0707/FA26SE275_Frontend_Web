@@ -310,7 +310,7 @@ export default function ProductManagementPage() {
                         {PRODUCT_STATUS_LABEL[product.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(product.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(product.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

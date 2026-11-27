@@ -1,17 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, FileText, MessageCircle, Package, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, CheckCheck, FileText, MessageCircle, Package, Star, Video } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconCircle } from "@/components/common/IconCircle";
+import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getApiErrorMessage } from "@/lib/apiError";
 import { notificationService } from "@/services/notificationService";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { ROUTES } from "@/config/routes";
 import type { ApiNotification, NotificationRefType } from "@/types";
 
 const ICONS: Record<NotificationRefType, typeof Bell> = {
@@ -19,222 +17,151 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   COMMENT: MessageCircle,
   RATING: Star,
   REQUEST_QUOTE: FileText,
+  RECIPE_VIDEO: Video,
 };
 
-const PAGE_SIZE = 50;
+const PREVIEW_SIZE = 8;
 
 export function NotificationButton() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<ApiNotification[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
-  const [pendingReadIds, setPendingReadIds] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
-  const [unreadCountError, setUnreadCountError] = useState<string | null>(null);
+  const navigate = useNavigate();
   const unreadCount = useNotificationStore((state) => state.unreadCount);
   const setUnreadCount = useNotificationStore((state) => state.setUnreadCount);
   const liveNotifications = useNotificationStore((state) => state.recent);
   const decrementUnread = useNotificationStore((state) => state.decrementUnread);
   const markAllReadInStore = useNotificationStore((state) => state.markAllRead);
 
-  const loadUnreadCount = useCallback(async () => {
-    try {
-      const { unreadCount: count } = await notificationService.unreadCount();
-      setUnreadCount(count);
-      setUnreadCountError(null);
-    } catch (requestError) {
-      setUnreadCountError(getApiErrorMessage(requestError, "Không thể tải số thông báo chưa đọc."));
-    }
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<ApiNotification[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Baseline from REST; live updates after this come from the WebSocket
+    // push in notificationSocket.ts via the store.
+    notificationService
+      .unreadCount()
+      .then(({ unreadCount: count }) => setUnreadCount(count))
+      .catch(() => setUnreadCount(0));
   }, [setUnreadCount]);
 
-  const loadNotifications = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const page = await notificationService.list({ page: 0, size: PAGE_SIZE });
-      const live = useNotificationStore.getState().recent;
-      setNotifications(() => {
-        const byId = new Map<string, ApiNotification>();
-        for (const notification of page.content) {
-          byId.set(notification.id, notification);
-        }
-        for (const notification of live) {
-          if (!byId.has(notification.id)) byId.set(notification.id, notification);
-        }
-        return [...byId.values()].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        );
-      });
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "Không thể tải thông báo."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadUnreadCount();
-  }, [loadUnreadCount]);
+    if (!open) return;
+    setLoading(true);
+    notificationService
+      .list({ size: PREVIEW_SIZE })
+      .then((page) => setItems(page.content))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  }, [open]);
 
-  useEffect(() => {
-    if (isOpen) void loadNotifications();
-  }, [isOpen, loadNotifications]);
-
+  // Prepend anything that arrived live over the WebSocket while this popover
+  // is open, so it shows up without a refetch.
   useEffect(() => {
     if (liveNotifications.length === 0) return;
-    setNotifications((current) => {
+    setItems((current) => {
       const existingIds = new Set(current.map((item) => item.id));
       const newOnes = liveNotifications.filter((item) => !existingIds.has(item.id));
-      return newOnes.length === 0 ? current : [...newOnes, ...current];
+      return newOnes.length === 0 ? current : [...newOnes, ...current].slice(0, PREVIEW_SIZE);
     });
   }, [liveNotifications]);
 
-  async function handleMarkRead(notification: ApiNotification) {
-    if (notification.read || pendingReadIds.has(notification.id)) return;
-    setPendingReadIds((current) => new Set(current).add(notification.id));
-    setError(null);
-    try {
-      const updated = await notificationService.markRead(notification.id);
-      setNotifications((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      decrementUnread();
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "Không thể đánh dấu thông báo đã đọc."));
-    } finally {
-      setPendingReadIds((current) => {
-        const next = new Set(current);
-        next.delete(notification.id);
-        return next;
-      });
+  async function handleItemClick(notification: ApiNotification) {
+    if (!notification.read) {
+      try {
+        const updated = await notificationService.markRead(notification.id);
+        setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        decrementUnread();
+      } catch {
+        // Ignore — the item still navigates even if marking as read failed.
+      }
     }
+    setOpen(false);
+    navigate(ROUTES.notifications);
   }
 
   async function handleMarkAllRead() {
-    setIsMarkingAllRead(true);
-    setError(null);
     try {
       await notificationService.markAllRead();
-      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      setItems((current) => current.map((item) => ({ ...item, read: true })));
       markAllReadInStore();
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "Không thể đánh dấu tất cả thông báo đã đọc."));
-    } finally {
-      setIsMarkingAllRead(false);
+    } catch {
+      // Silently ignore; unread count stays as-is so the user can retry.
     }
   }
 
-  const hasUnreadNotifications =
-    unreadCount > 0 || notifications.some((notification) => !notification.read);
-
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          className="relative size-11"
-          aria-label={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : "Thông báo"}
-        >
-          <Bell className="h-6 w-6" />
+        <Button variant="ghost" size="icon" className="relative" aria-label="Thông báo">
+          <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full bg-primary" />
+            <Badge
+              variant="destructive"
+              className="absolute -top-1 right-0 h-5 min-w-5 justify-center px-1"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </Badge>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={8}
-        aria-labelledby="notification-popover-title"
-        aria-describedby="notification-popover-description"
-        className="flex max-h-[min(80vh,40rem)] w-[min(24rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0"
-      >
-        <div className="border-b px-4 pb-3 pt-4">
-          <h2 id="notification-popover-title" className="text-base font-semibold">
-            Thông báo
-          </h2>
-          <p id="notification-popover-description" className="mt-1 text-sm text-muted-foreground">
-            Cập nhật các hoạt động mới nhất trên tài khoản của bạn.
-          </p>
-        </div>
-        <div className="flex min-h-12 items-center justify-end border-b px-4 py-2">
-          {hasUnreadNotifications && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isMarkingAllRead}
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="flex items-baseline justify-between gap-4 px-3 py-2">
+          <p className="text-sm font-semibold">Thông báo</p>
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               onClick={handleMarkAllRead}
             >
-              <CheckCheck className="h-4 w-4" />
-              {isMarkingAllRead ? "Đang cập nhật..." : "Đánh dấu tất cả đã đọc"}
-            </Button>
+              <CheckCheck className="h-3.5 w-3.5" />
+              Đánh dấu tất cả đã đọc
+            </button>
           )}
         </div>
-        {(error || unreadCountError) && (
-          <div className="space-y-1 px-4 pt-3" role="alert">
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            {unreadCountError && (
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-destructive">{unreadCountError}</p>
-                <Button variant="outline" size="sm" onClick={() => void loadUnreadCount()}>
-                  Thử lại
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {isLoading ? (
-            <div className="space-y-4 p-6" role="status" aria-label="Đang tải thông báo">
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="flex animate-pulse gap-3">
-                  <div className="h-9 w-9 shrink-0 rounded-full bg-muted" />
-                  <div className="flex-1 space-y-2 py-1">
-                    <div className="h-4 w-2/5 rounded bg-muted" />
-                    <div className="h-3 w-4/5 rounded bg-muted" />
-                    <div className="h-3 w-1/4 rounded bg-muted" />
+        <div className="h-px bg-border" />
+        <div className="max-h-96 overflow-y-auto">
+          {loading && <p className="p-4 text-sm text-muted-foreground">Đang tải...</p>}
+          {!loading && items.length === 0 && (
+            <p className="p-4 text-sm text-muted-foreground">Chưa có thông báo nào.</p>
+          )}
+          {!loading &&
+            items.map((notification) => {
+              const Icon = ICONS[notification.refType] ?? Bell;
+              return (
+                <button
+                  key={notification.id}
+                  type="button"
+                  onClick={() => handleItemClick(notification)}
+                  className={cn(
+                    "flex w-full items-start gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/15",
+                    !notification.read && "bg-primary/5",
+                  )}
+                >
+                  <IconCircle icon={Icon} size="sm" tone="muted" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="truncate text-sm font-medium">{notification.title}</p>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{notification.content}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatRelativeTime(notification.createdAt)}
+                    </p>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : notifications.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">Chưa có thông báo nào.</p>
-          ) : (
-            <div className="divide-y">
-              {notifications.map((notification) => {
-                const Icon = ICONS[notification.refType] ?? Bell;
-                const isPending = pendingReadIds.has(notification.id);
-                return (
-                  <button
-                    key={notification.id}
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => void handleMarkRead(notification)}
-                    className={cn(
-                      "flex min-h-16 w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/60 disabled:cursor-wait",
-                      !notification.read && "bg-primary/5",
-                    )}
-                  >
-                    <IconCircle icon={Icon} size="sm" tone="muted" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium">{notification.title}</p>
-                        {!notification.read && (
-                          <Badge variant="secondary" className="h-5 px-1.5 text-xs">
-                            Mới
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-sm text-muted-foreground">{notification.content}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                  {!notification.read && (
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                  )}
+                </button>
+              );
+            })}
         </div>
+        <div className="h-px bg-border" />
+        <button
+          type="button"
+          className="w-full px-3 py-2 text-center text-sm font-medium text-primary hover:underline"
+          onClick={() => {
+            setOpen(false);
+            navigate(ROUTES.notifications);
+          }}
+        >
+          Xem tất cả thông báo
+        </button>
       </PopoverContent>
     </Popover>
   );

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCommentService } from "@/services/recipeCommentService";
+import { fetchAllPages } from "@/services/pageParams";
 import type { ApiRecipe, ApiRecipeComment } from "@/types";
 
 export default function CommentManagement() {
@@ -23,16 +24,15 @@ export default function CommentManagement() {
     if (!user) return;
     let cancelled = false;
 
-    recipeApiService
-      .search({ userId: user.id, size: 100 })
-      .then(async ({ content: ownRecipes }) => {
+    fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params }))
+      .then(async (ownRecipes) => {
         if (cancelled) return;
         setRecipes(ownRecipes);
-        const commentPages = await Promise.all(
-          ownRecipes.map((recipe) => recipeCommentService.listByRecipe(recipe.id, undefined, { size: 200 })),
+        const commentLists = await Promise.all(
+          ownRecipes.map((recipe) => fetchAllPages((params) => recipeCommentService.listByRecipe(recipe.id, undefined, params))),
         );
         if (cancelled) return;
-        const allComments = commentPages.flatMap((page) => page.content);
+        const allComments = commentLists.flat();
         const topLevel: ApiRecipeComment[] = [];
         const replies: Record<string, ApiRecipeComment> = {};
         for (const comment of allComments) {
@@ -84,7 +84,7 @@ export default function CommentManagement() {
               <CardContent className="space-y-3 p-4">
                 <div>
                   <p className="text-xs text-muted-foreground">{recipe?.title}</p>
-                  <p className="text-sm font-medium">{comment.user?.full_name ?? `Người dùng ${comment.userId}`}</p>
+                  <p className="text-sm font-medium">{comment.user?.fullName ?? `Người dùng ${comment.userId}`}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{comment.content}</p>
                 </div>
                 {reply ? (

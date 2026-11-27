@@ -30,7 +30,7 @@ export interface ApiReceiptVoucher {
   amount: number;
   note: string | null;
   /** Null for system-generated vouchers (e.g. auto-created from a customer payment). */
-  createdBy: ApiActorSummary | string | null;
+  createdBy: ApiActorSummary | null;
   createdAt: string;
 }
 
@@ -38,4 +38,13 @@ export interface CreateReceiptVoucherRequest {
   receiptCategoryId: string;
   amount: number;
   note?: string;
+}
+
+/** `GET /api/v1/receipt-vouchers/summary` — snapshot for the stat cards, no time filter. See `RECEIPT_VOUCHER_SUMMARY_API_SPEC.md`. */
+export interface ReceiptVoucherSummary {
+  totalVouchers: number;
+  totalAmount: number;
+  averagePerVoucher: number;
+  /** Count of vouchers created by the currently authenticated user (any time). */
+  myVoucherCount: number;
 }

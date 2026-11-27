@@ -299,7 +299,7 @@ export default function BatchManagementPage() {
               <TableRow>
                 <TableHead>Sản phẩm</TableHead>
                 <TableHead>Mã lô</TableHead>
-                <TableHead>Còn lại</TableHead>
+                <TableHead className="text-right">Còn lại</TableHead>
                 <TableHead>Hạn sử dụng</TableHead>
                 <TableHead className="text-right">Thao tác</TableHead>
               </TableRow>
@@ -321,7 +321,7 @@ export default function BatchManagementPage() {
                       {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
                     </TableCell>
                     <TableCell>{lot.lotCode}</TableCell>
-                    <TableCell>{lot.currentQuantity}</TableCell>
+                    <TableCell className="text-right">{lot.currentQuantity}</TableCell>
                     <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
                     <TableCell className="text-right">
                       {pendingCodesByLot.has(lot.lotId) ? (
@@ -358,7 +358,7 @@ export default function BatchManagementPage() {
                 <TableRow>
                   <TableHead>Sản phẩm</TableHead>
                   <TableHead>Mã lô</TableHead>
-                  <TableHead>Còn lại</TableHead>
+                  <TableHead className="text-right">Còn lại</TableHead>
                   <TableHead>Hạn sử dụng</TableHead>
                 </TableRow>
               </TableHeader>
@@ -369,7 +369,7 @@ export default function BatchManagementPage() {
                       {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
                     </TableCell>
                     <TableCell>{lot.lotCode}</TableCell>
-                    <TableCell>{lot.currentQuantity}</TableCell>
+                    <TableCell className="text-right">{lot.currentQuantity}</TableCell>
                     <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
                   </TableRow>
                 ))}
@@ -428,9 +428,9 @@ export default function BatchManagementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Mã lô</TableHead>
-                  <TableHead>Số lượng ban đầu</TableHead>
-                  <TableHead>Còn lại</TableHead>
-                  <TableHead>Giá vốn/đv</TableHead>
+                  <TableHead className="text-right">Số lượng ban đầu</TableHead>
+                  <TableHead className="text-right">Còn lại</TableHead>
+                  <TableHead className="text-right">Giá vốn/đv</TableHead>
                   <TableHead>Hạn sử dụng</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Chi tiết</TableHead>
@@ -454,9 +454,9 @@ export default function BatchManagementPage() {
                         <TableCell className="font-medium">
                           {lot.lotCode}
                         </TableCell>
-                        <TableCell>{lot.initialQuantity}</TableCell>
-                        <TableCell>{lot.currentQuantity}</TableCell>
-                        <TableCell>
+                        <TableCell className="text-right">{lot.initialQuantity}</TableCell>
+                        <TableCell className="text-right">{lot.currentQuantity}</TableCell>
+                        <TableCell className="text-right">
                           {lot.unitCost.toLocaleString("vi-VN")} ₫
                         </TableCell>
                         <TableCell>{dateLabel(lot.expiryDate)}</TableCell>

@@ -7,8 +7,10 @@ import {
 } from "@/components/common/SortableTableHead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { PurchaseReceiptSummaryCards } from "./PurchaseReceiptSummaryCards";
 import { DatePicker } from "@/components/common/DatePicker";
 import { DateTimePicker } from "@/components/common/DateTimePicker";
 import {
@@ -32,6 +34,7 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -379,6 +382,8 @@ export default function PurchaseReceiptPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Phiếu nhập hàng</h1>
 
+      <PurchaseReceiptSummaryCards />
+
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -443,6 +448,7 @@ export default function PurchaseReceiptPage() {
                     sortField={sortField}
                     sortDir={sortDir}
                     onSort={handleSort}
+                    className="text-right"
                   />
                   <SortableTableHead
                     label="Đã trả"
@@ -450,6 +456,7 @@ export default function PurchaseReceiptPage() {
                     sortField={sortField}
                     sortDir={sortDir}
                     onSort={handleSort}
+                    className="text-right"
                   />
                   <SortableTableHead
                     label="Còn nợ"
@@ -457,6 +464,7 @@ export default function PurchaseReceiptPage() {
                     sortField={sortField}
                     sortDir={sortDir}
                     onSort={handleSort}
+                    className="text-right"
                   />
                   <TableHead>Trạng thái</TableHead>
                   <SortableTableHead
@@ -466,7 +474,7 @@ export default function PurchaseReceiptPage() {
                     sortDir={sortDir}
                     onSort={handleSort}
                   />
-                  <TableHead className="text-right">Thao tác</TableHead>
+                  <TableHead className="text-right"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -488,11 +496,11 @@ export default function PurchaseReceiptPage() {
                       <TableCell>
                         {supplierNames.get(stockInNote.supplierId) ?? "Không rõ nhà cung cấp"}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         {formatVND(stockInNote.totalAmount)}
                       </TableCell>
-                      <TableCell>{formatVND(stockInNote.paidAmount)}</TableCell>
-                      <TableCell>{formatVND(stockInNote.debtAmount)}</TableCell>
+                      <TableCell className="text-right">{formatVND(stockInNote.paidAmount)}</TableCell>
+                      <TableCell className="text-right">{formatVND(stockInNote.debtAmount)}</TableCell>
                       <TableCell>
                         <Badge className={STATUS_CLASS[stockInNote.status]}>
                           {STATUS_LABEL[stockInNote.status]}
@@ -502,52 +510,13 @@ export default function PurchaseReceiptPage() {
                         {formatDateTime(stockInNote.receiptDate)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void viewDetails(stockInNote)}
-                          >
-                            Xem
-                          </Button>
-                          {stockInNote.status === "PENDING" && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => void openEdit(stockInNote)}
-                              >
-                                Sửa
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setStatusChangeError(null);
-                                  setPendingStatusChange({
-                                    stockInNote,
-                                    action: "complete",
-                                  });
-                                }}
-                              >
-                                Hoàn tất
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setStatusChangeError(null);
-                                  setPendingStatusChange({
-                                    stockInNote,
-                                    action: "cancel",
-                                  });
-                                }}
-                              >
-                                Hủy
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void viewDetails(stockInNote)}
+                        >
+                          Xem
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -558,49 +527,34 @@ export default function PurchaseReceiptPage() {
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">
-            Trang {page + 1}/{totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page === 0}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent className="sm:max-w-2xl overflow-y-auto">
           {detail && (
             <>
               <SheetHeader>
-                <SheetTitle>{detail.note.code}</SheetTitle>
+                <SheetTitle className="pr-8">{detail.note.code}</SheetTitle>
                 <SheetDescription>
                   {supplierNames.get(detail.note.supplierId) ?? "Không rõ nhà cung cấp"}{" "}
                   · {formatDateTime(detail.note.receiptDate)}
                 </SheetDescription>
+                <Badge className={`w-fit ${STATUS_CLASS[detail.note.status]}`}>
+                  {STATUS_LABEL[detail.note.status]}
+                </Badge>
               </SheetHeader>
               <div className="px-4">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Sản phẩm</TableHead>
-                      <TableHead>Số lượng</TableHead>
+                      <TableHead className="text-right">Số lượng</TableHead>
                       <TableHead>Đơn vị</TableHead>
-                      <TableHead>Đơn giá</TableHead>
+                      <TableHead className="text-right">Đơn giá</TableHead>
                       <TableHead>Hạn sử dụng</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -608,11 +562,11 @@ export default function PurchaseReceiptPage() {
                     {detail.items.map((item) => (
                       <TableRow key={item.itemId}>
                         <TableCell>{productName(item.productId)}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
+                        <TableCell className="text-right">{item.quantity}</TableCell>
                         <TableCell>
                           {unitName(item.productId, item.unitId)}
                         </TableCell>
-                        <TableCell>{formatVND(item.unitPrice)}</TableCell>
+                        <TableCell className="text-right">{formatVND(item.unitPrice)}</TableCell>
                         <TableCell>{item.expiryDate ?? "—"}</TableCell>
                       </TableRow>
                     ))}
@@ -634,6 +588,44 @@ export default function PurchaseReceiptPage() {
                   )}
                 </div>
               </div>
+              {detail.note.status === "PENDING" && (
+                <SheetFooter className="flex-row flex-wrap justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const note = detail.note;
+                      setDetail(null);
+                      void openEdit(note);
+                    }}
+                  >
+                    Sửa
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      const stockInNote = detail.note;
+                      setDetail(null);
+                      setStatusChangeError(null);
+                      setPendingStatusChange({ stockInNote, action: "cancel" });
+                    }}
+                  >
+                    Hủy
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const stockInNote = detail.note;
+                      setDetail(null);
+                      setStatusChangeError(null);
+                      setPendingStatusChange({ stockInNote, action: "complete" });
+                    }}
+                  >
+                    Hoàn tất
+                  </Button>
+                </SheetFooter>
+              )}
             </>
           )}
         </SheetContent>

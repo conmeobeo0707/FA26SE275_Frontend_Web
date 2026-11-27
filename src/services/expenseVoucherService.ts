@@ -1,10 +1,10 @@
 import type {
   ApiEnvelope,
   ApiExpenseVoucher,
-  ApiExpenseVoucherReportItem,
   CancelExpenseVoucherRequest,
   CreateExpenseVoucherRequest,
   ExpenseReport,
+  ExpenseVoucherSummary,
   PageParams,
   SpringPage,
   UpdateExpenseVoucherRequest,
@@ -51,9 +51,18 @@ export const expenseVoucherService = {
     month?: string,
     categoryId?: string,
     params?: PageParams,
-  ): Promise<SpringPage<ApiExpenseVoucherReportItem>> {
-    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucherReportItem>>>("/api/v1/expense-vouchers/report-detail", {
-      params: { month, categoryId, ...toPageParams(params) },
+  ): Promise<SpringPage<ApiExpenseVoucher>> {
+    const res = await api.get<ApiEnvelope<SpringPage<ApiExpenseVoucher>>>(
+      "/api/v1/expense-vouchers/report-detail",
+      { params: { month, categoryId, ...toPageParams(params) } },
+    );
+    return res.data.data;
+  },
+
+  /** Stat-card snapshot for a period. `from` inclusive, `to` exclusive, both `yyyy-MM-dd`. See `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`. */
+  async summary(from: string, to: string): Promise<ExpenseVoucherSummary> {
+    const res = await api.get<ApiEnvelope<ExpenseVoucherSummary>>("/api/v1/expense-vouchers/summary", {
+      params: { from, to },
     });
     return res.data.data;
   },

@@ -12,8 +12,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -23,7 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier, SupplierRequest } from "@/types"
 
@@ -63,7 +63,6 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
   const [keyword, setKeyword] = useState("")
   const [page, setPage] = useState(0)
   const [suppliers, setSuppliers] = useState<ApiSupplier[]>([])
-  const [totalElements, setTotalElements] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -110,7 +109,6 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
         sort: "supplierName,asc",
       })
       setSuppliers(result.content)
-      setTotalElements(result.totalElements)
       setTotalPages(result.totalPages)
     } catch (e) {
       setError(getApiErrorMessage(e, "Không tải được danh sách nhà cung cấp. Vui lòng thử lại."))
@@ -219,10 +217,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
-        <Badge variant="secondary">{totalElements}</Badge>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -274,7 +269,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>
                     <TableCell>{s.email ?? "—"}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground">{s.address ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(s.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(s.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                         Sửa
@@ -301,19 +296,11 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Trang {page + 1} / {totalPages}
-          </span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

@@ -1,15 +1,26 @@
 import type {
+  AccountStatus,
   ApiEnvelope,
   CreateStaffAccountRequest,
+  SpringPage,
   StaffAccount,
+  StaffRole,
   UpdateAccountStatusRequest,
   UpdateStaffAccountRequest,
 } from "@/types";
 import api from "./api";
 
+export interface ListStaffAccountsParams {
+  status?: AccountStatus;
+  role?: StaffRole;
+  search?: string;
+  page?: number;
+  size?: number;
+}
+
 export const adminAccountService = {
-  async list(): Promise<StaffAccount[]> {
-    const res = await api.get<ApiEnvelope<StaffAccount[]>>("/api/v1/admin/accounts");
+  async list(params: ListStaffAccountsParams = {}): Promise<SpringPage<StaffAccount>> {
+    const res = await api.get<ApiEnvelope<SpringPage<StaffAccount>>>("/api/v1/admin/accounts", { params });
     return res.data.data;
   },
 

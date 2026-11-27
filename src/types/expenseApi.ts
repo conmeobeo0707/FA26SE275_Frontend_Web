@@ -1,3 +1,5 @@
+import type { ApiActorSummary } from "./common";
+
 export const ExpenseCategoryType = {
   Salary: "SALARY",
   Rent: "RENT",
@@ -36,13 +38,8 @@ export interface ApiExpenseVoucher {
   amount: number;
   reason?: string;
   status: ApiExpenseVoucherStatus;
-  createdBy: string;
+  createdBy: ApiActorSummary;
   createdAt: string;
-}
-
-export interface ApiExpenseVoucherReportItem {
-  response: ApiExpenseVoucher;
-  staffName: string | null;
 }
 
 export interface CreateExpenseVoucherRequest {
@@ -75,4 +72,12 @@ export interface ExpenseReport {
   totalAmount: number;
   totalVouchers: number;
   categories: ExpenseCategorySummary[];
+}
+
+/** `GET /api/v1/expense-vouchers/summary` — snapshot for the period's stat cards. See `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`. */
+export interface ExpenseVoucherSummary {
+  totalAmount: number;
+  voucherCount: number;
+  cancelledCount: number;
+  averagePerVoucher: number;
 }

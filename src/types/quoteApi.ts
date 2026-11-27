@@ -17,8 +17,7 @@ export interface ApiRequestQuoteSummary {
   contactName: string | null;
   status: ApiRequestQuoteStatus;
   itemCount: number;
-  handledBy: string | null;
-  handledByName: string | null;
+  handledBy: ApiActorSummary | null;
   createdAt: string;
 }
 
@@ -54,4 +53,12 @@ export interface MarkOrderedRequest {
 /** `PATCH /api/v1/staff/request-quotes/{id}/reject` — `reason` is required, max 500 chars. */
 export interface RejectRequestQuoteRequest {
   reason: string;
+}
+
+/** `GET /api/v1/staff/request-quotes/summary` — no time filter; `handledByMe` ignores status, `CANCELLED` excluded. */
+export interface ApiRequestQuoteStaffSummary {
+  totalRequests: number;
+  waitingClaim: number;
+  handledByMe: number;
+  ordered: number;
 }

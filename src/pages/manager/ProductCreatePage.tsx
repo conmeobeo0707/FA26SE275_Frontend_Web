@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, ImagePlus, Plus } from "lucide-react"
+import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { PRODUCT_STATUS_LABEL } from "@/lib/productStatus"
 import { getApiErrorMessage } from "@/lib/apiError"
@@ -12,6 +12,7 @@ import { ApiProductStatus } from "@/types"
 import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertRequest } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -66,8 +67,6 @@ const EMPTY_FORM: ProductFormState = {
   imgUrl: "",
 }
 
-const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
-
 export default function ProductCreatePage() {
   const { productId } = useParams<{ productId: string }>()
   return <ProductForm key={productId ?? "create"} productId={productId} />
@@ -77,7 +76,7 @@ function ProductForm({ productId }: { productId?: string }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const isEditMode = Boolean(productId)
-  const imageInputRef = useRef<HTMLInputElement>(null)
+  const [imageUpload, setImageUpload] = useState<UploadedFile | null>(null)
   const [categories, setCategories] = useState<ApiProductCategory[]>([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [isLoadingProduct, setIsLoadingProduct] = useState(Boolean(productId))
@@ -170,14 +169,23 @@ function ProductForm({ productId }: { productId?: string }) {
     if (!file || isUploadingImage || isSaving) return
     setIsUploadingImage(true)
     setError(null)
+    setImageUpload({ id: uploadId, file, progress: 0, status: "uploading" })
     try {
-      const media = await mediaService.uploadImage(file)
+      const media = await mediaService.uploadImage(file, (percent) => {
+        setImageUpload((current) => (current?.id === uploadId ? { ...current, progress: percent } : current))
+      })
+      setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "completed", progress: 100 } : current))
       setForm((currentForm) => ({ ...currentForm, imgUrl: media.url }))
     } catch (error) {
       setError(getApiErrorMessage(error, "Không thể tải ảnh lên. Vui lòng thử lại."))
     } finally {
       setIsUploadingImage(false)
     }
+  }
+
+  function handleImageRemove() {
+    setImageUpload(null)
+    setForm((currentForm) => ({ ...currentForm, imgUrl: "" }))
   }
 
   function buildComboItems(): ComboItemRequest[] {
@@ -309,7 +317,7 @@ function ProductForm({ productId }: { productId?: string }) {
           <CardContent className="grid gap-6 p-5 sm:p-6">
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-            <section className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
+            <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
                 <Label>Ảnh sản phẩm</Label>
                 <div className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
@@ -319,8 +327,15 @@ function ProductForm({ productId }: { productId?: string }) {
                       <ImagePlus className="mr-2 size-4" />{isUploadingImage ? "Đang tải ảnh…" : "Chọn ảnh"}
                     </Button>
                   </div>
-                  <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-                </div>
+                )}
+                <FileUploadCard
+                  multiple={false}
+                  title="Ảnh sản phẩm"
+                  description="Tải lên ảnh đại diện cho sản phẩm"
+                  files={imageUpload ? [imageUpload] : []}
+                  onFilesChange={handleImageFilesChange}
+                  onFileRemove={handleImageRemove}
+                />
               </div>
 
               <div className="grid content-start gap-4 sm:grid-cols-2">

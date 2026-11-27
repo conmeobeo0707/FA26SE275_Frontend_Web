@@ -7,7 +7,7 @@ export function Logo({ className }: { className?: string }) {
       <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg">
         <img src={logo} alt="Logo CrumbTrail" className="h-full w-full object-cover" />
       </span>
-      <span className="text-lg tracking-tight">Baker AI</span>
+      <span className="text-lg tracking-tight">CrumbTrail</span>
     </div>
   );
 }

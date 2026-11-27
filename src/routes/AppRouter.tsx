@@ -21,6 +21,7 @@ import CustomerNotice from "@/pages/errors/CustomerNotice";
 
 import Dashboard from "@/pages/dashboard/Dashboard";
 import Settings from "@/pages/dashboard/Settings";
+import Notifications from "@/pages/dashboard/Notifications";
 import Profile from "@/pages/profile/Profile";
 import EditProfile from "@/pages/profile/EditProfile";
 
@@ -31,9 +32,10 @@ import Support from "@/pages/support/Support";
 
 import UserManagement from "@/pages/admin/UserManagementPage";
 import StaffManagement from "@/pages/admin/StaffManagementPage";
-import StoreManagement from "@/pages/admin/StoreManagement";
 import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
+import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
+import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCreatePage from "@/pages/manager/ProductCreatePage";
@@ -45,10 +47,11 @@ import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
 import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
 import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
+import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
-import RequestQuotes from "@/pages/shared/RequestQuotesPage";
-import ReceiptVouchers from "@/pages/shared/ReceiptVoucherPage";
+import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
+import ReceiptVouchers from "@/pages/receiptVouchers/ReceiptVoucherPage";
 import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
 import InventoryCheck from "@/pages/staff/InventoryCheckPage";
@@ -63,7 +66,7 @@ import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
 import CommentManagement from "@/pages/bakerstaff/CommentManagement";
 import RatingOverview from "@/pages/bakerstaff/RatingOverview";
 import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
-import FinancialReportPage from "@/pages/manager/FinancialReportPage";
+import IngredientCatalogPage from "@/pages/bakerstaff/IngredientCatalogPage";
 
 function DashboardRedirect() {
   const { user } = useAuth();
@@ -110,6 +113,7 @@ export function AppRouter() {
           <Route path={ROUTES.profile} element={<Profile />} />
           <Route path={ROUTES.editProfile} element={<EditProfile />} />
           <Route path={ROUTES.settings} element={<Settings />} />
+          <Route path={ROUTES.notifications} element={<Notifications />} />
 
           <Route path={ROUTES.reports} element={<Reports />} />
           <Route path={ROUTES.support} element={<Support />} />
@@ -117,11 +121,12 @@ export function AppRouter() {
           {/* Admin only */}
           <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
             <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
-            <Route path={ROUTES.ADMIN.users} element={<UserManagement />} />
+            <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
-            <Route path={ROUTES.ADMIN.stores} element={<StoreManagement />} />
             <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
+            <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
+            <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
           </Route>
 
           {/* Manager only */}
@@ -172,6 +177,7 @@ export function AppRouter() {
             <Route path={ROUTES.BAKERSTAFF.aiVideo} element={<AIVideoGeneration />} />
             <Route path={ROUTES.BAKERSTAFF.comments} element={<CommentManagement />} />
             <Route path={ROUTES.BAKERSTAFF.ratings} element={<RatingOverview />} />
+            <Route path={ROUTES.BAKERSTAFF.ingredientCatalog} element={<IngredientCatalogPage />} />
           </Route>
         </Route>
       </Route>

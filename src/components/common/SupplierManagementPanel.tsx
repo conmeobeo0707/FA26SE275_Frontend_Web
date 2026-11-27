@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -30,7 +31,7 @@ import {
 } from "@/components/ui/table";
 import { supplierApiService } from "@/services/supplierApiService";
 import { supplierPaymentService } from "@/services/supplierPaymentService";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type {
   ApiStockInNote,
   ApiSupplier,
@@ -338,7 +339,7 @@ export function SupplierManagementPanel({
                     <TableCell>{supplier.phoneNumber ?? "—"}</TableCell>
                     <TableCell>{supplier.email ?? "—"}</TableCell>
                     <TableCell>{supplier.address ?? "—"}</TableCell>
-                    <TableCell>{formatDate(supplier.createdAt)}</TableCell>
+                    <TableCell>{formatDateTime(supplier.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <Button
@@ -380,29 +381,11 @@ export function SupplierManagementPanel({
           </Table>
         </CardContent>
       </Card>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">
-            Trang {page + 1}/{totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
-      )}
+      <DataPagination
+        page={page + 1}
+        totalPages={totalPages}
+        onPageChange={(p) => setPage(p - 1)}
+      />
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>

@@ -17,8 +17,10 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.profile]: "Hồ sơ",
   [ROUTES.editProfile]: "Chỉnh sửa hồ sơ",
   [ROUTES.settings]: "Cài đặt",
+  [ROUTES.notifications]: "Thông báo",
   [ROUTES.reports]: "Báo cáo",
   [ROUTES.support]: "Hỗ trợ",
+  [ROUTES.BAKERSTAFF.recipeCreate]: "Tạo công thức",
 };
 
 // Single source of truth for breadcrumb labels: reuse the exact Vietnamese
@@ -32,6 +34,10 @@ Object.assign(PATH_LABELS, EXTRA_PATH_LABELS);
 // First path segment for every role-prefixed route (see ROUTES.ADMIN/MANAGER/STAFF/BAKERSTAFF
 // in config/routes.ts) — dropped from the breadcrumb, it's just a URL namespace, not a page.
 const ROLE_SEGMENTS = new Set(["admin", "manager", "staff", "bakerstaff"]);
+
+// URL namespace segments that aren't pages themselves (no PATH_LABELS entry, nothing
+// to link to) — dropped from the breadcrumb wherever they appear, not just at index 0.
+const NON_PAGE_SEGMENTS = new Set(["recommendations"]);
 
 function toLabel(segment: string) {
   if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Chi tiết";
@@ -57,7 +63,8 @@ export function Breadcrumbs() {
   // for styling/lookup even though its array index isn't segments.length - 1.
   const visibleIndexes = segments
     .map((_, index) => index)
-    .filter((index) => !(index === 0 && ROLE_SEGMENTS.has(segments[0])));
+    .filter((index) => !(index === 0 && ROLE_SEGMENTS.has(segments[0])))
+    .filter((index) => !NON_PAGE_SEGMENTS.has(segments[index]));
   const lastVisibleIndex = visibleIndexes[visibleIndexes.length - 1];
 
   return (
@@ -65,9 +72,7 @@ export function Breadcrumbs() {
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to={dashboardPath} className="text-base font-medium">
-              Bảng điều khiển
-            </Link>
+            <Link to={dashboardPath}>Bảng điều khiển</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {!isDashboardPage &&
@@ -77,9 +82,10 @@ export function Breadcrumbs() {
             // segment) so the link target still points at the real URL.
             const path = "/" + segments.slice(0, index + 1).join("/");
             const isLast = index === lastVisibleIndex;
-            // Only the last segment is looked up by full path (e.g. "Đơn hàng" for
-            // /staff/orders); falls back to a plain capitalized slug otherwise.
-            const label = (isLast && PATH_LABELS[path]) || toLabel(segment);
+            // Looked up by full path first (e.g. "Đơn hàng" for /staff/orders,
+            // whether it's the last crumb or an intermediate one); falls back to
+            // a plain capitalized slug only when no known route matches.
+            const label = PATH_LABELS[path] || toLabel(segment);
             return (
               <span key={path} className="flex items-center gap-1.5 sm:gap-2.5">
                 <BreadcrumbSeparator />

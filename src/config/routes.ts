@@ -21,6 +21,7 @@ export const ROUTES = {
   profile: "/profile",
   editProfile: "/profile/edit",
   settings: "/settings",
+  notifications: "/notifications",
 
   // Feature (shared across roles)
   recipes: "/recipes",
@@ -32,11 +33,12 @@ export const ROUTES = {
   // Admin
   ADMIN: {
     dashboard: "/admin/dashboard",
-    users: "/admin/users",
+    customers: "/admin/customers",
     staff: "/admin/staff",
-    stores: "/admin/stores",
     reports: "/admin/reports",
     moderation: "/admin/moderation",
+    recommendationKnowledge: "/admin/recommendations/knowledge",
+    recommendationTraining: "/admin/recommendations/train",
   },
 
   // Manager (was Store)
@@ -90,6 +92,7 @@ export const ROUTES = {
     aiVideo: "/bakerstaff/ai-video",
     comments: "/bakerstaff/comments",
     ratings: "/bakerstaff/ratings",
+    ingredientCatalog: "/bakerstaff/ingredient-catalog",
   },
 } as const;
 

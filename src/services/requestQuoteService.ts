@@ -1,6 +1,7 @@
 import type {
   ApiEnvelope,
   ApiRequestQuote,
+  ApiRequestQuoteStaffSummary,
   ApiRequestQuoteStatus,
   ApiRequestQuoteSummary,
   MarkOrderedRequest,
@@ -24,6 +25,11 @@ export const requestQuoteService = {
     const res = await api.get<ApiEnvelope<SpringPage<ApiRequestQuoteSummary>>>("/api/v1/staff/request-quotes", {
       params: { status, ...toPageParams({ page: 0, size: 20, ...pageParams }) },
     });
+    return res.data.data;
+  },
+
+  async summary(): Promise<ApiRequestQuoteStaffSummary> {
+    const res = await api.get<ApiEnvelope<ApiRequestQuoteStaffSummary>>("/api/v1/staff/request-quotes/summary");
     return res.data.data;
   },
 

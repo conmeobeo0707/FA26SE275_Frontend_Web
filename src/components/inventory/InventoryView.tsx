@@ -26,7 +26,7 @@ import { ROUTES } from "@/config/routes"
 import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
 import type { ApiProductStatus, ApiStockLot } from "@/types"
@@ -292,7 +292,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                     <TableCell>
                       <Badge className={STATUS_TONE_CLASS[PRODUCT_STATUS_TONE[item.productStatus]]}>{PRODUCT_STATUS_LABEL[item.productStatus]}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(item.lastUpdated)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(item.lastUpdated)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

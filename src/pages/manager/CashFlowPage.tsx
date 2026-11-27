@@ -8,7 +8,7 @@ import { BarChartSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-pa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate, formatVND } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
 import { CHART_HEX, STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -203,7 +203,7 @@ export default function CashFlowPage() {
               <TableBody>
                 {transactions.map((t) => (
                   <TableRow key={t.id}>
-                    <TableCell className="text-muted-foreground">{formatDate(t.date)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(t.date)}</TableCell>
                     <TableCell>
                       <Badge
                         className={
