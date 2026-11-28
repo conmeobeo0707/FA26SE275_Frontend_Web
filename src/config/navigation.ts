@@ -24,6 +24,9 @@ import {
   Layers,
   History,
   ChartNoAxesCombined,
+  BrainCircuit,
+  GraduationCap,
+  Carrot,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";

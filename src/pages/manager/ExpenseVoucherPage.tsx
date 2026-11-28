@@ -56,7 +56,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
-import type { ApiEnvelope, ApiErrorBody, ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
+import type { ApiErrorBody, ApiExpenseCategory, ApiExpenseVoucher, ExpenseCategoryType } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import type { AxiosError } from "axios"
 

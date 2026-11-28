@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Plus } from "lucide-react"
@@ -163,10 +163,10 @@ function ProductForm({ productId }: { productId?: string }) {
     product.status !== ApiProductStatus.Discontinue || form.comboComponents.some((component) => component.productId === product.productId)
   ))
 
-  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
+  async function handleImageFilesChange(selectedFiles: File[]) {
+    const file = selectedFiles[0]
     if (!file || isUploadingImage || isSaving) return
+    const uploadId = `${file.name}-${Date.now()}`
     setIsUploadingImage(true)
     setError(null)
     setImageUpload({ id: uploadId, file, progress: 0, status: "uploading" })
@@ -177,6 +177,7 @@ function ProductForm({ productId }: { productId?: string }) {
       setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "completed", progress: 100 } : current))
       setForm((currentForm) => ({ ...currentForm, imgUrl: media.url }))
     } catch (error) {
+      setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "error", errorMessage: "Tải ảnh lên thất bại" } : current))
       setError(getApiErrorMessage(error, "Không thể tải ảnh lên. Vui lòng thử lại."))
     } finally {
       setIsUploadingImage(false)
@@ -319,15 +320,6 @@ function ProductForm({ productId }: { productId?: string }) {
 
             <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
-                <Label>Ảnh sản phẩm</Label>
-                <div className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
-                  <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Product preview" className="size-full object-cover" />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button type="button" size="sm" variant="secondary" disabled={isUploadingImage || isSaving} onClick={() => imageInputRef.current?.click()}>
-                      <ImagePlus className="mr-2 size-4" />{isUploadingImage ? "Đang tải ảnh…" : "Chọn ảnh"}
-                    </Button>
-                  </div>
-                )}
                 <FileUploadCard
                   multiple={false}
                   title="Ảnh sản phẩm"

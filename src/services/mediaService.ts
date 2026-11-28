@@ -47,12 +47,8 @@ export const mediaService = {
    * now (`MediaController.uploadImages`); sending the old single `file` part fails with a 400 (missing `files`). */
   async uploadImage(file: File, onProgress?: OnUploadProgress): Promise<Media> {
     const [media] = await mediaService.uploadImages([file], onProgress);
-    if (!media) throw new Error("Image upload returned no media");
+    if (!media?.url) throw new Error("Image upload returned no URL.");
     return media;
-  async uploadImage(file: File): Promise<Media> {
-    const [image] = await mediaService.uploadImages([file]);
-    if (!image?.url) throw new Error("Image upload returned no URL.");
-    return image;
   },
 
   async uploadVideo(file: File, onProgress?: OnUploadProgress): Promise<Media> {

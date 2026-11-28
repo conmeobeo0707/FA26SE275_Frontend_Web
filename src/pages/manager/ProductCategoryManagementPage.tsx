@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
-import { formatDate } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type { ApiProductCategory, ProductCategoryRequest } from "@/types";
 
 export default function ProductCategoryManagementPage() {
