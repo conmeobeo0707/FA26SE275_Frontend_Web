@@ -49,6 +49,16 @@ export const stocktakeService = {
     return res.data.data;
   },
 
+  async approve(noteId: string): Promise<ApiStocktakeDetail> {
+    const res = await api.post<ApiEnvelope<ApiStocktakeDetail>>(`/api/warehouse/stocktakes/${noteId}/approve`);
+    return res.data.data;
+  },
+
+  async returnForCorrection(noteId: string, reason: string): Promise<ApiStocktakeDetail> {
+    const res = await api.post<ApiEnvelope<ApiStocktakeDetail>>(`/api/warehouse/stocktakes/${noteId}/return`, { reason });
+    return res.data.data;
+  },
+
   // Note: unlike create/submitCounts/complete, cancel returns the bare note, not the detail response.
   async cancel(noteId: string): Promise<ApiStocktakeNote> {
     const res = await api.post<ApiEnvelope<ApiStocktakeNote>>(`/api/warehouse/stocktakes/${noteId}/cancel`);

@@ -1,7 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
+import { PRODUCT_STATUS_LABEL } from "@/lib/productStatus"
+import { getApiErrorMessage } from "@/lib/apiError"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -45,7 +48,6 @@ interface ProductFormState {
   comboComponents: ComboComponentDraft[]
   units: ProductUnitDraft[]
   description: string
-  active: boolean
   imgUrl: string
 }
 
@@ -62,25 +64,27 @@ const EMPTY_FORM: ProductFormState = {
   comboComponents: [],
   units: [{ unitName: "kg", conversionFactor: "1", base: true, sellingPrice: "", sale: true, weightGram: "" }],
   description: "",
-  active: true,
   imgUrl: "",
 }
 
 export default function ProductCreatePage() {
-  const navigate = useNavigate()
   const { productId } = useParams<{ productId: string }>()
+  return <ProductForm key={productId ?? "create"} productId={productId} />
+}
+
+function ProductForm({ productId }: { productId?: string }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const isEditMode = Boolean(productId)
   const [imageUpload, setImageUpload] = useState<UploadedFile | null>(null)
   const [categories, setCategories] = useState<ApiProductCategory[]>([])
-  const [availableProducts, setAvailableProducts] = useState<ApiProduct[]>([])
-  const [hasLoadedProducts, setHasLoadedProducts] = useState(false)
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [isLoadingProduct, setIsLoadingProduct] = useState(Boolean(productId))
-  const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
-  const [loadedProductStatus, setLoadedProductStatus] = useState<ApiProductStatus | null>(null)
-  const [createdProductId, setCreatedProductId] = useState<string | null>(null)
+  const [loadedProduct, setLoadedProduct] = useState<ApiProduct | null>(null)
+  const [productLoadError, setProductLoadError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -89,10 +93,12 @@ export default function ProductCreatePage() {
       .then((categoryList) => {
         if (!isMounted) return
         setCategories(categoryList)
-        setForm((currentForm) => ({
-          ...currentForm,
-          categoryId: currentForm.categoryId || categoryList[0]?.productCategoryId || "",
-        }))
+        if (!isEditMode) {
+          setForm((currentForm) => ({
+            ...currentForm,
+            categoryId: currentForm.categoryId || categoryList[0]?.productCategoryId || "",
+          }))
+        }
       })
       .catch(() => {
         if (isMounted) setError("Không thể tải danh mục sản phẩm. Vui lòng thử lại.")
@@ -101,17 +107,18 @@ export default function ProductCreatePage() {
         if (isMounted) setIsLoadingCategories(false)
       })
     return () => { isMounted = false }
-  }, [])
+  }, [isEditMode])
 
   useEffect(() => {
     if (!productId) return
     let isMounted = true
     setIsLoadingProduct(true)
+    setProductLoadError(null)
     productApiService.get(productId)
       .then(async (product) => {
         const comboItems = product.combo ? await productApiService.getComboItems(productId) : []
         if (!isMounted) return
-        setLoadedProductStatus(product.status)
+        setLoadedProduct(product)
         setForm({
           name: product.name,
           sku: product.sku,
@@ -123,7 +130,7 @@ export default function ProductCreatePage() {
           maxStock: product.maxStock == null ? "" : String(product.maxStock),
           combo: product.combo,
           comboComponents: comboItems.map((item) => ({ productId: item.productId, quantity: String(item.quantity) })),
-          units: product.units.map((unit) => ({
+          units: product.units.filter((unit) => unit.status === ApiProductStatus.Active).map((unit) => ({
             unitId: unit.unitId,
             status: unit.status,
             unitName: unit.unitName,
@@ -134,12 +141,11 @@ export default function ProductCreatePage() {
             weightGram: unit.weightGram == null ? "" : String(unit.weightGram),
           })),
           description: product.description ?? "",
-          active: product.status === ApiProductStatus.Active,
           imgUrl: product.imgUrl ?? "",
         })
       })
       .catch(() => {
-        if (isMounted) setError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
+        if (isMounted) setProductLoadError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
       })
       .finally(() => {
         if (isMounted) setIsLoadingProduct(false)
@@ -147,33 +153,21 @@ export default function ProductCreatePage() {
     return () => { isMounted = false }
   }, [productId])
 
-  useEffect(() => {
-    if (!form.combo || hasLoadedProducts) return
-    let isMounted = true
-    setIsLoadingProducts(true)
-    productApiService.listAll({ sort: "name,asc" })
-      .then((productList) => {
-        if (!isMounted) return
-        setAvailableProducts(productList.filter((product) => product.productId !== productId && (
-          product.status === ApiProductStatus.Active || form.comboComponents.some((component) => component.productId === product.productId)
-        )))
-      })
-      .catch(() => {
-        if (isMounted) setError("Không thể tải danh sách sản phẩm để cấu hình combo.")
-      })
-      .finally(() => {
-        if (isMounted) {
-          setHasLoadedProducts(true)
-          setIsLoadingProducts(false)
-        }
-      })
-    return () => { isMounted = false }
-  }, [form.combo, hasLoadedProducts])
+  const comboProducts = useQuery({
+    queryKey: ["manager-products", "combo-options"],
+    queryFn: () => productApiService.listAll({ sort: "name,asc" }),
+    enabled: form.combo,
+  })
+  const isLoadingProducts = comboProducts.isLoading
+  const availableProducts = (comboProducts.data ?? []).filter((product) => product.productId !== productId && (
+    product.status !== ApiProductStatus.Discontinue || form.comboComponents.some((component) => component.productId === product.productId)
+  ))
 
-  async function handleImageFilesChange(selectedFiles: File[]) {
-    const file = selectedFiles[0]
-    if (!file) return
-    const uploadId = `${file.name}-${Date.now()}`
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file || isUploadingImage || isSaving) return
+    setIsUploadingImage(true)
     setError(null)
     setImageUpload({ id: uploadId, file, progress: 0, status: "uploading" })
     try {
@@ -182,9 +176,10 @@ export default function ProductCreatePage() {
       })
       setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "completed", progress: 100 } : current))
       setForm((currentForm) => ({ ...currentForm, imgUrl: media.url }))
-    } catch {
-      setImageUpload((current) => (current?.id === uploadId ? { ...current, status: "error", errorMessage: "Tải ảnh lên thất bại" } : current))
-      setError("Không thể tải ảnh lên. Vui lòng thử lại.")
+    } catch (error) {
+      setError(getApiErrorMessage(error, "Không thể tải ảnh lên. Vui lòng thử lại."))
+    } finally {
+      setIsUploadingImage(false)
     }
   }
 
@@ -240,6 +235,7 @@ export default function ProductCreatePage() {
 
   async function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving || isUploadingImage) return
     setError(null)
 
     const validationMessage = validateForm()
@@ -248,15 +244,8 @@ export default function ProductCreatePage() {
       return
     }
 
-    const comboItems = form.combo ? buildComboItems() : []
     setIsSaving(true)
     try {
-      if (createdProductId) {
-        await productApiService.setComboItems(createdProductId, comboItems)
-        navigate(ROUTES.MANAGER.products, { replace: true })
-        return
-      }
-
       const payload: ProductUpsertRequest = {
         sku: form.sku.trim(),
         name: form.name.trim(),
@@ -267,13 +256,9 @@ export default function ProductCreatePage() {
         storageGuide: form.storageGuide.trim() || undefined,
         minStock: form.minStock === "" ? undefined : Number(form.minStock),
         maxStock: form.maxStock === "" ? undefined : Number(form.maxStock),
-        status: form.active
-          ? ApiProductStatus.Active
-          : loadedProductStatus === ApiProductStatus.Discontinue
-            ? ApiProductStatus.Discontinue
-            : ApiProductStatus.Inactive,
         brand: form.brand.trim() || undefined,
         combo: form.combo,
+        comboItems: form.combo ? buildComboItems() : undefined,
         units: form.units.map((unit) => ({
           unitId: unit.unitId,
           status: unit.status,
@@ -286,35 +271,29 @@ export default function ProductCreatePage() {
         })),
       }
 
-      if (isEditMode && productId) {
-        await productApiService.update(productId, payload)
-        if (form.combo) await productApiService.setComboItems(productId, comboItems)
-        navigate(ROUTES.MANAGER.products, { replace: true })
-        return
-      }
-
-      const createdProduct = await productApiService.create(payload)
-      if (form.combo) {
-        setCreatedProductId(createdProduct.productId)
-        try {
-          await productApiService.setComboItems(createdProduct.productId, comboItems)
-        } catch {
-          setError("Sản phẩm đã được tạo nhưng chưa lưu được thành phần combo. Hãy sửa danh sách thành phần rồi chọn Hoàn tất combo để thử lại.")
-          return
-        }
-      }
+      if (productId) await productApiService.update(productId, payload)
+      else await productApiService.create(payload)
+      void queryClient.invalidateQueries({ queryKey: ["manager-products"] })
       navigate(ROUTES.MANAGER.products, { replace: true })
-    } catch {
-      if (isEditMode) {
-        setError("Không thể cập nhật sản phẩm hoặc thành phần combo. Vui lòng kiểm tra lại thông tin và thử lại.")
-      } else if (createdProductId) {
-        setError("Sản phẩm đã được tạo nhưng chưa lưu được thành phần combo. Hãy sửa danh sách thành phần rồi chọn Hoàn tất combo để thử lại.")
-      } else {
-        setError("Không thể tạo sản phẩm. Vui lòng kiểm tra thông tin và thử lại.")
-      }
+    } catch (error) {
+      setError(getApiErrorMessage(error,
+        isEditMode ? "Không thể cập nhật sản phẩm. Vui lòng thử lại." : "Không thể tạo sản phẩm. Vui lòng thử lại.",
+      ))
     } finally {
       setIsSaving(false)
     }
+  }
+
+  if (productLoadError) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Cập nhật sản phẩm</h1>
+        <p role="alert" className="text-sm text-destructive">{productLoadError}</p>
+        <Button variant="outline" asChild>
+          <Link to={ROUTES.MANAGER.products}><ArrowLeft className="mr-2 size-4" />Quay lại danh sách</Link>
+        </Button>
+      </div>
+    )
   }
 
   if (isLoadingProduct) {
@@ -337,16 +316,16 @@ export default function ProductCreatePage() {
         <Card>
           <CardContent className="grid gap-6 p-5 sm:p-6">
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
-            {createdProductId && <p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm">Sản phẩm đã được tạo; lần gửi tiếp theo chỉ lưu thành phần combo, các thông tin sản phẩm khác không được cập nhật.</p>}
 
             <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
                 <Label>Ảnh sản phẩm</Label>
-                {!imageUpload && form.imgUrl && (
-                  <div className="flex items-center gap-3 rounded-lg border p-3">
-                    <img src={form.imgUrl} alt="Product preview" className="size-12 shrink-0 rounded-md object-cover" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Ảnh sản phẩm hiện tại</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={handleImageRemove}>Xóa</Button>
+                <div className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
+                  <img src={form.imgUrl || PLACEHOLDER_IMG} alt="Product preview" className="size-full object-cover" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Button type="button" size="sm" variant="secondary" disabled={isUploadingImage || isSaving} onClick={() => imageInputRef.current?.click()}>
+                      <ImagePlus className="mr-2 size-4" />{isUploadingImage ? "Đang tải ảnh…" : "Chọn ảnh"}
+                    </Button>
                   </div>
                 )}
                 <FileUploadCard
@@ -402,16 +381,18 @@ export default function ProductCreatePage() {
                   <Label htmlFor="create-product-storage-guide">Hướng dẫn bảo quản</Label>
                   <Textarea id="create-product-storage-guide" value={form.storageGuide} onChange={(event) => setForm((currentForm) => ({ ...currentForm, storageGuide: event.target.value }))} />
                 </div>
-                <div className="flex items-center justify-between sm:col-span-2">
-                  <Label htmlFor="create-product-active">Đang kinh doanh</Label>
-                  <Switch id="create-product-active" checked={form.active} onCheckedChange={(active) => setForm((currentForm) => ({ ...currentForm, active }))} />
-                </div>
+                {loadedProduct && (
+                  <div className="grid gap-2 sm:col-span-2">
+                    <p className="text-sm font-medium">Trạng thái bán</p>
+                    <p className="text-sm">{PRODUCT_STATUS_LABEL[loadedProduct.status]}</p>
+                  </div>
+                )}
                 <div className="flex items-center justify-between rounded-md border px-3 sm:col-span-2">
                   <div className="py-2">
                     <Label htmlFor="create-product-combo">Sản phẩm combo</Label>
                     <p className="text-xs text-muted-foreground">Combo có tồn kho tính từ các sản phẩm thành phần.</p>
                   </div>
-                  <Switch id="create-product-combo" checked={form.combo} disabled={Boolean(createdProductId) || (isEditMode && form.combo)} onCheckedChange={(combo) => setForm((currentForm) => ({
+                  <Switch id="create-product-combo" checked={form.combo} disabled={isEditMode && form.combo} onCheckedChange={(combo) => setForm((currentForm) => ({
                     ...currentForm,
                     combo,
                     comboComponents: combo && currentForm.comboComponents.length === 0 ? [{ productId: "", quantity: "1" }] : currentForm.comboComponents,
@@ -433,7 +414,13 @@ export default function ProductCreatePage() {
                   }))}><Plus className="mr-2 size-4" />Thêm thành phần</Button>
                 </div>
                 {isLoadingProducts && <p className="text-sm text-muted-foreground">Đang tải sản phẩm...</p>}
-                {!isLoadingProducts && availableProducts.length === 0 && <p className="text-sm text-destructive">Chưa có sản phẩm đang kinh doanh để chọn làm thành phần combo.</p>}
+                {comboProducts.isError && (
+                  <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                    Không thể tải danh sách sản phẩm để cấu hình combo.
+                    <Button type="button" variant="outline" size="sm" onClick={() => void comboProducts.refetch()}>Thử lại</Button>
+                  </div>
+                )}
+                {!comboProducts.isError && !isLoadingProducts && availableProducts.length === 0 && <p className="text-sm text-destructive">Chưa có sản phẩm phù hợp để chọn làm thành phần combo.</p>}
                 <div className="grid gap-3">
                   {form.comboComponents.map((component, index) => {
                     const selectableProducts = availableProducts.filter((product) =>
@@ -538,13 +525,13 @@ export default function ProductCreatePage() {
             </section>
 
             <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              <span>Số lượng tồn và giá vốn được ghi nhận qua phiếu nhập kho.</span>
+              <span>{loadedProduct ? <>Tồn kho hiện tại: {loadedProduct.stockQuantity} {loadedProduct.units.find((unit) => unit.base && unit.status === ApiProductStatus.Active)?.unitName}</> : "Số lượng tồn và giá vốn được ghi nhận qua phiếu nhập kho."}</span>
               <span>Ngưỡng tồn tính theo đơn vị cơ sở.</span>
             </div>
             <div className="flex flex-col-reverse justify-end gap-2 border-t pt-5 sm:flex-row">
               <Button type="button" variant="outline" asChild><Link to={ROUTES.MANAGER.products}>Hủy</Link></Button>
-              <Button type="submit" disabled={isSaving || isLoadingCategories || categories.length === 0 || (form.combo && (isLoadingProducts || availableProducts.length === 0))}>
-                {isSaving ? "Đang lưu…" : createdProductId ? "Hoàn tất combo" : isEditMode ? "Lưu thay đổi" : "Tạo sản phẩm"}
+              <Button type="submit" disabled={isSaving || isUploadingImage || isLoadingCategories || categories.length === 0 || (form.combo && (isLoadingProducts || availableProducts.length === 0))}>
+                {isSaving ? "Đang lưu…" : isEditMode ? "Lưu thay đổi" : "Tạo sản phẩm"}
               </Button>
             </div>
           </CardContent>

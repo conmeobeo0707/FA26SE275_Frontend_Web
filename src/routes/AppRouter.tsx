@@ -134,6 +134,7 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
             <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
+            <Route path={ROUTES.MANAGER.productEditPattern} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
