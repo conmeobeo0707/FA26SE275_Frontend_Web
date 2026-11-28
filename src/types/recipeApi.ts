@@ -86,12 +86,12 @@ export interface RecipeIngredientLink {
 
 /** `ApiRecipe.ingredients[]` — BE `RecipeIngredientItemResponse`. `id` is the `RecipeIngredient` row id
  * (send it as `recipeIngredientId` to the standalone step endpoints — Luồng A); `ingredientId` is the
- * catalog id (send it as `ingredientId` in `POST`/`PUT /recipes` — Luồng B). The display name is `name`,
- * not `ingredientName`. */
+ * catalog id (send it as `ingredientId` in `POST`/`PUT /recipes` — Luồng B). The display name is
+ * `ingredientName` (catalog name, or `rawName` when the row has no catalog entry). */
 export interface RecipeIngredientItem {
   id: string;
   ingredientId: string;
-  name: string;
+  ingredientName: string;
   rawName?: string;
   note?: string;
   unit: string;
@@ -99,11 +99,11 @@ export interface RecipeIngredientItem {
 }
 
 /** `ApiRecipe.tools[]` — BE `RecipeToolItemResponse`. `id` = `RecipeTool` row id (→ `recipeToolId`, Luồng A);
- * `toolId` = catalog id (→ `toolId` in `POST`/`PUT /recipes`, Luồng B). Display name is `name`. */
+ * `toolId` = catalog id (→ `toolId` in `POST`/`PUT /recipes`, Luồng B). Display name is `toolName`. */
 export interface RecipeToolItem {
   id: string;
   toolId: string;
-  name: string;
+  toolName: string;
   rawName?: string;
   note?: string;
   quantity: number;

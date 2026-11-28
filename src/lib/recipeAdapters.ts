@@ -36,7 +36,7 @@ export function mapApiRecipeToCard(recipe: ApiRecipe, categoryName?: string): Re
     status: recipe.recipeStatus === "PUBLISHED" ? "published" : "draft",
     durationMinutes: (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0),
     ingredients: recipe.ingredients.map((ingredient) =>
-      [ingredient.quantity, ingredient.unit, ingredient.name || ingredient.rawName].filter(Boolean).join(" "),
+      [ingredient.quantity, ingredient.unit, ingredient.ingredientName || ingredient.rawName].filter(Boolean).join(" "),
     ),
     steps: recipe.steps
       .slice()

@@ -28,7 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { CatalogPicker, type CatalogOption } from "@/components/bakerstaff/CatalogPicker"
 import { ROUTES } from "@/config/routes"
-import { getApiErrorMessage, getDuplicateNameErrorMessage } from "@/lib/apiError"
+import { getDuplicateNameErrorMessage, getRecipeErrorMessage } from "@/lib/apiError"
 import { ingredientService } from "@/services/ingredientService"
 import { mediaService } from "@/services/mediaService"
 import { recipeApiService } from "@/services/recipeApiService"
@@ -396,11 +396,11 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     cookTime: recipe.cookTimeMinutes ?? 0,
     servings: recipe.servings ?? 1,
     // `ApiRecipe.ingredients[]` is `RecipeIngredientItem`: `id` is the recipe-row id (Luồng A only) —
-    // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `name`.
+    // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `ingredientName`.
     ingredients: recipe.ingredients.map((ingredient) => ({
       localId: generateId(),
       ingredientId: ingredient.ingredientId,
-      name: ingredient.name || ingredient.rawName || "",
+      name: ingredient.ingredientName || ingredient.rawName || "",
       unit: ingredient.unit ?? "",
       quantity: ingredient.quantity ?? 0,
       note: ingredient.note ?? "",
@@ -408,7 +408,7 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     tools: recipe.tools.map((tool) => ({
       localId: generateId(),
       toolId: tool.toolId,
-      name: tool.name || tool.rawName || "",
+      name: tool.toolName || tool.rawName || "",
       quantity: tool.quantity ?? 1,
       note: tool.note ?? "",
     })),
@@ -494,9 +494,9 @@ function ingredientUsageAcrossSteps(ingredientId: string, steps: RecipeStep[]): 
  * The backend requires (`RecipeStepResourceHelper.validateEmbeddedRecipe`), whenever a recipe has
  * at least one step: for every recipe-level ingredient, the quantities assigned to it across all
  * steps must sum to EXACTLY the recipe's quantity for that ingredient; and no single step's tool
- * quantity may exceed the recipe's quantity for that tool. Violating this currently comes back as
- * an opaque 500 (the backend's catch-all exception handler mishandles its own 400s), so this must
- * be caught client-side before submitting rather than left for the server to reject.
+ * quantity may exceed the recipe's quantity for that tool. The BE rejects violations with a 400
+ * (`STEP_QUANTITY_MISMATCH` / `STEP_QUANTITY_EXCEEDS_RECIPE`), and it does so for drafts too — so this
+ * is checked client-side first to give a clearer message before submitting.
  */
 function findAllocationError(form: RecipeFormData): string | null {
   // BE `RecipeServiceImpl.requireUnit` rejects any recipe-level ingredient without a unit.
@@ -779,9 +779,11 @@ export default function RecipeEditorPage() {
       setIsDirty(false)
       navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
     } catch (err) {
-      // BE validation errors (e.g. "unit is required…", "…exceeds the recipe quantity…") come back as
-      // a 400 with a specific `message` — surface it instead of a generic failure.
-      setSaveError(getApiErrorMessage(err, "Không thể lưu công thức. Vui lòng thử lại.", { 500: "Không thể lưu công thức. Vui lòng thử lại." }))
+      // BE validation errors come back as a 400 with a `code` (+ ids/quantities in `data`) and an English
+      // `message` meant for logs — map the code to Vietnamese, naming the row from the form where possible.
+      const itemName = (itemId: string) =>
+        form.ingredients.find((row) => row.ingredientId === itemId)?.name || form.tools.find((row) => row.toolId === itemId)?.name
+      setSaveError(getRecipeErrorMessage(err, "Không thể lưu công thức. Vui lòng thử lại.", { itemName }))
     } finally {
       setIsSaving(false)
     }

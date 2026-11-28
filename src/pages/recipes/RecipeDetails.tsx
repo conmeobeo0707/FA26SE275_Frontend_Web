@@ -187,7 +187,7 @@ export default function RecipeDetails() {
               <ul className="grid list-disc gap-1.5 pl-4 text-sm sm:grid-cols-2">
                 {recipe.ingredients.map((ingredient) => (
                   <li key={ingredient.id}>
-                    {ingredient.quantity} {ingredient.unit} {ingredient.name || ingredient.rawName}
+                    {ingredient.quantity} {ingredient.unit} {ingredient.ingredientName || ingredient.rawName}
                     {ingredient.note && <span className="text-muted-foreground"> ({ingredient.note})</span>}
                   </li>
                 ))}
