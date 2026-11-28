@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Clock, Heart, PlayCircle, Star, Users, VideoOff } from "lucide-react"
+import { ArrowLeft, Clock, Eye, Heart, PlayCircle, Star, Trash2, Users, VideoOff } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -25,10 +25,14 @@ import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { fetchAllPages } from "@/services/pageParams"
-import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
+import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
+import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatDateTime } from "@/lib/format"
+import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
+import { hasUnmatchedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeDifficulty, ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
+import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
 // numbers. recipeRatingService only exposes raw per-user scores, so every rating is still fetched
@@ -68,18 +72,25 @@ export default function RecipeDetailPage() {
   const [repliesByParentId, setRepliesByParentId] = useState<Record<string, ApiRecipeComment[]>>({})
   const [ratings, setRatings] = useState<ApiRecipeRating[]>([])
   const [error, setError] = useState<string | null>(null)
+  /** HTTP status of a failed recipe load — 404 also covers someone else's PERSONAL recipe (BE hides it on purpose). */
+  const [loadStatus, setLoadStatus] = useState<number | undefined>(undefined)
   const [isLoading, setIsLoading] = useState(true)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
   const [toggleStatusOpen, setToggleStatusOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [replyOpenFor, setReplyOpenFor] = useState<string | null>(null)
   const [replyText, setReplyText] = useState("")
   const [commentsShown, setCommentsShown] = useState(PAGE_SIZE)
+  useBreadcrumbLabel(id ? ROUTES.BAKERSTAFF.recipeDetail(id) : undefined, recipe?.title)
   const [reviewsShown, setReviewsShown] = useState(PAGE_SIZE)
 
   useEffect(() => {
     if (!id) return
     let cancelled = false
     setIsLoading(true)
+    setError(null)
+    setLoadStatus(undefined)
 
     recipeApiService
       .get(id)
@@ -108,8 +119,10 @@ export default function RecipeDetailPage() {
         setRatings(allRatings)
         setCategoryName(category?.name ?? null)
       })
-      .catch(() => {
-        if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.")
+      .catch((err) => {
+        if (cancelled) return
+        setLoadStatus(getApiErrorStatus(err))
+        setError(getRecipeErrorMessage(err, "Không thể tải công thức. Vui lòng thử lại."))
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -139,46 +152,43 @@ export default function RecipeDetailPage() {
   async function handleConfirmToggleStatus() {
     if (!recipe) return
     setError(null)
-    try {
-      const nextStatus = recipe.recipeStatus === "PUBLISHED" ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
-      const updated = await recipeApiService.update(recipe.id, {
-        categoryId: recipe.categoryId,
-        title: recipe.title,
-        description: recipe.description,
-        videoId: recipe.videoId,
-        imageIds: recipe.imageIds,
-        difficulty: recipe.difficulty ?? ApiRecipeDifficulty.Easy,
-        prepTimeMinutes: recipe.prepTimeMinutes ?? 0,
-        cookTimeMinutes: recipe.cookTimeMinutes ?? 0,
-        servings: recipe.servings ?? 1,
-        recipeStatus: nextStatus,
-        // `recipe.tools`/`.ingredients` are link-shaped — `tool.toolId`/`ingredient.ingredientId` are the
-        // catalog refs to round-trip; `tool.id`/`ingredient.id` are this link row's own id, not the catalog id.
-        tools: recipe.tools.map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity ?? 1, note: tool.note })),
-        ingredients: recipe.ingredients.map((ingredient) => ({
-          ingredientId: ingredient.ingredientId,
-          quantity: ingredient.quantity ?? 0,
-          note: ingredient.note,
-        })),
-        steps: recipe.steps.map((step) => ({
-          stepNumber: step.stepNumber,
-          instruction: step.instruction,
-          durationMinutes: step.durationMinutes ?? 0,
-          notes: step.notes,
-          recipeStepType: step.recipeStepType,
-          imageIds: step.imageIds,
-          // Must round-trip these too — the backend requires every recipe-level ingredient's
-          // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
-          // omitting them makes every step look like it uses nothing, which fails that check.
-          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note })),
-          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity, note: link.note })),
-        })),
-      })
-      setRecipe(updated)
-    } catch {
-      setError("Không thể cập nhật trạng thái công thức. Vui lòng thử lại.")
-    } finally {
+    const nextStatus = recipe.recipeStatus === ApiRecipeStatus.Published ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
+    if (hasUnmatchedItems(recipe)) {
+      setError("Công thức còn nguyên liệu/dụng cụ chưa chọn từ danh mục — hãy sửa công thức (chọn từ danh mục) trước khi đổi trạng thái.")
       setToggleStatusOpen(false)
+      return
+    }
+    setIsUpdatingStatus(true)
+    try {
+      // PUT is a full replace — `recipeToRequest` round-trips every row, unit, image and step.
+      const updated = await recipeApiService.update(recipe.id, recipeToRequest(recipe, { recipeStatus: nextStatus }))
+      setRecipe(updated)
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
+    } finally {
+      setIsUpdatingStatus(false)
+      setToggleStatusOpen(false)
+    }
+  }
+
+  /** Soft delete: BE sets the recipe to HIDDEN. Back to the list afterwards. */
+  async function handleConfirmDelete() {
+    if (!recipe) return
+    setError(null)
+    setIsUpdatingStatus(true)
+    try {
+      await recipeApiService.remove(recipe.id)
+      navigate(ROUTES.BAKERSTAFF.recipes)
+    } catch (err) {
+      // Already HIDDEN = already deleted.
+      if (getApiErrorCode(err) === "RECIPE_ALREADY_HIDDEN") {
+        navigate(ROUTES.BAKERSTAFF.recipes)
+        return
+      }
+      setError(getRecipeErrorMessage(err, "Không thể xóa công thức. Vui lòng thử lại."))
+    } finally {
+      setIsUpdatingStatus(false)
+      setDeleteOpen(false)
     }
   }
 
@@ -260,11 +270,18 @@ export default function RecipeDetailPage() {
   }
 
   if (!recipe) {
+    const title =
+      loadStatus === 404 ? "Không tìm thấy công thức" : loadStatus === 403 ? "Bạn không có quyền xem công thức này" : "Không thể tải công thức"
+    const detail =
+      loadStatus === 404
+        ? "Công thức không tồn tại, đã bị xóa, hoặc là công thức cá nhân của người khác."
+        : (error ?? "Vui lòng thử lại sau.")
     return (
-      <div className="py-16 text-center">
-        <p className="text-sm text-muted-foreground">{error ?? "Không tìm thấy công thức."}</p>
-        <Button variant="link" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
-          Công thức của tôi
+      <div className="flex flex-col items-center gap-2 py-16 text-center">
+        <p className="font-semibold">{title}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+        <Button variant="outline" className="mt-2" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
+          <ArrowLeft className="size-4" /> Công thức của tôi
         </Button>
       </div>
     )
@@ -292,17 +309,24 @@ export default function RecipeDetailPage() {
         <div className="flex items-center gap-2">
           <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
           <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
-          <Button variant="outline" size="sm" onClick={() => setToggleStatusOpen(true)}>
+          <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
             {status === "published" ? "Ẩn" : "Đăng"}
           </Button>
+          {status !== "hidden" && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              disabled={isUpdatingStatus}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="size-4" /> Xóa
+            </Button>
+          )}
         </div>
       </div>
 
-      <img
-        src={recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE}
-        alt={recipe.title}
-        className="h-64 w-full rounded-xl object-cover lg:h-80"
-      />
+      <RecipeCoverImage src={recipe.imageUrls?.[0]} alt={recipe.title} className="h-64 w-full rounded-xl lg:h-80" />
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-6">
@@ -321,7 +345,8 @@ export default function RecipeDetailPage() {
             )}
           </div>
           <div className="flex items-center gap-4 border-t pt-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1"><Heart className="size-4" /> {bookmarkCount}</span>
+            <span className="flex items-center gap-1" title="Lượt xem"><Eye className="size-4" /> {recipe.viewCount ?? 0}</span>
+            <span className="flex items-center gap-1" title="Lượt lưu"><Heart className="size-4" /> {bookmarkCount}</span>
             <span className="flex items-center gap-1"><Stars rating={averageRating} /> {averageRating.toFixed(1)} ({ratingTotal} đánh giá)</span>
             {recipe.videoUrl && (
               <span className="flex items-center gap-1"><PlayCircle className="size-4" /> Có video hướng dẫn</span>
@@ -520,7 +545,29 @@ export default function RecipeDetailPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
+            <AlertDialogAction disabled={isUpdatingStatus} onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa "{recipe.title}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
+              thể đăng lại bất cứ lúc nào.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isUpdatingStatus}
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={handleConfirmDelete}
+            >
+              Xóa
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -2,10 +2,22 @@ import type { ApiEnvelope, ApiPageResponse, ApiRecipe, PageParams, RecipeRequest
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
+// `GET /recipes/{id}` increments `viewCount` on every call. Concurrent calls for the same id (React
+// StrictMode's double effect in dev, two components mounting together) share one request instead of
+// counting several views.
+const inFlightGets = new Map<string, Promise<ApiRecipe>>();
+
 export const recipeApiService = {
-  async get(recipeId: string): Promise<ApiRecipe> {
-    const res = await api.get<ApiEnvelope<ApiRecipe>>(`/api/v1/recipes/${recipeId}`);
-    return res.data.data;
+  /** Increments the recipe's `viewCount` — don't call it just to refresh; use the `create`/`update` result. */
+  get(recipeId: string): Promise<ApiRecipe> {
+    const pending = inFlightGets.get(recipeId);
+    if (pending) return pending;
+    const request = api
+      .get<ApiEnvelope<ApiRecipe>>(`/api/v1/recipes/${recipeId}`)
+      .then((res) => res.data.data)
+      .finally(() => inFlightGets.delete(recipeId));
+    inFlightGets.set(recipeId, request);
+    return request;
   },
 
   async create(payload: RecipeRequest): Promise<ApiRecipe> {
@@ -18,6 +30,7 @@ export const recipeApiService = {
     return res.data.data;
   },
 
+  /** Soft delete — the BE sets `recipeStatus = HIDDEN` (409 `RECIPE_ALREADY_HIDDEN` if it already is). */
   async remove(recipeId: string): Promise<void> {
     await api.delete(`/api/v1/recipes/${recipeId}`);
   },

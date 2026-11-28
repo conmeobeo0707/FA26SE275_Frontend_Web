@@ -1,11 +1,27 @@
 import { useEffect, useMemo, useState } from "react"
 import { RecipeImportDialog } from "./RecipeImportDialog"
-import { ChefHat, Clock, FileSpreadsheet, Heart, MessageCircle, MoreHorizontal, Star, Users } from "lucide-react"
+import {
+  ChefHat,
+  Clock,
+  Eye,
+  FileSpreadsheet,
+  Heart,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  RotateCw,
+  Search,
+  Star,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   AlertDialog,
@@ -21,42 +37,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DataPagination } from "@/components/common/DataPagination"
 import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
+import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
+import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { apiDifficultyToUi } from "@/lib/recipeAdapters"
+import { hasUnmatchedItems, recipeToRequest } from "@/lib/recipeRequest"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
-import { fetchAllPages } from "@/services/pageParams"
-import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters"
-import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeDifficulty, ApiRecipeStatus } from "@/types"
+import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeDifficulty, type RecipeCategory } from "@/types"
 
-// ─── INTERFACES ───
-type RecipeDifficulty = "easy" | "medium" | "hard"
-type RecipeStatus = "draft" | "published" | "hidden" | "personal"
-interface Recipe {
-  id: string
-  title: string
-  description: string
-  coverImage: string
-  category: string
-  difficulty: RecipeDifficulty
-  prepTime: number
-  cookTime: number
-  servings: number
-  status: RecipeStatus
-  // "likeCount" approximates bookmarks (the backend has no separate "like" feature).
-  likeCount: number
-  commentCount: number
-  averageRating: number
-  totalSteps: number
-  createdAt: string
-  updatedAt: string
-}
+const PAGE_SIZE = 12
+const SEARCH_DEBOUNCE_MS = 400
 
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
 const DIFFICULTY_CLASS = {
@@ -65,283 +64,488 @@ const DIFFICULTY_CLASS = {
   hard: "bg-destructive/10 text-destructive border-destructive/30",
 } as const
 
-const STATUS_TABS: { value: RecipeStatus | "all"; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "published", label: "Đã đăng" },
-  { value: "draft", label: "Nháp" },
-  { value: "hidden", label: "Ẩn" },
-  { value: "personal", label: "Cá nhân" },
+type StatusTab = ApiRecipeStatus | "ALL"
+const STATUS_TABS: { value: StatusTab; label: string }[] = [
+  { value: "ALL", label: "Tất cả" },
+  { value: ApiRecipeStatus.Published, label: "Đã đăng" },
+  { value: ApiRecipeStatus.Draft, label: "Nháp" },
+  { value: ApiRecipeStatus.Hidden, label: "Ẩn" },
+  { value: ApiRecipeStatus.Personal, label: "Cá nhân" },
 ]
-const STATUS_BADGE_CLASS: Record<RecipeStatus, string> = {
-  published: STATUS_TONE_CLASS.success,
-  draft: STATUS_TONE_CLASS.neutral,
-  hidden: STATUS_TONE_CLASS.warning,
-  personal: STATUS_TONE_CLASS.info,
+const STATUS_LABEL: Record<ApiRecipeStatus, string> = { PUBLISHED: "Đã đăng", DRAFT: "Nháp", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" }
+const STATUS_BADGE_CLASS: Record<ApiRecipeStatus, string> = {
+  PUBLISHED: STATUS_TONE_CLASS.success,
+  DRAFT: STATUS_TONE_CLASS.neutral,
+  HIDDEN: STATUS_TONE_CLASS.warning,
+  PERSONAL: STATUS_TONE_CLASS.info,
 }
-const STATUS_LABEL: Record<RecipeStatus, string> = { published: "Đã đăng", draft: "Nháp", hidden: "Ẩn", personal: "Cá nhân" }
 
-// Typed on `ApiRecipeStatus` so a future BE status fails the build here instead of silently rendering blank.
-const API_TO_UI_STATUS: Record<ApiRecipeStatus, RecipeStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden", PERSONAL: "personal" }
+const SORT_OPTIONS = [
+  { value: "createdAt,desc", label: "Mới nhất" },
+  { value: "createdAt,asc", label: "Cũ nhất" },
+  { value: "title,asc", label: "Tên A → Z" },
+] as const
+
+const ALL = "all"
 
 export default function MyRecipesPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const [recipes, setRecipes] = useState<Recipe[]>([])
-  const [statusTab, setStatusTab] = useState<RecipeStatus | "all">("all")
-  const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
-  const [error, setError] = useState<string | null>(null)
+
+  // ─── filters (all applied server-side by GET /recipes/search) ───
+  const [searchInput, setSearchInput] = useState("")
+  const [search, setSearch] = useState("")
+  const [statusTab, setStatusTab] = useState<StatusTab>("ALL")
+  const [difficulty, setDifficulty] = useState<ApiRecipeDifficulty | typeof ALL>(ALL)
+  const [categoryId, setCategoryId] = useState<string>(ALL)
+  const [sort, setSort] = useState<string>(SORT_OPTIONS[0].value)
+  const [page, setPage] = useState(0) // 0-based, like the BE's `currentPage`
+
+  // ─── data ───
+  const [recipes, setRecipes] = useState<ApiRecipe[]>([])
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
+  const [statusCounts, setStatusCounts] = useState<Partial<Record<StatusTab, number>>>({})
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
+  const [categories, setCategories] = useState<RecipeCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [importOpen, setImportOpen] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
+  // ─── actions ───
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ApiRecipe | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+
+  const reload = () => setReloadKey((key) => key + 1)
+
+  // Debounce the search box; any filter change goes back to the first page.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(0)
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  useEffect(() => {
+    recipeCategoryService
+      .list(undefined, { size: 100 })
+      .then((res) => setCategories(res.content))
+      .catch(() => setCategories([]))
+  }, [])
+
+  // Per-status totals come from the BE (`totalElements` of a 1-row search), never counted client-side.
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    setIsLoading(true)
-
-    Promise.all([
-      fetchAllPages((params) => recipeApiService.search({ userId: user.id, ...params })),
-      recipeCategoryService.list(undefined, { size: 100 }),
-    ])
-      .then(async ([allRecipes, categoryPage]) => {
-        if (cancelled) return
-        const categoryNames = new Map(categoryPage.content.map((c) => [c.id, c.name]))
-        const mapped = await Promise.all(
-          allRecipes.map(async (recipe) => {
-            const commentPage = await recipeCommentService.listByRecipe(recipe.id)
-            const result: Recipe = {
-              id: recipe.id,
-              title: recipe.title,
-              description: recipe.description ?? "",
-              coverImage: recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE,
-              category: categoryNames.get(recipe.categoryId ?? "") ?? "",
-              difficulty: apiDifficultyToUi(recipe.difficulty),
-              prepTime: recipe.prepTimeMinutes ?? 0,
-              cookTime: recipe.cookTimeMinutes ?? 0,
-              servings: recipe.servings ?? 0,
-              status: API_TO_UI_STATUS[recipe.recipeStatus ?? "DRAFT"] ?? "draft",
-              likeCount: recipe.bookmarkCount ?? 0,
-              commentCount: commentPage.totalElements,
-              averageRating: recipe.averageRating ?? 0,
-              totalSteps: recipe.steps.length,
-              createdAt: recipe.createdAt,
-              updatedAt: recipe.createdAt,
-            }
-            return result
-          }),
-        )
-        if (!cancelled) setRecipes(mapped)
-      })
-      .catch(() => {
-        if (!cancelled) setError("Không thể tải danh sách công thức. Vui lòng thử lại.")
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false)
-      })
-
+    Promise.all(
+      STATUS_TABS.map((tab) =>
+        recipeApiService
+          .search({ userId: user.id, recipeStatus: tab.value === "ALL" ? undefined : tab.value, page: 0, size: 1 })
+          .then((res) => [tab.value, res.totalElements] as const)
+          .catch(() => [tab.value, undefined] as const),
+      ),
+    ).then((entries) => {
+      if (!cancelled) setStatusCounts(Object.fromEntries(entries))
+    })
     return () => {
       cancelled = true
     }
   }, [user, reloadKey])
 
-  async function handleToggleStatus(recipe: Recipe) {
-    setError(null)
-    try {
-      const full = await recipeApiService.get(recipe.id)
-      const nextStatus = full.recipeStatus === "PUBLISHED" ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
-      await recipeApiService.update(recipe.id, {
-        categoryId: full.categoryId,
-        title: full.title,
-        description: full.description,
-        videoId: full.videoId,
-        imageIds: full.imageIds,
-        difficulty: full.difficulty ?? ApiRecipeDifficulty.Easy,
-        prepTimeMinutes: full.prepTimeMinutes ?? 0,
-        cookTimeMinutes: full.cookTimeMinutes ?? 0,
-        servings: full.servings ?? 1,
-        recipeStatus: nextStatus,
-        // `full.tools`/`.ingredients` are link-shaped — `tool.toolId`/`ingredient.ingredientId` are the
-        // catalog refs to round-trip; `tool.id`/`ingredient.id` are this link row's own id, not the catalog id.
-        tools: full.tools.map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity ?? 1, note: tool.note })),
-        ingredients: full.ingredients.map((ingredient) => ({
-          ingredientId: ingredient.ingredientId,
-          quantity: ingredient.quantity ?? 0,
-          note: ingredient.note,
-        })),
-        steps: full.steps.map((step) => ({
-          stepNumber: step.stepNumber,
-          instruction: step.instruction,
-          durationMinutes: step.durationMinutes ?? 0,
-          notes: step.notes,
-          recipeStepType: step.recipeStepType,
-          imageIds: step.imageIds,
-          // Must round-trip these too — the backend requires every recipe-level ingredient's
-          // quantity to sum exactly across steps (RecipeStepResourceHelper.validateEmbeddedRecipe);
-          // omitting them makes every step look like it uses nothing, which fails that check.
-          ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note })),
-          tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity, note: link.note })),
-        })),
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    setIsLoading(true)
+    setLoadError(null)
+    recipeApiService
+      .search({
+        userId: user.id,
+        search: search || undefined,
+        recipeStatus: statusTab === "ALL" ? undefined : statusTab,
+        difficulty: difficulty === ALL ? undefined : difficulty,
+        categoryId: categoryId === ALL ? undefined : categoryId,
+        page,
+        size: PAGE_SIZE,
+        sort,
       })
-      setRecipes((current) =>
-        current.map((item) =>
-          item.id === recipe.id ? { ...item, status: nextStatus === ApiRecipeStatus.Published ? "published" : "hidden" } : item,
-        ),
-      )
-    } catch {
-      setError("Không thể cập nhật trạng thái công thức. Vui lòng thử lại.")
+      .then((res) => {
+        if (cancelled) return
+        // Deleting/hiding the last card of a page leaves it empty — step back instead of showing nothing.
+        if (res.content.length === 0 && page > 0 && res.totalPages > 0) {
+          setPage(Math.min(page - 1, res.totalPages - 1))
+          return
+        }
+        setRecipes(res.content)
+        setTotalPages(res.totalPages)
+        setTotalElements(res.totalElements)
+        setIsLoading(false)
+        // Comment totals for the visible page only (12 small calls, not one per recipe the baker owns).
+        Promise.all(
+          res.content.map((recipe) =>
+            recipeCommentService
+              .listByRecipe(recipe.id, undefined, { page: 0, size: 1 })
+              .then((comments) => [recipe.id, comments.totalElements] as const)
+              .catch(() => [recipe.id, 0] as const),
+          ),
+        ).then((entries) => {
+          if (!cancelled) setCommentCounts(Object.fromEntries(entries))
+        })
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setLoadError(getRecipeErrorMessage(err, "Không thể tải danh sách công thức."))
+        setIsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user, search, statusTab, difficulty, categoryId, sort, page, reloadKey])
+
+  const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
+  const hasFilters = !!search || difficulty !== ALL || categoryId !== ALL
+
+  function resetFilters() {
+    setSearchInput("")
+    setSearch("")
+    setDifficulty(ALL)
+    setCategoryId(ALL)
+    setPage(0)
+  }
+
+  async function handleChangeStatus(recipe: ApiRecipe, nextStatus: ApiRecipeStatus) {
+    setActionError(null)
+    if (hasUnmatchedItems(recipe)) {
+      setActionError(`"${recipe.title}" còn nguyên liệu/dụng cụ chưa chọn từ danh mục — mở trang sửa để chọn từ danh mục trước khi đổi trạng thái.`)
+      return
+    }
+    setPendingId(recipe.id)
+    try {
+      // PUT is a full replace — rebuild the whole body from the search result (which already carries
+      // every row) instead of re-GETting, which would also bump the recipe's viewCount.
+      await recipeApiService.update(recipe.id, recipeToRequest(recipe, { recipeStatus: nextStatus }))
+      reload()
+    } catch (err) {
+      setActionError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
+    } finally {
+      setPendingId(null)
     }
   }
 
   async function handleDelete() {
-    if (!deleteTarget) return
-    setError(null)
+    const target = deleteTarget
+    if (!target) return
+    setDeleteTarget(null)
+    setActionError(null)
+    setPendingId(target.id)
     try {
-      await recipeApiService.remove(deleteTarget.id)
-      setRecipes((current) => current.filter((item) => item.id !== deleteTarget.id))
-    } catch {
-      setError("Không thể xóa công thức. Vui lòng thử lại.")
+      await recipeApiService.remove(target.id)
+    } catch (err) {
+      // Already HIDDEN means the delete has effectively happened — just refresh.
+      if (getApiErrorCode(err) !== "RECIPE_ALREADY_HIDDEN") {
+        setActionError(getRecipeErrorMessage(err, "Không thể xóa công thức. Vui lòng thử lại."))
+      }
     } finally {
-      setDeleteTarget(null)
+      setPendingId(null)
+      reload()
     }
   }
 
-  const published = recipes.filter((r) => r.status === "published")
-  const draft = recipes.filter((r) => r.status === "draft")
-  const avgRating = published.length
-    ? published.reduce((sum, r) => sum + r.averageRating, 0) / published.length
-    : 0
-
-  const filteredRecipes = useMemo(
-    () => (statusTab === "all" ? recipes : recipes.filter((r) => r.status === statusTab)),
-    [statusTab, recipes]
-  )
+  const summary = [
+    { label: "tổng", value: statusCounts.ALL },
+    { label: "đã đăng", value: statusCounts.PUBLISHED },
+    { label: "nháp", value: statusCounts.DRAFT },
+    { label: "ẩn", value: statusCounts.HIDDEN },
+  ]
 
   return (
     <div className="flex flex-col gap-6">
-      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Công thức của tôi</h1>
-          {isLoading ? (
-            <Skeleton className="mt-2 h-4 w-64" />
-          ) : (
-            <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">
-              <span>{recipes.length} tổng</span>
-              <span>{published.length} đã đăng</span>
-              <span>{draft.length} nháp</span>
-              {published.length > 0 && (
-                <span className="flex items-center gap-1">
-                  <Star className={`size-3.5 ${RATING_STAR_CLASS}`} /> {avgRating.toFixed(1)} trung bình
+          <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+            {summary.map((item) =>
+              item.value === undefined ? (
+                <Skeleton key={item.label} className="h-4 w-16" />
+              ) : (
+                <span key={item.label}>
+                  <span className="font-medium text-foreground">{item.value}</span> {item.label}
                 </span>
-              )}
-            </div>
-          )}
+              ),
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <FileSpreadsheet className="size-4" /> Import Excel
           </Button>
-          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức</Button>
+          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>
+            <Plus className="size-4" /> Tạo công thức
+          </Button>
         </div>
       </div>
 
-      <RecipeImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={() => setReloadKey((key) => key + 1)} />
+      <RecipeImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={reload} />
 
-      <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as RecipeStatus | "all")}>
-        <TabsList>
-          {STATUS_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <div className="flex flex-col gap-3">
+        <Tabs
+          value={statusTab}
+          onValueChange={(v) => {
+            setStatusTab(v as StatusTab)
+            setPage(0)
+          }}
+        >
+          <TabsList className="h-auto flex-wrap">
+            {STATUS_TABS.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value}>
+                {tab.label}
+                {statusCounts[tab.value] !== undefined && (
+                  <span className="ml-1 text-xs text-muted-foreground">({statusCounts[tab.value]})</span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="Tìm theo tên công thức..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </div>
+          <Select
+            value={categoryId}
+            onValueChange={(v) => {
+              setCategoryId(v)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className="w-full md:w-44"><SelectValue placeholder="Danh mục" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Mọi danh mục</SelectItem>
+              {categories.map((cat) => (
+                <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={difficulty}
+            onValueChange={(v) => {
+              setDifficulty(v as ApiRecipeDifficulty | typeof ALL)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className="w-full md:w-36"><SelectValue placeholder="Độ khó" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Mọi độ khó</SelectItem>
+              <SelectItem value="EASY">Dễ</SelectItem>
+              <SelectItem value="MEDIUM">Trung bình</SelectItem>
+              <SelectItem value="HARD">Khó</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
+            value={sort}
+            onValueChange={(v) => {
+              setSort(v)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className="w-full md:w-36"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              <X className="size-4" /> Xóa lọc
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {actionError && (
+        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} aria-label="Đóng">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} className="overflow-hidden py-0">
-              <Skeleton className="aspect-[16/9] w-full rounded-none" />
+            <Card key={i} className="gap-0 overflow-hidden py-0">
+              <div className="relative">
+                <Skeleton className="aspect-[16/9] w-full rounded-none" />
+                <Skeleton className="absolute top-2 left-2 h-5 w-14 rounded-full bg-background/60" />
+              </div>
               <CardContent className="flex flex-col gap-2 p-4">
                 <div className="flex items-center gap-2">
                   <Skeleton className="h-5 w-16 rounded-full" />
-                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-5 w-12 rounded-full" />
                 </div>
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-5/6" />
+                <Skeleton className="h-5 w-3/4" />
+                <div className="flex min-h-10 flex-col gap-1.5">
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-4/6" />
+                </div>
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-3 w-14" />
                   <Skeleton className="h-3 w-14" />
                   <Skeleton className="h-3 w-10" />
                 </div>
-              </CardContent>
-              <div className="flex items-center justify-between border-t px-4 py-3">
-                <Skeleton className="h-5 w-14 rounded-full" />
-                <div className="flex items-center gap-1">
-                  <Skeleton className="h-8 w-12" />
-                  <Skeleton className="h-8 w-12" />
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-3 w-8" />
+                  <Skeleton className="h-3 w-8" />
+                  <Skeleton className="h-3 w-8" />
+                  <Skeleton className="h-3 w-10" />
                 </div>
+              </CardContent>
+              <div className="flex items-center justify-end gap-1 border-t px-4 py-3">
+                <Skeleton className="h-8 w-12" />
+                <Skeleton className="h-8 w-12" />
+                <Skeleton className="size-8" />
+                <Skeleton className="size-8" />
               </div>
             </Card>
           ))}
         </div>
-      ) : filteredRecipes.length === 0 ? (
+      ) : loadError ? (
+        <div className="flex flex-col items-center gap-3 py-20 text-center">
+          <p className="text-sm text-destructive">{loadError}</p>
+          <Button variant="outline" onClick={reload}>
+            <RotateCw className="size-4" /> Thử lại
+          </Button>
+        </div>
+      ) : recipes.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <ChefHat className="size-10 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Bạn chưa có công thức nào</p>
-          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức đầu tiên</Button>
+          {hasFilters || statusTab !== "ALL" ? (
+            <>
+              <p className="text-sm text-muted-foreground">Không có công thức nào phù hợp với bộ lọc.</p>
+              {hasFilters && <Button variant="outline" onClick={resetFilters}>Xóa bộ lọc</Button>}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">Bạn chưa có công thức nào</p>
+              <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>Tạo công thức đầu tiên</Button>
+            </>
+          )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredRecipes.map((recipe) => (
-            <Card key={recipe.id} className="overflow-hidden py-0">
-              <img src={recipe.coverImage} alt={recipe.title} className="aspect-[16/9] w-full rounded-none object-cover" />
-              <CardContent className="flex flex-col gap-2 p-4">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{recipe.category}</Badge>
-                  <Badge variant="outline" className={DIFFICULTY_CLASS[recipe.difficulty]}>{DIFFICULTY_LABEL[recipe.difficulty]}</Badge>
-                </div>
-                <p className="line-clamp-1 font-semibold">{recipe.title}</p>
-                <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Clock className="size-3" /> {recipe.prepTime + recipe.cookTime} phút</span>
-                  <span className="flex items-center gap-1"><Users className="size-3" /> {recipe.servings} người</span>
-                  <span>{recipe.totalSteps} bước</span>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Heart className="size-3" /> {recipe.likeCount}</span>
-                  <span className="flex items-center gap-1"><MessageCircle className="size-3" /> {recipe.commentCount}</span>
-                  <span className="flex items-center gap-1"><Star className="size-3" /> {recipe.averageRating > 0 ? recipe.averageRating.toFixed(1) : "-"}</span>
-                </div>
-              </CardContent>
-              <div className="flex items-center justify-between border-t px-4 py-3">
-                <Badge className={STATUS_BADGE_CLASS[recipe.status]}>{STATUS_LABEL[recipe.status]}</Badge>
-                <div className="flex items-center gap-1">
-                  <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeDetail(recipe.id))}>Xem</Button>
-                  <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm"><MoreHorizontal className="size-4" /></Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleToggleStatus(recipe)}>
-                        {recipe.status === "published" ? "Ẩn" : "Đăng"}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(recipe)}>Xóa</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {recipes.map((recipe) => {
+              const status = recipe.recipeStatus ?? ApiRecipeStatus.Draft
+              const uiDifficulty = apiDifficultyToUi(recipe.difficulty)
+              const category = categoryNames.get(recipe.categoryId ?? "")
+              const totalTime = (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0)
+              const isPending = pendingId === recipe.id
+              return (
+                <Card key={recipe.id} className={`gap-0 overflow-hidden py-0 transition-opacity ${isPending ? "opacity-60" : ""}`}>
+                  <button
+                    type="button"
+                    className="relative block overflow-hidden"
+                    onClick={() => navigate(ROUTES.BAKERSTAFF.recipeDetail(recipe.id))}
+                  >
+                    <RecipeCoverImage
+                      src={recipe.imageUrls?.[0]}
+                      alt={recipe.title}
+                      className="aspect-[16/9] w-full transition-transform duration-300 hover:scale-105"
+                    />
+                    <Badge className={`absolute top-2 left-2 ${STATUS_BADGE_CLASS[status]}`}>{STATUS_LABEL[status]}</Badge>
+                  </button>
+                  <CardContent className="flex flex-1 flex-col gap-2 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{category ?? "Chưa phân loại"}</Badge>
+                      <Badge variant="outline" className={DIFFICULTY_CLASS[uiDifficulty]}>{DIFFICULTY_LABEL[uiDifficulty]}</Badge>
+                    </div>
+                    <p className="line-clamp-1 font-semibold" title={recipe.title}>{recipe.title}</p>
+                    <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">{recipe.description || "Chưa có mô tả."}</p>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Clock className="size-3" /> {totalTime} phút</span>
+                      {recipe.servings != null && (
+                        <span className="flex items-center gap-1"><Users className="size-3" /> {recipe.servings} người</span>
+                      )}
+                      <span>{recipe.steps.length} bước</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1" title="Lượt xem"><Eye className="size-3" /> {recipe.viewCount ?? 0}</span>
+                      <span className="flex items-center gap-1" title="Lượt lưu"><Heart className="size-3" /> {recipe.bookmarkCount ?? 0}</span>
+                      <span className="flex items-center gap-1" title="Bình luận"><MessageCircle className="size-3" /> {commentCounts[recipe.id] ?? "–"}</span>
+                      <span className="flex items-center gap-1" title="Đánh giá">
+                        <Star className="size-3" /> {recipe.averageRating ? recipe.averageRating.toFixed(1) : "–"}
+                        {recipe.ratingCount ? ` (${recipe.ratingCount})` : ""}
+                      </span>
+                    </div>
+                  </CardContent>
+                  <div className="flex items-center justify-end gap-1 border-t px-4 py-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeDetail(recipe.id))}>Xem</Button>
+                    <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
+                    {status !== ApiRecipeStatus.Hidden && (
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive"
+                        disabled={isPending}
+                        title="Xóa"
+                        aria-label="Xóa công thức"
+                        onClick={() => setDeleteTarget(recipe)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" disabled={isPending} aria-label="Thao tác khác">
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {status === ApiRecipeStatus.Published ? (
+                          <DropdownMenuItem onClick={() => handleChangeStatus(recipe, ApiRecipeStatus.Hidden)}>Ẩn</DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem onClick={() => handleChangeStatus(recipe, ApiRecipeStatus.Published)}>Đăng</DropdownMenuItem>
+                        )}
+                        {status === ApiRecipeStatus.Published && (
+                          <DropdownMenuItem onClick={() => handleChangeStatus(recipe, ApiRecipeStatus.Draft)}>Chuyển về nháp</DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+            <p className="text-sm text-muted-foreground">
+              Hiển thị {page * PAGE_SIZE + 1}–{page * PAGE_SIZE + recipes.length} / {totalElements} công thức
+            </p>
+            {totalPages > 1 && (
+              <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} className="sm:mx-0 sm:w-auto" />
+            )}
+          </div>
+        </>
       )}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa {deleteTarget?.title}?</AlertDialogTitle>
-            <AlertDialogDescription>Không thể hoàn tác.</AlertDialogDescription>
+            <AlertDialogTitle>Xóa "{deleteTarget?.title}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
+              thể đăng lại bất cứ lúc nào.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Hủy</AlertDialogCancel>

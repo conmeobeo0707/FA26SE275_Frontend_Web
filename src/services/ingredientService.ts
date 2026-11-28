@@ -1,9 +1,22 @@
-import type { ApiEnvelope, ApiPageResponse, Ingredient, IngredientRequest, PageParams } from "@/types";
+import type {
+  ApiEnvelope,
+  ApiPageResponse,
+  Ingredient,
+  IngredientAlias,
+  IngredientRequest,
+  PageParams,
+  SaveIngredientAliasRequest,
+} from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
-/** Flat ingredient catalog — `IngredientController` was restructured 2026-11-13 and no longer has a per-recipe listing; use `recipeIngredientService` for recipe↔ingredient links. */
+/**
+ * The ingredient catalog — `IngredientController` (`/api/v1/ingredients`) plus `IngredientAliasController`
+ * (`/api/v1/ingredients/{id}/aliases`). Since BE migration V52 (2026-11-22) this IS the catalog that recipes
+ * reference by `ingredientId`; the old `/api/v1/management/ingredient-catalog/**` no longer exists.
+ */
 export const ingredientService = {
+  /** `search` matches the ingredient `name` only (BE `findByNameContainingIgnoreCase`), not aliases. Default sort `name,asc`. */
   async list(search?: string, params?: PageParams): Promise<ApiPageResponse<Ingredient>> {
     const res = await api.get<ApiEnvelope<ApiPageResponse<Ingredient>>>("/api/v1/ingredients", {
       params: { search, ...toPageParams(params) },
@@ -11,22 +24,48 @@ export const ingredientService = {
     return res.data.data;
   },
 
+  /** Includes `aliases`. */
   async get(ingredientId: string): Promise<Ingredient> {
     const res = await api.get<ApiEnvelope<Ingredient>>(`/api/v1/ingredients/${ingredientId}`);
     return res.data.data;
   },
 
+  /** 409 `NAME_ALREADY_IN_USE` if the (normalized) name is another ingredient's name or alias. */
   async create(payload: IngredientRequest): Promise<Ingredient> {
     const res = await api.post<ApiEnvelope<Ingredient>>("/api/v1/ingredients", payload);
     return res.data.data;
   },
 
+  /** Renames only — `aliases` in the body is ignored on update. */
   async update(ingredientId: string, payload: IngredientRequest): Promise<Ingredient> {
     const res = await api.put<ApiEnvelope<Ingredient>>(`/api/v1/ingredients/${ingredientId}`, payload);
     return res.data.data;
   },
 
+  /** HARD delete (no soft-delete / in-use check on the BE). */
   async remove(ingredientId: string): Promise<void> {
     await api.delete(`/api/v1/ingredients/${ingredientId}`);
+  },
+
+  // ─── aliases — BE security currently allows these for role STAFF only (see BE_REQUESTS.md) ───
+
+  async listAliases(ingredientId: string): Promise<IngredientAlias[]> {
+    const res = await api.get<ApiEnvelope<IngredientAlias[]>>(`/api/v1/ingredients/${ingredientId}/aliases`);
+    return res.data.data;
+  },
+
+  /** 409 `ALIAS_ALREADY_EXISTS` (already an alias of this one) / `NAME_ALREADY_IN_USE` (belongs to another ingredient). */
+  async addAlias(ingredientId: string, payload: SaveIngredientAliasRequest): Promise<IngredientAlias> {
+    const res = await api.post<ApiEnvelope<IngredientAlias>>(`/api/v1/ingredients/${ingredientId}/aliases`, payload);
+    return res.data.data;
+  },
+
+  async updateAlias(ingredientId: string, aliasId: string, payload: SaveIngredientAliasRequest): Promise<IngredientAlias> {
+    const res = await api.put<ApiEnvelope<IngredientAlias>>(`/api/v1/ingredients/${ingredientId}/aliases/${aliasId}`, payload);
+    return res.data.data;
+  },
+
+  async removeAlias(ingredientId: string, aliasId: string): Promise<void> {
+    await api.delete(`/api/v1/ingredients/${ingredientId}/aliases/${aliasId}`);
   },
 };
