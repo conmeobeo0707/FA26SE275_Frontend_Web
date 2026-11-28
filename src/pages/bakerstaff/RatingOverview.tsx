@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Star, MessageSquareOff } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
+import { RecipeCoverImage } from "@/components/common/RecipeCoverImage";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
@@ -19,6 +20,19 @@ interface RatingSummary {
 // `average`/`count` come straight from the recipe's server-computed `averageRating`/`ratingCount`
 // (source of truth). recipeRatingService only exposes raw per-user scores, so every rating is still
 // fetched (paginated in full, not just a sample) to draw the 1-5 star distribution breakdown.
+
+function StarRow({ value }: { value: number }) {
+  return (
+    <div className="flex items-center gap-0.5" aria-hidden>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star
+          key={i}
+          className={`h-4 w-4 ${value >= i - 0.25 ? RATING_STAR_CLASS : "text-muted-foreground/30"}`}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function RatingOverview() {
   const { user } = useAuth();
@@ -73,66 +87,93 @@ export default function RatingOverview() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Tổng quan đánh giá" description="Xem điểm đánh giá trung bình và phân bố đánh giá theo từng công thức." />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {error && (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
         {isLoading &&
           Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-5 w-40" />
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-4 w-4 rounded-full" />
-                  <Skeleton className="h-6 w-10" />
-                  <Skeleton className="h-4 w-20" />
+            <Card key={i} className="overflow-hidden">
+              <CardContent className="flex gap-4 p-4">
+                <Skeleton className="h-24 w-24 shrink-0 rounded-lg" />
+                <div className="flex-1 space-y-3">
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="h-8 w-32" />
+                  {Array.from({ length: 5 }).map((__, star) => (
+                    <div key={star} className="flex items-center gap-2">
+                      <Skeleton className="h-3 w-3" />
+                      <Skeleton className="h-2 flex-1 rounded-full" />
+                      <Skeleton className="h-3 w-8" />
+                    </div>
+                  ))}
                 </div>
-                {Array.from({ length: 5 }).map((__, star) => (
-                  <div key={star} className="flex items-center gap-2">
-                    <Skeleton className="h-3 w-3" />
-                    <Skeleton className="h-1.5 flex-1 rounded-full" />
-                    <Skeleton className="h-3 w-8" />
-                  </div>
-                ))}
               </CardContent>
             </Card>
           ))}
-        {!isLoading && recipes.map((recipe) => {
-          const rating = ratings[recipe.id];
-          return (
-            <Card key={recipe.id}>
-              <CardHeader>
-                <CardTitle className="text-base">{recipe.title}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Star className={`h-4 w-4 ${RATING_STAR_CLASS}`} />
-                  {rating ? (
-                    <>
-                      <span className="text-lg font-semibold">{rating.average.toFixed(1)}</span>
-                      <span className="text-sm text-muted-foreground">({rating.count} đánh giá)</span>
-                    </>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Chưa có đánh giá nào</span>
-                  )}
-                </div>
-                {rating &&
-                  ([5, 4, 3, 2, 1] as const).map((star) => (
-                    <div key={star} className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="w-3">{star}</span>
-                      <div className="h-1.5 flex-1 rounded-full bg-muted">
-                        <div
-                          className="h-1.5 rounded-full bg-warning"
-                          style={{ width: `${(rating.distribution[star] / rating.count) * 100}%` }}
-                        />
+
+        {!isLoading && recipes.length === 0 && !error && (
+          <div className="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
+            <Star className="h-8 w-8" />
+            <p className="text-sm">Bạn chưa có công thức nào để hiển thị đánh giá.</p>
+          </div>
+        )}
+
+        {!isLoading &&
+          recipes.map((recipe) => {
+            const rating = ratings[recipe.id];
+            return (
+              <Card key={recipe.id} className="overflow-hidden transition-shadow hover:shadow-md">
+                <CardContent className="flex gap-4 p-4">
+                  <RecipeCoverImage
+                    src={recipe.imageUrls?.[0]}
+                    alt={recipe.title}
+                    label=""
+                    className="h-24 w-24 shrink-0 rounded-lg object-cover"
+                  />
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <h3 className="truncate text-base font-semibold" title={recipe.title}>
+                      {recipe.title}
+                    </h3>
+                    {rating ? (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <span className="text-3xl font-bold leading-none">{rating.average.toFixed(1)}</span>
+                          <div className="space-y-1">
+                            <StarRow value={rating.average} />
+                            <p className="text-xs text-muted-foreground">{rating.count} đánh giá</p>
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          {([5, 4, 3, 2, 1] as const).map((star) => {
+                            const pct = (rating.distribution[star] / rating.count) * 100;
+                            return (
+                              <div key={star} className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <span className="flex w-6 items-center gap-0.5">
+                                  {star}
+                                  <Star className={`h-3 w-3 ${RATING_STAR_CLASS}`} />
+                                </span>
+                                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                                  <div className="h-full rounded-full bg-warning transition-all" style={{ width: `${pct}%` }} />
+                                </div>
+                                <span className="w-8 text-right tabular-nums">{rating.distribution[star]}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <MessageSquareOff className="h-4 w-4" />
+                        Chưa có đánh giá nào
                       </div>
-                      <span className="w-8 text-right">{rating.distribution[star]}</span>
-                    </div>
-                  ))}
-              </CardContent>
-            </Card>
-          );
-        })}
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
       </div>
     </div>
   );

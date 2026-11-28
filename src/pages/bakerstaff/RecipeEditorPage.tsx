@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
-import { ArrowLeft, ArrowDown, ArrowUp, Camera, GripVertical, Plus, X } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, GripVertical, Loader2, Plus, X } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -27,10 +27,13 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { CatalogPicker, type CatalogOption } from "@/components/bakerstaff/CatalogPicker"
+import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { ROUTES } from "@/config/routes"
-import { getDuplicateNameErrorMessage, getRecipeErrorMessage } from "@/lib/apiError"
+import { getApiErrorStatus, getDuplicateNameErrorMessage, getRecipeErrorMessage } from "@/lib/apiError"
+import { hasDuplicateMedia, rowRef } from "@/lib/recipeRequest"
 import { ingredientService } from "@/services/ingredientService"
-import { mediaService } from "@/services/mediaService"
+import { IMAGE_ACCEPT, mediaService, validateImageFile } from "@/services/mediaService"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { toolService } from "@/services/toolService"
@@ -39,8 +42,10 @@ import {
   ApiRecipeStatus,
   ApiRecipeStepType,
   type ApiRecipe,
+  type IngredientEmbeddedRequest,
   type RecipeCategory,
   type RecipeRequest,
+  type ToolEmbeddedRequest,
 } from "@/types"
 
 // ─── INTERFACES ───
@@ -50,8 +55,12 @@ import {
 // `title`/`videoUrl` on a step have no home on the backend's RecipeStepEmbeddedRequest DTO — they
 // stay as local-only editor state, same as `tags`.
 // `note` is a free-text per-line annotation sent through to the backend alongside quantity.
-interface IngredientRow { localId: string; ingredientId: string | null; name: string; unit: string; quantity: number; note: string }
-interface ToolRow { localId: string; toolId: string | null; name: string; quantity: number; note: string }
+// `ref` is an editor-local key per recipe-level row (never sent); step rows carry the SAME `ref` to say which
+// recipe row they use, so step links survive re-picking a row from the catalog. The request itself links by
+// `ingredientId`/`toolId`. `ingredientId`/`toolId` = null only for a row loaded unmatched (e.g. from video
+// extraction) or not picked yet — the BE rejects those on save, so the user must pick from the catalog.
+interface IngredientRow { localId: string; ref: string; ingredientId: string | null; name: string; unit: string; quantity: number; note: string }
+interface ToolRow { localId: string; ref: string; toolId: string | null; name: string; quantity: number; note: string }
 type StepType = "preparation" | "cooking"
 interface RecipeStep {
   id: string
@@ -63,6 +72,8 @@ interface RecipeStep {
   stepType: StepType
   image: string | null
   imageId: string | null
+  /** step images beyond the first — no UI for them, but the full-replace PUT must not drop them */
+  extraImageIds: string[]
   ingredients: IngredientRow[]
   tools: ToolRow[]
 }
@@ -72,6 +83,8 @@ interface RecipeFormData {
   description: string
   coverImage: string
   coverImageId: string | null
+  /** recipe images beyond the cover — kept so a save doesn't delete them */
+  extraImageIds: string[]
   /** The recipe's AI-generated video, if any — carried through untouched; this editor has no UI
    * to attach/replace a video (see AIVideoGeneration.tsx), but must not silently drop it on save. */
   videoId: string | null
@@ -84,10 +97,10 @@ interface RecipeFormData {
   tools: ToolRow[]
   steps: RecipeStep[]
   tags: string[]
-  status: "draft" | "published"
+  /** status the recipe had when loaded (null for a new one) — "Lưu nháp" keeps a PERSONAL recipe PERSONAL */
+  originalStatus: ApiRecipeStatus | null
 }
 
-const PLACEHOLDER_COVER = "https://placehold.co/800x450/f5e6d3/8b4513?text=Ảnh+Bìa"
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
 const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; dot: string }[] = [
@@ -125,6 +138,28 @@ const DIFFICULTY_FROM_API: Record<ApiRecipeDifficulty, RecipeDifficulty> = {
 // here never touches the shared catalog.
 const INGREDIENT_UNITS = ["g", "kg", "ml", "lít", "muỗng canh", "muỗng cà phê", "cái", "quả", "lá", "nhúm", "vừa đủ"]
 
+const TITLE_MAX_LENGTH = 255 // BE `recipes.title` is a default varchar(255) column
+
+function SectionTitle({ title, count, description }: { title: string; count?: number; description?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <h2 className="flex items-center gap-2 font-semibold">
+        {title}
+        {count !== undefined && count > 0 && <Badge variant="secondary" className="tabular-nums">{count}</Badge>}
+      </h2>
+      {description && <p className="text-xs font-normal text-muted-foreground">{description}</p>}
+    </div>
+  )
+}
+
+function UnmatchedHint({ name }: { name: string }) {
+  return (
+    <p className="ml-6 flex items-center gap-1 text-xs text-warning">
+      <AlertTriangle className="size-3" /> "{name}" chưa khớp danh mục — tìm và chọn lại từ danh mục để có thể lưu công thức.
+    </p>
+  )
+}
+
 function IngredientRowsEditor({
   rows,
   steps,
@@ -146,7 +181,7 @@ function IngredientRowsEditor({
         <Button type="button" variant="outline" size="sm" onClick={onAdd}>Thêm nguyên liệu</Button>
       </div>
       {rows.map((ingredient) => {
-        const used = steps && ingredient.ingredientId ? ingredientUsageAcrossSteps(ingredient.ingredientId, steps) : null
+        const used = steps && steps.length > 0 && ingredient.name ? ingredientUsageAcrossSteps(ingredient.ref, steps) : null
         const balanced = used === null || used === ingredient.quantity
         return (
           <div key={ingredient.localId} className="flex flex-col gap-1">
@@ -196,6 +231,7 @@ function IngredientRowsEditor({
               value={ingredient.note}
               onChange={(e) => onUpdate(ingredient.localId, { note: e.target.value })}
             />
+            {!ingredient.ingredientId && ingredient.name && <UnmatchedHint name={ingredient.name} />}
             {used !== null && (
               <p className={`ml-6 text-xs ${balanced ? "text-success" : "text-destructive"}`}>
                 Đã phân bổ ở các bước: {used}/{ingredient.quantity} {ingredient.unit}
@@ -230,7 +266,7 @@ function ToolRowsEditor({
       </div>
       {rows.map((tool) => {
         const overusedStep =
-          steps && tool.toolId ? steps.find((step) => (step.tools.find((row) => row.toolId === tool.toolId)?.quantity ?? 0) > tool.quantity) : undefined
+          steps && tool.name ? steps.find((step) => (step.tools.find((row) => row.ref === tool.ref)?.quantity ?? 0) > tool.quantity) : undefined
         return (
           <div key={tool.localId} className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -267,6 +303,7 @@ function ToolRowsEditor({
               value={tool.note}
               onChange={(e) => onUpdate(tool.localId, { note: e.target.value })}
             />
+            {!tool.toolId && tool.name && <UnmatchedHint name={tool.name} />}
             {overusedStep && (
               <p className="ml-6 text-xs text-destructive">
                 Bước {overusedStep.stepNumber} đang dùng nhiều hơn số lượng {tool.quantity} này — giảm số lượng ở bước đó hoặc tăng số lượng ở đây.
@@ -294,14 +331,14 @@ function StepIngredientChecklist({
   onQuantityChange: (localId: string, quantity: number) => void
   onNoteChange: (localId: string, note: string) => void
 }) {
-  const available = options.filter((option) => option.ingredientId && option.name)
+  const available = options.filter((option) => option.name)
   if (available.length === 0) {
     return <p className="text-xs text-muted-foreground">Thêm nguyên liệu ở mục "Nguyên liệu (cả công thức)" phía trên trước.</p>
   }
   return (
     <div className="flex flex-col gap-1.5">
       {available.map((option) => {
-        const match = selected.find((row) => row.ingredientId === option.ingredientId)
+        const match = selected.find((row) => row.ref === option.ref)
         return (
           <div key={option.localId} className="flex items-center gap-2">
             <Checkbox checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
@@ -343,14 +380,14 @@ function StepToolChecklist({
   onQuantityChange: (localId: string, quantity: number) => void
   onNoteChange: (localId: string, note: string) => void
 }) {
-  const available = options.filter((option) => option.toolId && option.name)
+  const available = options.filter((option) => option.name)
   if (available.length === 0) {
     return <p className="text-xs text-muted-foreground">Thêm dụng cụ ở mục "Dụng cụ (cả công thức)" phía trên trước.</p>
   }
   return (
     <div className="flex flex-col gap-1.5">
       {available.map((option) => {
-        const match = selected.find((row) => row.toolId === option.toolId)
+        const match = selected.find((row) => row.ref === option.ref)
         return (
           <div key={option.localId} className="flex items-center gap-2">
             <Checkbox checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
@@ -379,16 +416,17 @@ function StepToolChecklist({
 }
 
 const INITIAL_FORM: RecipeFormData = {
-  title: "", description: "", coverImage: PLACEHOLDER_COVER, coverImageId: null, videoId: null, categoryId: "", difficulty: "easy",
-  prepTime: 30, cookTime: 60, servings: 4, ingredients: [], tools: [], steps: [], tags: [], status: "draft",
+  title: "", description: "", coverImage: "", coverImageId: null, extraImageIds: [], videoId: null, categoryId: "", difficulty: "easy",
+  prepTime: 30, cookTime: 60, servings: 4, ingredients: [], tools: [], steps: [], tags: [], originalStatus: null,
 }
 
 function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
   return {
     title: recipe.title,
     description: recipe.description ?? "",
-    coverImage: recipe.imageUrls?.[0] ?? PLACEHOLDER_COVER,
+    coverImage: recipe.imageUrls?.[0] ?? "",
     coverImageId: recipe.imageIds?.[0] ?? null,
+    extraImageIds: recipe.imageIds?.slice(1) ?? [],
     videoId: recipe.videoId ?? null,
     categoryId: recipe.categoryId ?? "",
     difficulty: recipe.difficulty ? DIFFICULTY_FROM_API[recipe.difficulty] : "easy",
@@ -399,7 +437,8 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     // the editor needs the catalog `ingredientId` (Luồng B), and the display name is `ingredientName`.
     ingredients: recipe.ingredients.map((ingredient) => ({
       localId: generateId(),
-      ingredientId: ingredient.ingredientId,
+      ref: rowRef("i", ingredient.id),
+      ingredientId: ingredient.ingredientId ?? null,
       name: ingredient.ingredientName || ingredient.rawName || "",
       unit: ingredient.unit ?? "",
       quantity: ingredient.quantity ?? 0,
@@ -407,7 +446,8 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     })),
     tools: recipe.tools.map((tool) => ({
       localId: generateId(),
-      toolId: tool.toolId,
+      ref: rowRef("t", tool.id),
+      toolId: tool.toolId ?? null,
       name: tool.toolName || tool.rawName || "",
       quantity: tool.quantity ?? 1,
       note: tool.note ?? "",
@@ -425,11 +465,13 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
         stepType: step.recipeStepType ? STEP_TYPE_FROM_API[step.recipeStepType] : "preparation",
         image: step.imageUrls?.[0] ?? null,
         imageId: step.imageIds?.[0] ?? null,
+        extraImageIds: step.imageIds?.slice(1) ?? [],
         // Step rows: `link.id` is the step-link id and `link.recipeIngredientId`/`recipeToolId` the
         // recipe-row id — neither is used here; Luồng B re-sends the catalog `ingredientId`/`toolId`.
         ingredients: step.ingredients.map((link) => ({
           localId: generateId(),
-          ingredientId: link.ingredientId,
+          ref: rowRef("i", link.recipeIngredientId),
+          ingredientId: link.ingredientId ?? null,
           name: link.ingredientName || link.rawName || "",
           unit: link.unit ?? "",
           quantity: link.quantity,
@@ -437,33 +479,44 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
         })),
         tools: step.tools.map((link) => ({
           localId: generateId(),
-          toolId: link.toolId,
+          ref: rowRef("t", link.recipeToolId),
+          toolId: link.toolId ?? null,
           name: link.toolName || link.rawName || "",
           quantity: link.quantity,
           note: link.note ?? "",
         })),
       })),
     tags: [],
-    status: recipe.recipeStatus === "PUBLISHED" ? "published" : "draft",
+    originalStatus: recipe.recipeStatus ?? null,
   }
 }
 
-function toToolEmbedded(tools: ToolRow[]) {
-  return tools
-    .filter((tool) => tool.toolId)
-    .map((tool) => ({ toolId: tool.toolId as string, quantity: tool.quantity, note: tool.note || undefined }))
+/**
+ * [Luồng B] recipe-level rows, by catalog id. `unit` is required on every recipe-level ingredient
+ * (BE `RecipeServiceImpl.requireUnit`). Rows without a catalog id never get here — `findFormError` blocks
+ * the save until they are picked from the catalog or removed.
+ */
+function toRecipeIngredients(rows: IngredientRow[]): IngredientEmbeddedRequest[] {
+  return rows.flatMap((row) =>
+    row.ingredientId ? [{ ingredientId: row.ingredientId, quantity: row.quantity, unit: row.unit.trim(), note: row.note || undefined }] : [],
+  )
 }
-/** [Luồng B] catalog-id refs for `RecipeRequest`. `withUnit` is for recipe-level rows only: the BE
- * (`RecipeServiceImpl.requireUnit`) rejects a recipe ingredient without `unit`, and ignores it on step rows. */
-function toIngredientEmbedded(ingredients: IngredientRow[], withUnit = false) {
-  return ingredients
-    .filter((ingredient) => ingredient.ingredientId)
-    .map((ingredient) => ({
-      ingredientId: ingredient.ingredientId as string,
-      quantity: ingredient.quantity,
-      unit: withUnit ? ingredient.unit || undefined : undefined,
-      note: ingredient.note || undefined,
-    }))
+function toRecipeTools(rows: ToolRow[]): ToolEmbeddedRequest[] {
+  return rows.flatMap((row) => (row.toolId ? [{ toolId: row.toolId, quantity: row.quantity, note: row.note || undefined }] : []))
+}
+/** Step rows point back at their recipe row by catalog id. Resolved through the recipe row (matched on the
+ * editor-local `ref`, not the step row's own copy) so re-picking a catalog item on the recipe row carries over. */
+function toStepIngredients(stepRows: IngredientRow[], recipeRows: IngredientRow[]): IngredientEmbeddedRequest[] {
+  return stepRows.flatMap((row): IngredientEmbeddedRequest[] => {
+    const parent = recipeRows.find((r) => r.ref === row.ref)
+    return parent?.ingredientId ? [{ ingredientId: parent.ingredientId, quantity: row.quantity, note: row.note || undefined }] : []
+  })
+}
+function toStepTools(stepRows: ToolRow[], recipeRows: ToolRow[]): ToolEmbeddedRequest[] {
+  return stepRows.flatMap((row): ToolEmbeddedRequest[] => {
+    const parent = recipeRows.find((r) => r.ref === row.ref)
+    return parent?.toolId ? [{ toolId: parent.toolId, quantity: row.quantity, note: row.note || undefined }] : []
+  })
 }
 
 /**
@@ -482,43 +535,77 @@ function computeTimesFromSteps(steps: RecipeStep[]): { prepTime: number; cookTim
   return { prepTime, cookTime }
 }
 
-/** How much of a recipe-level ingredient's quantity is currently assigned across all steps. */
-function ingredientUsageAcrossSteps(ingredientId: string, steps: RecipeStep[]): number {
+/** How much of a recipe-level ingredient's quantity (row `ref`) is currently assigned across all steps. */
+function ingredientUsageAcrossSteps(ref: string, steps: RecipeStep[]): number {
   return steps.reduce(
-    (sum, step) => sum + step.ingredients.filter((ing) => ing.ingredientId === ingredientId).reduce((s, ing) => s + ing.quantity, 0),
+    (sum, step) => sum + step.ingredients.filter((ing) => ing.ref === ref).reduce((s, ing) => s + ing.quantity, 0),
     0,
   )
 }
 
 /**
- * The backend requires (`RecipeStepResourceHelper.validateEmbeddedRecipe`), whenever a recipe has
- * at least one step: for every recipe-level ingredient, the quantities assigned to it across all
- * steps must sum to EXACTLY the recipe's quantity for that ingredient; and no single step's tool
- * quantity may exceed the recipe's quantity for that tool. The BE rejects violations with a 400
- * (`STEP_QUANTITY_MISMATCH` / `STEP_QUANTITY_EXCEEDS_RECIPE`), and it does so for drafts too — so this
- * is checked client-side first to give a clearer message before submitting.
+ * Client-side mirror of the BE rules for `POST`/`PUT /recipes`, checked before submitting so the baker
+ * gets a specific Vietnamese message instead of a generic 400 — or, for step numbering / duplicate media,
+ * a 500 (the BE throws a plain RuntimeException for those in `RecipeMediaHelper`).
+ * Quantity rules (`RecipeStepResourceHelper.validateEmbeddedRecipe`, applied to drafts too): each recipe
+ * ingredient's step quantities must sum to EXACTLY its recipe quantity; no step may use more of a tool
+ * than the recipe lists.
  */
-function findAllocationError(form: RecipeFormData): string | null {
-  // BE `RecipeServiceImpl.requireUnit` rejects any recipe-level ingredient without a unit.
-  const missingUnit = form.ingredients.find((ingredient) => ingredient.ingredientId && !ingredient.unit.trim())
-  if (missingUnit) {
-    return `Nguyên liệu "${missingUnit.name}" chưa chọn đơn vị.`
+function findFormError(form: RecipeFormData): string | null {
+  if (!form.title.trim()) return "Vui lòng nhập tên công thức."
+  if (form.servings < 1) return "Khẩu phần phải từ 1 người trở lên."
+  if (form.prepTime < 0 || form.cookTime < 0) return "Thời gian chuẩn bị/nấu không được âm."
+
+  const blankIngredient = form.ingredients.some((row) => !row.name.trim())
+  const blankTool = form.tools.some((row) => !row.name.trim())
+  if (blankIngredient || blankTool) {
+    return `Có dòng ${blankIngredient ? "nguyên liệu" : "dụng cụ"} chưa chọn từ danh mục — hãy chọn hoặc xóa dòng đó.`
+  }
+
+  for (const row of form.ingredients) {
+    if (!(row.quantity > 0)) return `Nguyên liệu "${row.name}" phải có số lượng lớn hơn 0.`
+    if (!row.unit.trim()) return `Nguyên liệu "${row.name}" chưa chọn đơn vị.`
+    if (row.unit.length > 255) return `Đơn vị của "${row.name}" quá dài (tối đa 255 ký tự).`
+  }
+  for (const row of form.tools) {
+    if (!(row.quantity > 0)) return `Dụng cụ "${row.name}" phải có số lượng lớn hơn 0.`
+  }
+
+  const dupIngredient = form.ingredients.find(
+    (row, i) => row.ingredientId && form.ingredients.findIndex((r) => r.ingredientId === row.ingredientId) !== i,
+  )
+  if (dupIngredient) return `Nguyên liệu "${dupIngredient.name}" bị lặp — gộp thành một dòng.`
+  const dupTool = form.tools.find((row, i) => row.toolId && form.tools.findIndex((r) => r.toolId === row.toolId) !== i)
+  if (dupTool) return `Dụng cụ "${dupTool.name}" bị lặp — gộp thành một dòng.`
+
+  // Every row must come from the catalog — the BE requires `ingredientId`/`toolId` on create/update.
+  const unmatched = [...form.ingredients.filter((row) => !row.ingredientId), ...form.tools.filter((row) => !row.toolId)].map(
+    (row) => `"${row.name || "(chưa chọn)"}"`,
+  )
+  if (unmatched.length > 0) {
+    return `Chưa chọn từ danh mục: ${unmatched.join(", ")}. Hãy tìm và chọn từ danh mục (hoặc xoá dòng) trước khi lưu.`
+  }
+
+  for (const step of form.steps) {
+    if (!step.description.trim()) return `Bước ${step.stepNumber} chưa có hướng dẫn.`
+    if (step.durationMinutes < 0) return `Thời gian của Bước ${step.stepNumber} không được âm.`
+    for (const row of [...step.ingredients, ...step.tools]) {
+      if (!(row.quantity > 0)) return `Bước ${step.stepNumber}: số lượng "${row.name}" phải lớn hơn 0.`
+    }
   }
 
   if (form.steps.length === 0) return null
 
   for (const ingredient of form.ingredients) {
-    if (!ingredient.ingredientId) continue
-    const used = ingredientUsageAcrossSteps(ingredient.ingredientId, form.steps)
+    const used = ingredientUsageAcrossSteps(ingredient.ref, form.steps)
     if (used !== ingredient.quantity) {
       return `Nguyên liệu "${ingredient.name}" đã phân bổ ${used}${ingredient.unit} ở các bước, cần đúng ${ingredient.quantity}${ingredient.unit} (bằng số lượng ở mục "Nguyên liệu (cả công thức)").`
     }
   }
 
   for (const tool of form.tools) {
-    if (!tool.toolId) continue
     for (const step of form.steps) {
-      const used = step.tools.find((row) => row.toolId === tool.toolId)
+      const used = step.tools.find((row) => row.ref === tool.ref)
       if (used && used.quantity > tool.quantity) {
         return `Dụng cụ "${tool.name}" ở Bước ${step.stepNumber} dùng ${used.quantity}, vượt quá số lượng ${tool.quantity} ở mục "Dụng cụ (cả công thức)".`
       }
@@ -528,31 +615,31 @@ function findAllocationError(form: RecipeFormData): string | null {
   return null
 }
 
-function buildRecipeRequest(form: RecipeFormData, status: "draft" | "published"): RecipeRequest {
+function buildRecipeRequest(form: RecipeFormData, status: ApiRecipeStatus): RecipeRequest {
   return {
     categoryId: form.categoryId || undefined,
-    title: form.title,
+    title: form.title.trim(),
     description: form.description || undefined,
-    imageIds: form.coverImageId ? [form.coverImageId] : undefined,
+    // Full replace: send every image (cover first), not just the one the editor shows.
+    imageIds: form.coverImageId ? [form.coverImageId, ...form.extraImageIds] : form.extraImageIds,
     videoId: form.videoId ?? undefined,
     difficulty: DIFFICULTY_TO_API[form.difficulty],
-    // Optional on the BE now (prep/cook ≥ 0, servings ≥ 1) — the inputs stay, but a blank/invalid
-    // servings is omitted rather than sent as 0 (which would fail `@Min(1)`).
     prepTimeMinutes: form.prepTime,
     cookTimeMinutes: form.cookTime,
     servings: form.servings >= 1 ? form.servings : undefined,
-    recipeStatus: status === "published" ? ApiRecipeStatus.Published : ApiRecipeStatus.Draft,
-    tools: toToolEmbedded(form.tools),
-    ingredients: toIngredientEmbedded(form.ingredients, true),
-    steps: form.steps.map((step) => ({
-      stepNumber: step.stepNumber,
-      instruction: step.description,
+    recipeStatus: status,
+    tools: toRecipeTools(form.tools),
+    ingredients: toRecipeIngredients(form.ingredients),
+    // stepNumber re-sequenced 1..n as a last guard — the BE answers a gap/duplicate with a 500.
+    steps: form.steps.map((step, index) => ({
+      stepNumber: index + 1,
+      instruction: step.description.trim(),
       durationMinutes: step.durationMinutes,
       notes: step.notes || undefined,
       recipeStepType: STEP_TYPE_TO_API[step.stepType],
-      imageIds: step.imageId ? [step.imageId] : undefined,
-      ingredients: toIngredientEmbedded(step.ingredients),
-      tools: toToolEmbedded(step.tools),
+      imageIds: step.imageId ? [step.imageId, ...step.extraImageIds] : step.extraImageIds,
+      ingredients: toStepIngredients(step.ingredients, form.ingredients),
+      tools: toStepTools(step.tools, form.tools),
     })),
   }
 }
@@ -568,6 +655,13 @@ export default function RecipeEditorPage() {
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  /** failed initial load (404 also covers someone else's PERSONAL recipe — the BE hides it on purpose) */
+  const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null)
+  const [uploadingCount, setUploadingCount] = useState(0)
+  /** show the inline "title required" error once the field was left blank or a save was attempted */
+  const [titleTouched, setTitleTouched] = useState(false)
+  /** title as loaded from the BE — names the "…/recipes/:id" breadcrumb (not live-updated while typing) */
+  const [loadedTitle, setLoadedTitle] = useState("")
   const [tagInput, setTagInput] = useState("")
   const [newCategoryName, setNewCategoryName] = useState("")
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
@@ -578,21 +672,39 @@ export default function RecipeEditorPage() {
   const [activeStepUploadId, setActiveStepUploadId] = useState<string | null>(null)
 
   useEffect(() => {
-    recipeCategoryService.list(undefined, { size: 100 }).then((page) => setCategories(page.content))
+    recipeCategoryService
+      .list(undefined, { size: 100 })
+      .then((page) => setCategories(page.content))
+      .catch(() => setCategories([]))
   }, [])
 
   useEffect(() => {
     setIsDirty(false)
     setSaveError(null)
+    setLoadError(null)
     if (!id) {
       setForm(INITIAL_FORM)
+      setIsLoadingRecipe(false)
       return
     }
+    let cancelled = false
     setIsLoadingRecipe(true)
     recipeApiService
       .get(id)
-      .then((recipe) => setForm(mapApiRecipeToForm(recipe)))
-      .finally(() => setIsLoadingRecipe(false))
+      .then((recipe) => {
+        if (cancelled) return
+        setForm(mapApiRecipeToForm(recipe))
+        setLoadedTitle(recipe.title)
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError({ status: getApiErrorStatus(err), message: getRecipeErrorMessage(err, "Không thể tải công thức.") })
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRecipe(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [id])
 
   function patch(partial: Partial<RecipeFormData>) {
@@ -619,7 +731,7 @@ export default function RecipeEditorPage() {
   }
 
   function addIngredient() {
-    patch({ ingredients: [...form.ingredients, { localId: generateId(), ingredientId: null, name: "", unit: "", quantity: 1, note: "" }] })
+    patch({ ingredients: [...form.ingredients, { localId: generateId(), ref: `i-${generateId()}`, ingredientId: null, name: "", unit: "", quantity: 1, note: "" }] })
   }
   function updateIngredient(localId: string, changes: Partial<IngredientRow>) {
     patch({ ingredients: form.ingredients.map((ing) => (ing.localId === localId ? { ...ing, ...changes } : ing)) })
@@ -632,13 +744,13 @@ export default function RecipeEditorPage() {
       // ingredient the recipe itself no longer lists.
       steps: form.steps.map((step) => ({
         ...step,
-        ingredients: step.ingredients.filter((ing) => !removed || ing.ingredientId !== removed.ingredientId),
+        ingredients: step.ingredients.filter((ing) => !removed || ing.ref !== removed.ref),
       })),
     })
   }
 
   function addTool() {
-    patch({ tools: [...form.tools, { localId: generateId(), toolId: null, name: "", quantity: 1, note: "" }] })
+    patch({ tools: [...form.tools, { localId: generateId(), ref: `t-${generateId()}`, toolId: null, name: "", quantity: 1, note: "" }] })
   }
   function updateTool(localId: string, changes: Partial<ToolRow>) {
     patch({ tools: form.tools.map((tool) => (tool.localId === localId ? { ...tool, ...changes } : tool)) })
@@ -649,7 +761,7 @@ export default function RecipeEditorPage() {
       tools: form.tools.filter((tool) => tool.localId !== localId),
       steps: form.steps.map((step) => ({
         ...step,
-        tools: step.tools.filter((tool) => !removed || tool.toolId !== removed.toolId),
+        tools: step.tools.filter((tool) => !removed || tool.ref !== removed.ref),
       })),
     })
   }
@@ -658,7 +770,7 @@ export default function RecipeEditorPage() {
     patch({
       steps: [
         ...form.steps,
-        { id: generateId(), stepNumber: form.steps.length + 1, title: "", description: "", durationMinutes: 5, notes: "", stepType: "preparation", image: null, imageId: null, ingredients: [], tools: [] },
+        { id: generateId(), stepNumber: form.steps.length + 1, title: "", description: "", durationMinutes: 5, notes: "", stepType: "preparation", image: null, imageId: null, extraImageIds: [], ingredients: [], tools: [] },
       ],
     })
   }
@@ -673,11 +785,11 @@ export default function RecipeEditorPage() {
       updateStep(stepId, {
         ingredients: [
           ...step.ingredients,
-          { localId: generateId(), ingredientId: option.ingredientId, name: option.name, unit: option.unit, quantity: option.quantity || 1, note: "" },
+          { localId: generateId(), ref: option.ref, ingredientId: option.ingredientId, name: option.name, unit: option.unit, quantity: option.quantity || 1, note: "" },
         ],
       })
     } else {
-      updateStep(stepId, { ingredients: step.ingredients.filter((ing) => ing.ingredientId !== option.ingredientId) })
+      updateStep(stepId, { ingredients: step.ingredients.filter((ing) => ing.ref !== option.ref) })
     }
   }
   function updateStepIngredientQuantity(stepId: string, localId: string, quantity: number) {
@@ -696,10 +808,10 @@ export default function RecipeEditorPage() {
     if (!step) return
     if (checked) {
       updateStep(stepId, {
-        tools: [...step.tools, { localId: generateId(), toolId: option.toolId, name: option.name, quantity: option.quantity || 1, note: "" }],
+        tools: [...step.tools, { localId: generateId(), ref: option.ref, toolId: option.toolId, name: option.name, quantity: option.quantity || 1, note: "" }],
       })
     } else {
-      updateStep(stepId, { tools: step.tools.filter((tool) => tool.toolId !== option.toolId) })
+      updateStep(stepId, { tools: step.tools.filter((tool) => tool.ref !== option.ref) })
     }
   }
   function updateStepToolQuantity(stepId: string, localId: string, quantity: number) {
@@ -743,8 +855,17 @@ export default function RecipeEditorPage() {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
-    const media = await mediaService.uploadImage(file)
-    patch({ coverImage: media.url, coverImageId: media.id })
+    setSaveError(validateImageFile(file))
+    if (validateImageFile(file)) return
+    setUploadingCount((n) => n + 1)
+    try {
+      const media = await mediaService.uploadImage(file)
+      patch({ coverImage: media.url, coverImageId: media.id })
+    } catch (err) {
+      setSaveError(getRecipeErrorMessage(err, "Không thể tải ảnh bìa lên. Vui lòng thử lại."))
+    } finally {
+      setUploadingCount((n) => n - 1)
+    }
   }
 
   async function handleStepImageChange(event: ChangeEvent<HTMLInputElement>) {
@@ -753,8 +874,19 @@ export default function RecipeEditorPage() {
     const stepId = activeStepUploadId
     setActiveStepUploadId(null)
     if (!file || !stepId) return
-    const media = await mediaService.uploadImage(file)
-    updateStep(stepId, { image: media.url, imageId: media.id })
+    setSaveError(validateImageFile(file))
+    if (validateImageFile(file)) return
+    setUploadingCount((n) => n + 1)
+    try {
+      const media = await mediaService.uploadImage(file)
+      // functional update — the form may have changed while the upload was in flight
+      setForm((f) => ({ ...f, steps: f.steps.map((step) => (step.id === stepId ? { ...step, image: media.url, imageId: media.id } : step)) }))
+      setIsDirty(true)
+    } catch (err) {
+      setSaveError(getRecipeErrorMessage(err, "Không thể tải ảnh bước lên. Vui lòng thử lại."))
+    } finally {
+      setUploadingCount((n) => n - 1)
+    }
   }
 
   function triggerStepImageUpload(stepId: string) {
@@ -762,19 +894,35 @@ export default function RecipeEditorPage() {
     stepInputRef.current?.click()
   }
 
-  async function handleSave(status: "draft" | "published") {
+  const isPersonal = form.originalStatus === ApiRecipeStatus.Personal
+
+  // Breadcrumb: "Công thức của tôi › <tên công thức> › Chỉnh sửa" instead of "› Chi tiết › Edit".
+  useBreadcrumbLabel(id ? ROUTES.BAKERSTAFF.recipeDetail(id) : undefined, loadedTitle)
+
+  async function handleSave(intent: "draft" | "published") {
+    if (isSaving) return
     setSaveError(null)
-    const allocationError = findAllocationError(form)
-    if (allocationError) {
-      setSaveError(allocationError)
+    // "Lưu nháp" keeps a PERSONAL recipe PERSONAL instead of turning it into a DRAFT.
+    const status = intent === "published" ? ApiRecipeStatus.Published : isPersonal ? ApiRecipeStatus.Personal : ApiRecipeStatus.Draft
+    // Once there are steps, prepTime/cookTime are derived from their durationMinutes (see
+    // computeTimesFromSteps) rather than whatever was last typed into the now-disabled inputs.
+    const effectiveForm = form.steps.length > 0 ? { ...form, ...computeTimesFromSteps(form.steps) } : form
+    const formError = findFormError(effectiveForm)
+    if (!form.title.trim()) {
+      setTitleTouched(true)
+      document.getElementById("r-title")?.focus()
+    }
+    if (formError) {
+      setSaveError(formError)
+      return
+    }
+    const payload = buildRecipeRequest(effectiveForm, status)
+    if (hasDuplicateMedia(payload)) {
+      setSaveError("Một ảnh đang được dùng ở nhiều chỗ (ảnh bìa / ảnh bước). Mỗi ảnh chỉ được dùng một lần — hãy tải lại ảnh khác.")
       return
     }
     setIsSaving(true)
     try {
-      // Once there are steps, prepTime/cookTime are derived from their durationMinutes (see
-      // computeTimesFromSteps) rather than whatever was last typed into the now-disabled inputs.
-      const effectiveForm = form.steps.length > 0 ? { ...form, ...computeTimesFromSteps(form.steps) } : form
-      const payload = buildRecipeRequest(effectiveForm, status)
       const saved = isEdit && id ? await recipeApiService.update(id, payload) : await recipeApiService.create(payload)
       setIsDirty(false)
       navigate(ROUTES.BAKERSTAFF.recipeDetail(saved.id))
@@ -789,222 +937,275 @@ export default function RecipeEditorPage() {
     }
   }
 
+  function handleBack() {
+    if (isDirty && !window.confirm("Bạn có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?")) return
+    navigate(ROUTES.BAKERSTAFF.recipes)
+  }
+
   const derivedTimes = useMemo(() => computeTimesFromSteps(form.steps), [form.steps])
   const hasSteps = form.steps.length > 0
   const displayPrepTime = hasSteps ? derivedTimes.prepTime : form.prepTime
   const displayCookTime = hasSteps ? derivedTimes.cookTime : form.cookTime
   const totalTime = displayPrepTime + displayCookTime
+  const titleInvalid = titleTouched && !form.title.trim()
 
   return (
     <div className="flex flex-col gap-6 pb-20">
-      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
-          <ArrowLeft className="size-4" /> Quay lại
+      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <Button variant="ghost" size="icon-sm" onClick={handleBack} title="Quay lại" aria-label="Quay lại">
+          <ArrowLeft className="size-4" />
         </Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Input
-            value={form.title}
-            onChange={(e) => patch({ title: e.target.value })}
-            placeholder="Tên công thức..."
-            className="h-auto border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0"
-          />
-          {isDirty && <span className="size-2 shrink-0 rounded-full bg-warning" title="Chưa lưu" />}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-semibold">{isEdit ? "Sửa công thức" : "Tạo công thức mới"}</h1>
+            {form.originalStatus && (
+              <Badge variant="outline" className="shrink-0">
+                {{ DRAFT: "Nháp", PUBLISHED: "Đã đăng", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" }[form.originalStatus]}
+              </Badge>
+            )}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {isLoadingRecipe ? (
+              <Skeleton className="mt-1 h-3 w-40" />
+            ) : uploadingCount > 0 ? (
+              <span className="inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" /> Đang tải ảnh...</span>
+            ) : isDirty ? (
+              <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-warning" /> Có thay đổi chưa lưu</span>
+            ) : (
+              form.title.trim() || "Chưa đặt tên"
+            )}
+          </div>
         </div>
-        <Button variant="outline" disabled={isSaving} onClick={() => handleSave("draft")}>Lưu nháp</Button>
-        <Button disabled={isSaving} onClick={() => handleSave("published")}>Đăng công thức</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" disabled={isSaving || uploadingCount > 0 || isLoadingRecipe || !!loadError} onClick={() => handleSave("draft")}>
+            {isPersonal ? "Lưu" : "Lưu nháp"}
+          </Button>
+          <Button disabled={isSaving || uploadingCount > 0 || isLoadingRecipe || !!loadError} onClick={() => handleSave("published")}>
+            {isSaving && <Loader2 className="size-4 animate-spin" />}
+            {form.originalStatus === ApiRecipeStatus.Published ? "Lưu & đăng" : "Đăng công thức"}
+          </Button>
+        </div>
       </div>
 
-      {saveError && <p className="text-sm text-destructive">{saveError}</p>}
+      {saveError && (
+        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <span>{saveError}</span>
+          <button type="button" onClick={() => setSaveError(null)} aria-label="Đóng">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
 
-      {isLoadingRecipe ? (
-        <div className="flex flex-col gap-6">
-          <Skeleton className="h-4 w-48" />
-          <Card>
-            <CardHeader className="font-semibold">Thông tin cơ bản</CardHeader>
-            <CardContent className="grid gap-4 xl:grid-cols-[300px_1fr]">
-              <Skeleton className="aspect-video w-full rounded-lg" />
-              <div className="grid gap-4">
+      {loadError ? (
+        <div className="flex flex-col items-center gap-2 py-16 text-center">
+          <p className="font-semibold">
+            {loadError.status === 404 ? "Không tìm thấy công thức" : loadError.status === 403 ? "Bạn không có quyền sửa công thức này" : "Không thể tải công thức"}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {loadError.status === 404 ? "Công thức không tồn tại, đã bị xóa, hoặc là công thức cá nhân của người khác." : loadError.message}
+          </p>
+          <Button variant="outline" className="mt-2" onClick={() => navigate(ROUTES.BAKERSTAFF.recipes)}>
+            <ArrowLeft className="size-4" /> Công thức của tôi
+          </Button>
+        </div>
+      ) : isLoadingRecipe ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true" aria-label="Đang tải công thức">
+          <div className="flex min-w-0 flex-col gap-6">
+            {/* title + description */}
+            <Card>
+              <CardContent className="flex flex-col gap-4 pt-6">
                 <div className="grid gap-2">
-                  <Skeleton className="h-4 w-16" />
-                  <Skeleton className="h-20 w-full" />
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-12 w-full" />
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-56" />
+                    <Skeleton className="h-3 w-12" />
+                  </div>
                 </div>
+                <div className="grid gap-2">
+                  <Skeleton className="h-4 w-12" />
+                  <Skeleton className="h-24 w-full" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* ingredients / tools */}
+            {[3, 2].map((rows, i) => (
+              <Card key={i}>
+                <CardHeader className="flex flex-col gap-1.5">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-3 w-80 max-w-full" />
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3 w-64 max-w-[60%]" />
+                    <Skeleton className="h-8 w-28" />
+                  </div>
+                  {Array.from({ length: rows }).map((_, r) => (
+                    <div key={r} className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="size-4 shrink-0" />
+                        <Skeleton className="h-9 flex-1" />
+                        <Skeleton className="h-9 w-20" />
+                        {i === 0 && <Skeleton className="h-9 w-28" />}
+                        <Skeleton className="size-8" />
+                      </div>
+                      <Skeleton className="ml-6 h-9" />
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            ))}
+
+            {/* steps */}
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-3 w-72 max-w-full" />
+                </div>
+                <Skeleton className="h-8 w-24" />
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <Card key={i}>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <div className="flex gap-1">
+                        <Skeleton className="size-8" />
+                        <Skeleton className="size-8" />
+                        <Skeleton className="size-8" />
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3">
+                      <Skeleton className="h-20 w-full" />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Skeleton className="h-9 w-full" />
+                        <Skeleton className="h-9 w-full" />
+                      </div>
+                      <Skeleton className="h-16 w-full" />
+                      <Skeleton className="aspect-4/3 w-full max-w-xs" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+
+          <aside className="flex flex-col gap-6">
+            <Card className="gap-0 overflow-hidden py-0">
+              <Skeleton className="aspect-video w-full rounded-none" />
+              <div className="px-4 py-3"><Skeleton className="h-3 w-40" /></div>
+            </Card>
+            <Card>
+              <CardHeader><Skeleton className="h-5 w-24" /></CardHeader>
+              <CardContent className="flex flex-col gap-4">
                 <div className="grid gap-2">
                   <Skeleton className="h-4 w-20" />
                   <Skeleton className="h-9 w-full" />
                 </div>
                 <div className="grid gap-2">
-                  <Skeleton className="h-4 w-16" />
-                  <div className="flex gap-4">
-                    <Skeleton className="h-5 w-16" />
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-4 w-14" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <Skeleton className="h-9" />
+                    <Skeleton className="h-9" />
+                    <Skeleton className="h-9" />
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <Skeleton className="h-9 w-full" />
-                  <Skeleton className="h-9 w-full" />
-                  <Skeleton className="h-9 w-full" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><Skeleton className="h-5 w-40" /></CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <Skeleton className="h-14" />
+                  <Skeleton className="h-14" />
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="font-semibold">Nguyên liệu (cả công thức)</CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-2/3" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="font-semibold">Dụng cụ (cả công thức)</CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-2/3" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="font-semibold">Các bước</CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <Card key={i}>
-                  <CardContent className="flex flex-col gap-3 pt-6">
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-16 w-full" />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Skeleton className="h-9 w-full" />
-                      <Skeleton className="h-9 w-full" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </CardContent>
-          </Card>
+                <Skeleton className="h-14" />
+                <Skeleton className="h-16 rounded-lg" />
+              </CardContent>
+            </Card>
+          </aside>
         </div>
       ) : (
         <>
-      <div className="text-sm text-muted-foreground">Tổng thời gian ước tính: {totalTime} phút</div>
-
-      <Card>
-        <CardHeader className="font-semibold">Thông tin cơ bản</CardHeader>
-        <CardContent className="grid gap-4 xl:grid-cols-[300px_1fr]">
-          <div className="group relative aspect-video overflow-hidden rounded-lg border">
-            <img src={form.coverImage} alt="Ảnh bìa" className="size-full object-cover" />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-              <Button type="button" size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
-                <Camera className="size-4" /> Thay ảnh bìa
-              </Button>
-            </div>
-            <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverImageChange} />
-          </div>
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="r-desc">Mô tả</Label>
-              <Textarea id="r-desc" rows={3} value={form.description} onChange={(e) => patch({ description: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Danh mục*</Label>
-              <div className="flex gap-2">
-                <Select value={form.categoryId} onValueChange={(v) => patch({ categoryId: v })}>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
-                  <SelectContent>
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button type="button" variant="outline" size="icon">
-                      <Plus className="size-4" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Tạo danh mục mới</DialogTitle>
-                    </DialogHeader>
-                    {categoryError && <p className="text-sm text-destructive">{categoryError}</p>}
-                    <Input
-                      placeholder="Tên danh mục..."
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleCreateCategory()}
-                    />
-                    <DialogFooter>
-                      <Button type="button" disabled={isCreatingCategory} onClick={handleCreateCategory}>
-                        Tạo danh mục
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label>Độ khó</Label>
-              <RadioGroup
-                className="flex gap-4"
-                value={form.difficulty}
-                onValueChange={(v) => patch({ difficulty: v as RecipeDifficulty })}
-              >
-                {DIFFICULTY_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm">
-                    <RadioGroupItem value={opt.value} />
-                    <span className={`size-2 rounded-full ${opt.dot}`} />
-                    {opt.label}
-                  </label>
-                ))}
-              </RadioGroup>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardContent className="flex flex-col gap-4 pt-6">
               <div className="grid gap-2">
-                <Label htmlFor="r-prep">Chuẩn bị (phút){hasSteps && " — tự động từ bước sơ chế"}</Label>
+                <Label htmlFor="r-title" className="text-sm">
+                  Tên công thức <span className="text-destructive">*</span>
+                </Label>
                 <Input
-                  id="r-prep"
-                  type="number"
-                  disabled={hasSteps}
-                  value={displayPrepTime}
-                  onChange={(e) => patch({ prepTime: Number(e.target.value) || 0 })}
+                  id="r-title"
+                  autoFocus={!isEdit}
+                  value={form.title}
+                  maxLength={TITLE_MAX_LENGTH}
+                  onChange={(e) => {
+                    patch({ title: e.target.value })
+                    if (e.target.value.trim()) setTitleTouched(false)
+                  }}
+                  onBlur={() => setTitleTouched(true)}
+                  placeholder="VD: Bánh bông lan trứng muối"
+                  aria-invalid={titleInvalid}
+                  className="h-12 text-lg font-semibold md:text-xl"
+                />
+                <div className="flex items-center justify-between text-xs">
+                  {titleInvalid ? (
+                    <span className="text-destructive">Vui lòng nhập tên công thức.</span>
+                  ) : (
+                    <span className="text-muted-foreground">Tên ngắn gọn, dễ tìm — sẽ hiển thị trên thẻ công thức.</span>
+                  )}
+                  <span className="text-muted-foreground tabular-nums">{form.title.length}/{TITLE_MAX_LENGTH}</span>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="r-desc">Mô tả</Label>
+                <Textarea
+                  id="r-desc"
+                  rows={4}
+                  placeholder="Giới thiệu ngắn về món: hương vị, nguồn gốc, mẹo nhỏ..."
+                  value={form.description}
+                  onChange={(e) => patch({ description: e.target.value })}
                 />
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="r-cook">Nấu (phút){hasSteps && " — tự động từ bước nấu"}</Label>
-                <Input
-                  id="r-cook"
-                  type="number"
-                  disabled={hasSteps}
-                  value={displayCookTime}
-                  onChange={(e) => patch({ cookTime: Number(e.target.value) || 0 })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="r-servings">Khẩu phần (người)</Label>
-                <Input id="r-servings" type="number" value={form.servings} onChange={(e) => patch({ servings: Number(e.target.value) || 0 })} />
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <SectionTitle title="Nguyên liệu" count={form.ingredients.length} description="Toàn bộ nguyên liệu của công thức. Các bước bên dưới chọn lại từ danh sách này." />
+            </CardHeader>
+            <CardContent>
+              <IngredientRowsEditor rows={form.ingredients} steps={form.steps} onAdd={addIngredient} onUpdate={updateIngredient} onRemove={removeIngredient} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <SectionTitle title="Dụng cụ" count={form.tools.length} description="Dụng cụ cần chuẩn bị cho cả công thức." />
+            </CardHeader>
+            <CardContent>
+              <ToolRowsEditor rows={form.tools} steps={form.steps} onAdd={addTool} onUpdate={updateTool} onRemove={removeTool} />
+            </CardContent>
+          </Card>
 
       <Card>
-        <CardHeader className="font-semibold">Nguyên liệu (cả công thức)</CardHeader>
-        <CardContent>
-          <IngredientRowsEditor rows={form.ingredients} steps={form.steps} onAdd={addIngredient} onUpdate={updateIngredient} onRemove={removeIngredient} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="font-semibold">Dụng cụ (cả công thức)</CardHeader>
-        <CardContent>
-          <ToolRowsEditor rows={form.tools} steps={form.steps} onAdd={addTool} onUpdate={updateTool} onRemove={removeTool} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between font-semibold">
-          Các bước
-          <Button type="button" variant="outline" size="sm" onClick={addStep}>Thêm bước</Button>
+        <CardHeader className="flex flex-row items-start justify-between gap-2">
+          <SectionTitle title="Các bước thực hiện" count={form.steps.length} description="Kéo lên/xuống để sắp xếp. Mỗi bước chọn nguyên liệu, dụng cụ từ danh sách phía trên." />
+          <Button type="button" variant="outline" size="sm" onClick={addStep}><Plus className="size-4" /> Thêm bước</Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {form.steps.length === 0 && (
+            <button
+              type="button"
+              onClick={addStep}
+              className="flex flex-col items-center gap-1 rounded-lg border border-dashed py-8 text-sm text-muted-foreground hover:bg-muted/40"
+            >
+              <Plus className="size-5" /> Chưa có bước nào — bấm để thêm bước đầu tiên
+            </button>
+          )}
           {form.steps.map((step, index) => (
             <Card key={step.id}>
               <CardHeader className="flex flex-row items-center justify-between">
@@ -1102,7 +1303,7 @@ export default function RecipeEditorPage() {
               </CardContent>
             </Card>
           ))}
-          <input ref={stepInputRef} type="file" accept="image/*" className="hidden" onChange={handleStepImageChange} />
+          <input ref={stepInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleStepImageChange} />
         </CardContent>
       </Card>
 
@@ -1129,6 +1330,136 @@ export default function RecipeEditorPage() {
           <p className="text-xs text-muted-foreground">Tags chưa được lưu — backend chưa hỗ trợ.</p>
         </CardContent>
       </Card>
+        </div>
+
+        <aside className="flex flex-col gap-6 lg:sticky lg:top-20">
+          <Card className="overflow-hidden py-0">
+            <div className="group relative aspect-video overflow-hidden bg-muted">
+              <RecipeCoverImage src={form.coverImage} alt="Ảnh bìa" label="Chưa có ảnh bìa" className="size-full" />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <Button type="button" size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
+                  <Camera className="size-4" /> {form.coverImageId ? "Thay ảnh bìa" : "Tải ảnh bìa"}
+                </Button>
+              </div>
+              <input ref={coverInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleCoverImageChange} />
+            </div>
+            <p className="px-4 pb-3 text-xs text-muted-foreground">Ảnh bìa — tỉ lệ 16:9 hiển thị đẹp nhất.</p>
+          </Card>
+
+          <Card>
+            <CardHeader className="font-semibold">Phân loại</CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="grid gap-2">
+                <Label>Danh mục</Label>
+                <div className="flex gap-2">
+                  <Select value={form.categoryId} onValueChange={(v) => patch({ categoryId: v })}>
+                    <SelectTrigger className="w-full"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button type="button" variant="outline" size="icon" title="Tạo danh mục mới" aria-label="Tạo danh mục mới">
+                        <Plus className="size-4" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Tạo danh mục mới</DialogTitle>
+                      </DialogHeader>
+                      {categoryError && <p className="text-sm text-destructive">{categoryError}</p>}
+                      <Input
+                        placeholder="Tên danh mục..."
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && handleCreateCategory()}
+                      />
+                      <DialogFooter>
+                        <Button type="button" disabled={isCreatingCategory} onClick={handleCreateCategory}>
+                          Tạo danh mục
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label>Độ khó</Label>
+                <RadioGroup
+                  className="grid grid-cols-3 gap-2"
+                  value={form.difficulty}
+                  onValueChange={(v) => patch({ difficulty: v as RecipeDifficulty })}
+                >
+                  {DIFFICULTY_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.value}
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                    >
+                      <RadioGroupItem value={opt.value} className="sr-only" />
+                      <span className={`size-2 rounded-full ${opt.dot}`} />
+                      {opt.label}
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="font-semibold">Thời gian & khẩu phần</CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-2">
+                  <Label htmlFor="r-prep">Chuẩn bị (phút)</Label>
+                  <Input
+                    id="r-prep"
+                    type="number"
+                    min={0}
+                    disabled={hasSteps}
+                    value={displayPrepTime}
+                    onChange={(e) => patch({ prepTime: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="r-cook">Nấu (phút)</Label>
+                  <Input
+                    id="r-cook"
+                    type="number"
+                    min={0}
+                    disabled={hasSteps}
+                    value={displayCookTime}
+                    onChange={(e) => patch({ cookTime: Number(e.target.value) || 0 })}
+                  />
+                </div>
+              </div>
+              {hasSteps && (
+                <p className="text-xs text-muted-foreground">Tự tính từ thời gian của các bước Sơ chế / Nấu.</p>
+              )}
+              <div className="grid gap-2">
+                <Label htmlFor="r-servings">Khẩu phần (người)</Label>
+                <Input id="r-servings" type="number" min={1} value={form.servings} onChange={(e) => patch({ servings: Number(e.target.value) || 0 })} />
+              </div>
+              <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-3 text-center">
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">{totalTime}</p>
+                  <p className="text-xs text-muted-foreground">phút</p>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">{form.ingredients.length}</p>
+                  <p className="text-xs text-muted-foreground">nguyên liệu</p>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">{form.steps.length}</p>
+                  <p className="text-xs text-muted-foreground">bước</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
         </>
       )}
     </div>

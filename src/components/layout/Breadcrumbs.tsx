@@ -10,6 +10,7 @@ import {
 import { navigationItems } from "@/config/navigation";
 import { ROUTES, dashboardPathForRole } from "@/config/routes";
 import { useAuth } from "@/hooks/useAuth";
+import { useBreadcrumbStore } from "@/stores/breadcrumbStore";
 
 // Labels for authenticated routes not in the sidebar nav (which already
 // covers every feature page). Keyed by full path, same as PATH_LABELS below.
@@ -39,8 +40,15 @@ const ROLE_SEGMENTS = new Set(["admin", "manager", "staff", "bakerstaff"]);
 // to link to) — dropped from the breadcrumb wherever they appear, not just at index 0.
 const NON_PAGE_SEGMENTS = new Set(["recommendations"]);
 
+// Action segments that end many routes (`/<entity>/:id/edit`, `/<entity>/create`).
+const SEGMENT_LABELS: Record<string, string> = {
+  edit: "Chỉnh sửa",
+  create: "Tạo mới",
+};
+
 function toLabel(segment: string) {
   if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Chi tiết";
+  if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
   return segment
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -50,6 +58,7 @@ function toLabel(segment: string) {
 export function Breadcrumbs() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const dynamicLabels = useBreadcrumbStore((state) => state.labels);
   const segments = pathname.split("/").filter(Boolean);
 
   if (segments.length === 0) return null;
@@ -85,16 +94,17 @@ export function Breadcrumbs() {
             // Looked up by full path first (e.g. "Đơn hàng" for /staff/orders,
             // whether it's the last crumb or an intermediate one); falls back to
             // a plain capitalized slug only when no known route matches.
-            const label = PATH_LABELS[path] || toLabel(segment);
+            // A page-registered label (e.g. the recipe title for /bakerstaff/recipes/:id) wins.
+            const label = dynamicLabels[path] || PATH_LABELS[path] || toLabel(segment);
             return (
               <span key={path} className="flex items-center gap-1.5 sm:gap-2.5">
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   {isLast ? (
-                    <BreadcrumbPage>{label}</BreadcrumbPage>
+                    <BreadcrumbPage className="max-w-[16rem] truncate" title={label}>{label}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
-                      <Link to={path}>{label}</Link>
+                      <Link to={path} className="max-w-[16rem] truncate" title={label}>{label}</Link>
                     </BreadcrumbLink>
                   )}
                 </BreadcrumbItem>

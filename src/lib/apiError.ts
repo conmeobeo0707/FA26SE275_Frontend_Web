@@ -89,6 +89,12 @@ const STATIC_ERRORS: Record<string, string> = {
   RECIPE_TOOL_NOT_FOUND: "Không tìm thấy dụng cụ của công thức.",
   TOOL_NOT_FOUND: "Không tìm thấy dụng cụ.",
   CATEGORY_NOT_FOUND: "Không tìm thấy danh mục.",
+  INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu trong danh mục — hãy chọn lại.",
+  ALIAS_NOT_FOUND: "Không tìm thấy tên gọi khác này.",
+  ALIAS_ALREADY_EXISTS: "Tên gọi khác này đã có cho nguyên liệu.",
+  DUPLICATE_NAMES_IN_REQUEST: "Có tên bị lặp trong danh sách vừa nhập.",
+  USER_NOT_FOUND: "Không tìm thấy người dùng.",
+  INVALID_REQUEST: "Dữ liệu không hợp lệ — kiểm tra lại đơn vị của từng nguyên liệu.",
 };
 
 /** Codes whose message depends on `data` (ids, step number, quantities). */
@@ -117,9 +123,13 @@ function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string
 }
 
 const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
+  400: "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.",
   403: "Bạn không có quyền thực hiện thao tác này.",
   404: "Không tìm thấy dữ liệu yêu cầu.",
+  // Only uncoded 409 on recipes: "Media was modified by another request".
+  409: "Ảnh/video đang được cập nhật bởi thao tác khác. Vui lòng thử lại.",
   413: "Tệp tải lên quá lớn.",
+  500: "Có lỗi hệ thống, vui lòng thử lại.",
 };
 
 /**

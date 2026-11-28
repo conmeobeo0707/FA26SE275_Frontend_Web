@@ -44,15 +44,16 @@ export interface Ingredient {
   /** Only meaningful in a per-recipe context; the catalog itself has no unit (may be null). */
   unit?: string;
   quantity?: number;
-  catalogIngredientId?: string;
-  aliases?: { id: string; alias: string; normalizedAlias?: string; languageCode?: string }[];
+  /** Only on `GET /ingredients/{id}` (and create/update responses) — the paged list omits it. */
+  aliases?: IngredientAlias[];
 }
 
 /** `POST`/`PUT /api/v1/ingredients` — BE `IngredientRequest` has no `unit`: the unit lives on each
  * recipe row (`IngredientEmbeddedRequest.unit` / `RecipeIngredientItem.unit`), not on the catalog. */
 export interface IngredientRequest {
   name: string;
-  aliases?: { alias: string; languageCode?: string }[];
+  /** Create only (max 20) — the BE ignores it on update; edit aliases via `/ingredients/{id}/aliases`. */
+  aliases?: SaveIngredientAliasRequest[];
 }
 
 /** Flat catalog entity — `recipe/controller/ToolController.java` (`/api/v1/tools`). */
@@ -90,8 +91,9 @@ export interface RecipeIngredientLink {
  * `ingredientName` (catalog name, or `rawName` when the row has no catalog entry). */
 export interface RecipeIngredientItem {
   id: string;
-  ingredientId: string;
-  ingredientName: string;
+  /** `null` for an unmatched row (no catalog entry, e.g. from video extraction — create/update can no longer send one); name is then `rawName`. */
+  ingredientId: string | null;
+  ingredientName?: string;
   rawName?: string;
   note?: string;
   unit: string;
@@ -102,8 +104,9 @@ export interface RecipeIngredientItem {
  * `toolId` = catalog id (→ `toolId` in `POST`/`PUT /recipes`, Luồng B). Display name is `toolName`. */
 export interface RecipeToolItem {
   id: string;
-  toolId: string;
-  toolName: string;
+  /** `null` for an unmatched row (see `RecipeIngredientItem.ingredientId`). */
+  toolId: string | null;
+  toolName?: string;
   rawName?: string;
   note?: string;
   quantity: number;
@@ -144,8 +147,8 @@ export interface RecipeStepIngredientLink {
   id: string;
   recipeStepId?: string;
   recipeIngredientId: string;
-  ingredientId: string;
-  ingredientName: string;
+  ingredientId: string | null;
+  ingredientName?: string;
   rawName?: string;
   quantity: number;
   unit: string;
@@ -160,8 +163,8 @@ export interface RecipeStepToolLink {
   id: string;
   recipeStepId?: string;
   recipeToolId: string;
-  toolId: string;
-  toolName: string;
+  toolId: string | null;
+  toolName?: string;
   rawName?: string;
   quantity: number;
   note?: string;
@@ -172,15 +175,20 @@ export interface RecipeStepToolLink {
  * because at that point the recipe (and its `recipe-ingredients` rows) don't exist yet.
  * BE: `unit`/`note` only apply on recipe-level rows and are ignored on step rows. */
 export interface IngredientEmbeddedRequest {
+  /** Required — every row must be picked from the catalog (no unmatched rows on create/update). On a step
+   * row it points back at the recipe row with the same `ingredientId`. */
   ingredientId: string;
   quantity: number;
+  /** Required (max 255) on recipe-level rows; ignored on step rows. */
   unit?: string;
   note?: string;
+  aliases?: SaveIngredientAliasRequest[];
 }
 
 /** [Luồng B] embedded in `RecipeRequest.tools` / `RecipeRequest.steps[].tools` — references the flat tool catalog
  * by id. See `IngredientEmbeddedRequest` for why nested steps don't use `StepToolEmbeddedRequest`. */
 export interface ToolEmbeddedRequest {
+  /** Required — same rule as `IngredientEmbeddedRequest.ingredientId`. */
   toolId: string;
   quantity: number;
   note?: string;
@@ -403,73 +411,23 @@ export interface RecipeVideoRenderResponse {
   videoUrl?: string;
 }
 
-// ─── Ingredient catalog management (BAKER_STAFF-only) ───
-// `recipe/ingredientcatalog/controller/IngredientCatalogManagementController.java`, base `/api/v1/management/ingredient-catalog`.
+// ─── Ingredient aliases ───
+// The separate `ingredient_catalog` table and `/api/v1/management/ingredient-catalog/**` were dropped by the BE
+// on 2026-11-22 (migration V52, commit 5a5dd82): `/api/v1/ingredients` IS the catalog now, and alternate names
+// live at `/api/v1/ingredients/{ingredientId}/aliases` (`IngredientAliasController`).
 
-export interface IngredientCatalogEntry {
-  id: string;
-  canonicalName: string;
-  normalizedName: string;
-  active: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SaveIngredientCatalogRequest {
-  canonicalName: string;
-}
-
-export interface UpdateIngredientCatalogActiveRequest {
-  active: boolean;
-}
-
+/** BE `IngredientAliasResponse`. */
 export interface IngredientAlias {
   id: string;
-  catalogIngredientId: string;
+  ingredientId: string;
   alias: string;
   normalizedAlias: string;
   languageCode?: string;
-  createdAt: string;
+  createdAt?: string;
 }
 
+/** BE `SaveIngredientAliasRequest` — `alias` NotBlank max 150; `languageCode` max 10, e.g. `vi`, `en`, `en-US`. */
 export interface SaveIngredientAliasRequest {
   alias: string;
   languageCode?: string;
-}
-
-export const IngredientCatalogMatchType = {
-  Exact: "EXACT",
-  Partial: "PARTIAL",
-  Fuzzy: "FUZZY",
-} as const;
-
-export type IngredientCatalogMatchType = (typeof IngredientCatalogMatchType)[keyof typeof IngredientCatalogMatchType];
-
-export interface IngredientCatalogCandidate {
-  catalogIngredientId: string;
-  canonicalName: string;
-  matchedName: string;
-  similarity: number;
-  matchType: IngredientCatalogMatchType | null;
-}
-
-export interface UnlinkedIngredientGroup {
-  name: string;
-  normalizedName: string;
-  rowCount: number;
-  spellings: string[];
-  candidates: IngredientCatalogCandidate[];
-}
-
-export interface LinkByNameRequest {
-  name: string;
-  catalogIngredientId: string;
-}
-
-export interface LinkByNameResponse {
-  catalogIngredientId: string;
-  canonicalName: string;
-  name: string;
-  aliasCreated: boolean;
-  linkedIngredientCount: number;
 }

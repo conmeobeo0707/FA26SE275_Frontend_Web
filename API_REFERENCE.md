@@ -404,6 +404,8 @@ Base path: `/api/v1/media/videos`
 | POST | `/webhook` | `ShotstackWebhookRequest{type?, action?, id?, status?, url?, error?}` (unknown JSON fields ignored) | `ApiResponse<Void>` | `permitAll()` (explicit `POST`-only matcher in `SecurityConfig`) | Shotstack render-completion/failure callback |
 
 ## 34. Ingredient Catalog — `recipe/ingredientcatalog/controller/IngredientCatalogManagementController.java`
+
+> **⚠️ ĐÃ BỊ XÓA (2026-11-22, BE migration V52 / commit `5a5dd82`).** Controller và bảng `ingredient_catalog` không còn tồn tại. Danh mục giờ là `/api/v1/ingredients` (§20) cùng alias ở `/api/v1/ingredients/{ingredientId}/aliases` (`IngredientAliasController`, hiện chỉ cho `hasRole('STAFF')`). Xem `BE_REQUESTS.md` §8.
 Base path: `/api/v1/management/ingredient-catalog`
 Class not annotated with `@PreAuthorize`, but URL matched by `SecurityConfig` to `hasRole('BAKER_STAFF')`.
 
