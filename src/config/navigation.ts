@@ -27,6 +27,7 @@ import {
   BrainCircuit,
   GraduationCap,
   Carrot,
+  Heart,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -112,6 +113,13 @@ export const navigationItems: NavigationItem[] = [
     label: "Huấn luyện model",
     path: ROUTES.ADMIN.recommendationTraining,
     icon: GraduationCap,
+    roles: ["ADMIN"],
+    section: "Gợi ý món ăn",
+  },
+  {
+    label: "Sở thích",
+    path: ROUTES.ADMIN.hobbies,
+    icon: Heart,
     roles: ["ADMIN"],
     section: "Gợi ý món ăn",
   },
