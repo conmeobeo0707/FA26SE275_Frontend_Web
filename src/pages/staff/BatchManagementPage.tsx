@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
@@ -58,6 +60,8 @@ const dateLabel = (value: string | null) =>
   value ? formatDate(value) : "Không có hạn";
 
 export default function BatchManagementPage() {
+  const { user } = useAuth();
+  const canDispose = user?.role === "STAFF";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<ApiProduct[]>([]);
@@ -65,6 +69,10 @@ export default function BatchManagementPage() {
     new Map(),
   );
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [lotPage, setLotPage] = useState(0);
+  const [lotPages, setLotPages] = useState(0);
+  const [lotKeyword, setLotKeyword] = useState("");
+  const [expiryFilter, setExpiryFilter] = useState("ALL");
   const [lots, setLots] = useState<ApiStockLot[]>([]);
   const [lotRefresh, setLotRefresh] = useState(0);
   const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([]);
@@ -161,17 +169,13 @@ export default function BatchManagementPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedProductId) {
-      setLots([]);
-      return;
-    }
     let active = true;
     setLots([]);
     setLoading(true);
     setError(null);
     inventoryService
-      .lots(selectedProductId)
-      .then((result) => { if (active) setLots(result); })
+      .searchLots({ productId: selectedProductId || undefined, keyword: lotKeyword, expiry: expiryFilter, page: lotPage, size: 20 })
+      .then((result) => { if (active) { setLots(result.content); setLotPages(result.totalPages); } })
       .catch((err) => {
         if (!active) return;
         console.error(
@@ -183,7 +187,7 @@ export default function BatchManagementPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [selectedProductId, lotRefresh]);
+  }, [selectedProductId, lotRefresh, lotPage, lotKeyword, expiryFilter]);
 
   function lotStatus(lot: ApiStockLot): LotViewStatus {
     if (lot.status === "CANCELED") return "CANCELED";
@@ -199,7 +203,7 @@ export default function BatchManagementPage() {
   }
 
   async function disposeExpiredLot() {
-    if (!pendingDisposalLot || isDisposing) return;
+    if (!canDispose || !pendingDisposalLot || isDisposing) return;
     const lot = pendingDisposalLot;
     if (lot.currentQuantity <= 0) {
       setDisposalError("Lô này không còn số lượng để hủy.");
@@ -264,9 +268,9 @@ export default function BatchManagementPage() {
         </div>
         <Button
           variant="outline"
-          onClick={() => navigate(ROUTES.STAFF.damagedGoods)}
+          onClick={() => navigate(canDispose ? ROUTES.STAFF.damagedGoods : ROUTES.MANAGER.damagedGoods)}
         >
-          Tạo phiếu xuất hủy
+          {canDispose ? "Tạo phiếu xuất hủy" : "Xem phiếu xuất hủy"}
         </Button>
       </div>
       {error && (
@@ -326,7 +330,7 @@ export default function BatchManagementPage() {
                     <TableCell className="text-right">
                       {pendingCodesByLot.has(lot.lotId) ? (
                         <Badge className={STATUS_TONE_CLASS.warning}>Đang chờ duyệt · {pendingCodesByLot.get(lot.lotId)}</Badge>
-                      ) : (
+                      ) : canDispose ? (
                         <Button
                           size="sm"
                           variant="destructive"
@@ -338,7 +342,7 @@ export default function BatchManagementPage() {
                         >
                           Hủy toàn bộ lô
                         </Button>
-                      )}
+                      ) : "—"}
                     </TableCell>
                   </TableRow>
                 ))
@@ -379,11 +383,12 @@ export default function BatchManagementPage() {
         </Card>
       )}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <Select value={selectedProductId} onValueChange={setSelectedProductId}>
+        <Select value={selectedProductId || "ALL"} onValueChange={(value) => { setSelectedProductId(value === "ALL" ? "" : value); setLotPage(0); }}>
           <SelectTrigger>
             <SelectValue placeholder="Chọn sản phẩm" />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="ALL">Tất cả sản phẩm</SelectItem>
             {products
               .filter((product) => product.stockQuantity > 0)
               .map((product) => (
@@ -399,6 +404,18 @@ export default function BatchManagementPage() {
           </span>
           <span className="text-warning">{expiringCount} sắp hết hạn</span>
         </div>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Input aria-label="Tìm mã lô" placeholder="Tìm theo mã lô..." maxLength={100} className="sm:max-w-sm"
+          value={lotKeyword} onChange={(event) => { setLotKeyword(event.target.value); setLotPage(0); }} />
+        <Select value={expiryFilter} onValueChange={(value) => { setExpiryFilter(value); setLotPage(0); }}>
+          <SelectTrigger className="sm:w-52"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Tất cả hạn sử dụng</SelectItem>
+            <SelectItem value="EXPIRED">Đã hết hạn</SelectItem>
+            <SelectItem value="EXPIRING">Hết hạn trong 30 ngày</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       {selectedProduct && (
         <p className="text-sm text-muted-foreground">
@@ -427,6 +444,7 @@ export default function BatchManagementPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Sản phẩm</TableHead>
                   <TableHead>Mã lô</TableHead>
                   <TableHead className="text-right">Số lượng ban đầu</TableHead>
                   <TableHead className="text-right">Còn lại</TableHead>
@@ -440,10 +458,10 @@ export default function BatchManagementPage() {
                 {lots.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={7}
+                      colSpan={8}
                       className="py-12 text-center text-muted-foreground"
                     >
-                      Sản phẩm chưa có lô tồn kho
+                      Không có lô phù hợp
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -451,6 +469,7 @@ export default function BatchManagementPage() {
                     const status = lotStatus(lot);
                     return (
                       <TableRow key={lot.lotId}>
+                        <TableCell>{productMap.get(lot.productId)?.name ?? "—"}</TableCell>
                         <TableCell className="font-medium">
                           {lot.lotCode}
                         </TableCell>
@@ -488,7 +507,12 @@ export default function BatchManagementPage() {
         onOpenChange={(open) => !open && setSelectedLot(null)}
       >
         <SheetContent>
-          {selectedLot && (
+          <div className="flex items-center justify-end gap-3">
+        <span>Trang {lotPage + 1} / {Math.max(lotPages, 1)}</span>
+        <Button variant="outline" disabled={loading || lotPage === 0} onClick={() => setLotPage(lotPage - 1)}>Trước</Button>
+        <Button variant="outline" disabled={loading || lotPage + 1 >= lotPages} onClick={() => setLotPage(lotPage + 1)}>Sau</Button>
+      </div>
+      {selectedLot && (
             <>
               <SheetHeader>
                 <SheetTitle>{selectedLot.lotCode}</SheetTitle>
@@ -520,7 +544,7 @@ export default function BatchManagementPage() {
             ? `Thao tác sẽ tạo phiếu xuất hủy với lý do EXPIRED để quản lý duyệt xuất ${pendingDisposalLot.currentQuantity} đơn vị còn lại của lô ${pendingDisposalLot.lotCode}.`
             : ""
         }
-        confirmLabel="Tạo phiếu và hủy lô"
+        confirmLabel="Tạo phiếu chờ duyệt"
         destructive
         isLoading={isDisposing}
         error={disposalError}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
@@ -95,6 +96,8 @@ type ViewMode = "grid" | "table"
 const PAGE_SIZE = 20
 
 export default function ProductManagementPage() {
+  const { user } = useAuth()
+  const canManage = user?.role === "MANAGER"
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
 
@@ -181,8 +184,8 @@ export default function ProductManagementPage() {
               <List className="size-4" />
             </Button>
           </div>
-          <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>
-          <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>
+          {canManage && <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>}
+          {canManage && <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>}
         </div>
       </div>
 
@@ -255,7 +258,7 @@ export default function ProductManagementPage() {
                 </p>
                 <p className="text-sm text-muted-foreground">Có thể bán: {product.saleableQuantity ?? "—"} {product.unit}</p>
               </CardContent>
-              <div className="flex items-center justify-between border-t px-4 py-3">
+              {canManage && <div className="flex items-center justify-between border-t px-4 py-3">
                 <Button variant="outline" size="sm" asChild><Link to={ROUTES.MANAGER.productEdit(product.id)}>Sửa</Link></Button>
                 {product.status !== ApiProductStatus.Discontinue && <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -267,7 +270,7 @@ export default function ProductManagementPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>}
-              </div>
+              </div>}
             </Card>
           ))}
         </div>
@@ -287,7 +290,7 @@ export default function ProductManagementPage() {
                   <TableHead>ĐV</TableHead>
                   <TableHead>TT</TableHead>
                   <TableHead>Ngày</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
+                  {canManage && <TableHead className="text-right">Thao tác</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -311,7 +314,7 @@ export default function ProductManagementPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(product.createdAt)}</TableCell>
-                    <TableCell className="text-right">
+                    {canManage && <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm">Thao tác</Button>
@@ -325,7 +328,7 @@ export default function ProductManagementPage() {
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
+                    </TableCell>}
                   </TableRow>
                 ))}
               </TableBody>

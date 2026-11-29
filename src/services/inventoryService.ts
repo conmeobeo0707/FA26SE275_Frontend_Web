@@ -1,8 +1,12 @@
-import type { ApiEnvelope, ApiStockLot } from "@/types";
+import type { ApiEnvelope, ApiStockLot, SpringPage } from "@/types";
 import api from "./api";
 
 // Note: backend route has no `/v1` segment (`/api/warehouse/inventory`), like the product module.
 export const inventoryService = {
+  async searchLots(params: { productId?: string; keyword?: string; expiry?: string; page: number; size: number }): Promise<SpringPage<ApiStockLot>> {
+    const res = await api.get<ApiEnvelope<SpringPage<ApiStockLot>>>("/api/warehouse/inventory/lots/search", { params });
+    return res.data.data;
+  },
   async lots(productId: string, includeHistorical = false): Promise<ApiStockLot[]> {
     const res = await api.get<ApiEnvelope<ApiStockLot[]>>("/api/warehouse/inventory/lots", {
       params: { productId, includeHistorical },

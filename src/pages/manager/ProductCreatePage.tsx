@@ -26,6 +26,7 @@ interface ProductUnitDraft {
   conversionFactor: string
   base: boolean
   sellingPrice: string
+  priceEdited?: boolean
   sale: boolean
   weightGram: string
 }
@@ -80,7 +81,7 @@ function ProductForm({ productId }: { productId?: string }) {
   const [categories, setCategories] = useState<ApiProductCategory[]>([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
   const [isLoadingProduct, setIsLoadingProduct] = useState(Boolean(productId))
-  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
+  const [draft, setForm] = useState<ProductFormState>(EMPTY_FORM)
   const [loadedProduct, setLoadedProduct] = useState<ApiProduct | null>(null)
   const [productLoadError, setProductLoadError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -137,6 +138,7 @@ function ProductForm({ productId }: { productId?: string }) {
             conversionFactor: String(unit.conversionFactor),
             base: unit.base,
             sellingPrice: String(unit.sellingPrice),
+            priceEdited: true,
             sale: unit.sale ?? true,
             weightGram: unit.weightGram == null ? "" : String(unit.weightGram),
           })),
@@ -156,12 +158,67 @@ function ProductForm({ productId }: { productId?: string }) {
   const comboProducts = useQuery({
     queryKey: ["manager-products", "combo-options"],
     queryFn: () => productApiService.listAll({ sort: "name,asc" }),
-    enabled: form.combo,
+    enabled: draft.combo,
   })
-  const isLoadingProducts = comboProducts.isLoading
   const availableProducts = (comboProducts.data ?? []).filter((product) => product.productId !== productId && (
-    product.status !== ApiProductStatus.Discontinue || form.comboComponents.some((component) => component.productId === product.productId)
+    product.status !== ApiProductStatus.Discontinue || draft.comboComponents.some((component) => component.productId === product.productId)
   ))
+
+  const productMap = new Map((comboProducts.data ?? []).map((product) => [product.productId, product]))
+  const selectedComponents = draft.comboComponents.map((component) => component.productId).filter(Boolean)
+  const nestedWeights = useQuery({
+    queryKey: ["combo-component-weights", selectedComponents, comboProducts.dataUpdatedAt],
+    enabled: draft.combo && comboProducts.isSuccess && selectedComponents.length > 0,
+    queryFn: async () => {
+      const cache = new Map<string, number>()
+      async function weight(id: string, path: Set<string>): Promise<number> {
+        if (path.has(id)) throw new Error("Thành phần combo có vòng lặp.")
+        const cached = cache.get(id)
+        if (cached !== undefined) return cached
+        const product = productMap.get(id) ?? await productApiService.get(id)
+        let grams: number
+        if (product.combo) {
+          const parts = await productApiService.getComboItems(id)
+          if (!parts.length) throw new Error("Combo thành phần chưa có sản phẩm.")
+          const nextPath = new Set(path).add(id)
+          const values = await Promise.all(parts.map(async (part) => part.quantity * await weight(part.productId, nextPath)))
+          grams = Math.round(values.reduce((total, value) => total + value, 0))
+        } else {
+          grams = product.units.find((unit) => unit.base && unit.status === "ACTIVE")?.weightGram ?? 0
+        }
+        if (grams <= 0) throw new Error("Thành phần chưa có khối lượng đơn vị cơ sở hợp lệ.")
+        cache.set(id, grams)
+        return grams
+      }
+      await Promise.all(selectedComponents.map((id) => weight(id, new Set())))
+      return cache
+    },
+  })
+  const isLoadingProducts = comboProducts.isLoading || (draft.combo && selectedComponents.length > 0 && nestedWeights.isPending)
+  let componentWeight = 0
+  let componentPrice = 0
+  let hasWeights = draft.comboComponents.length > 0
+  let hasPrices = hasWeights
+  for (const component of draft.comboComponents) {
+    const base = productMap.get(component.productId)?.units.find((unit) => unit.base && unit.status === "ACTIVE")
+    const quantity = Number(component.quantity)
+    if (!nestedWeights.data?.get(component.productId) || !Number.isFinite(quantity) || quantity <= 0) hasWeights = false
+    if (!base || !Number.isFinite(quantity) || quantity <= 0) hasPrices = false
+    componentWeight += (nestedWeights.data?.get(component.productId) ?? 0) * quantity
+    componentPrice += (base?.sellingPrice ?? 0) * quantity
+  }
+  const baseDraft = draft.units.find((unit) => unit.base)
+  const basePrice = baseDraft?.priceEdited ? Number(baseDraft.sellingPrice) : (hasPrices ? componentPrice : Number(baseDraft?.sellingPrice || 0))
+  const form: ProductFormState = draft.combo ? {
+    ...draft,
+    units: draft.units.map((unit) => ({
+      ...unit,
+      weightGram: hasWeights ? String(Math.round(Math.round(componentWeight) * Number(unit.conversionFactor))) : "",
+      sellingPrice: unit.priceEdited ? unit.sellingPrice
+        : hasPrices || baseDraft?.priceEdited ? String(Math.round((unit.base ? basePrice : basePrice * Number(unit.conversionFactor)) * 100) / 100)
+        : unit.sellingPrice,
+    })),
+  } : draft
 
   async function handleImageFilesChange(selectedFiles: File[]) {
     const file = selectedFiles[0]
@@ -406,6 +463,7 @@ function ProductForm({ productId }: { productId?: string }) {
                   }))}><Plus className="mr-2 size-4" />Thêm thành phần</Button>
                 </div>
                 {isLoadingProducts && <p className="text-sm text-muted-foreground">Đang tải sản phẩm...</p>}
+                {nestedWeights.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(nestedWeights.error, "Không thể tính khối lượng thành phần.")}</p>}
                 {comboProducts.isError && (
                   <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
                     Không thể tải danh sách sản phẩm để cấu hình combo.
@@ -418,6 +476,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     const selectableProducts = availableProducts.filter((product) =>
                       !form.comboComponents.some((otherComponent, otherIndex) => otherIndex !== index && otherComponent.productId === product.productId),
                     )
+                    const componentBase = productMap.get(component.productId)?.units.find((unit) => unit.base && unit.status === "ACTIVE")
                     return (
                       <div key={`combo-component-${index}`} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[1fr_180px_auto] sm:items-end">
                         <div className="grid gap-1.5">
@@ -433,12 +492,17 @@ function ProductForm({ productId }: { productId?: string }) {
                           </Select>
                         </div>
                         <div className="grid gap-1.5">
-                          <Label htmlFor={`combo-quantity-${index}`}>Số lượng*</Label>
+                          <Label htmlFor={`combo-quantity-${index}`}>Số lượng ({componentBase?.unitName ?? "đơn vị cơ sở"})*</Label>
                           <Input id={`combo-quantity-${index}`} type="number" min="0.01" max="99999999.99" step="0.01" value={component.quantity} onChange={(event) => setForm((currentForm) => ({
                             ...currentForm,
                             comboComponents: currentForm.comboComponents.map((currentComponent, componentIndex) => componentIndex === index ? { ...currentComponent, quantity: event.target.value } : currentComponent),
                           }))} />
                         </div>
+                        {component.productId && <p className="text-xs text-muted-foreground sm:col-span-3">
+                          {componentBase
+                            ? `1 ${componentBase.unitName} · ${componentBase.weightGram ?? "Chưa có"} g · ${componentBase.sellingPrice.toLocaleString("vi-VN")} ₫`
+                            : "Thành phần chưa có đơn vị cơ sở đang hoạt động."}
+                        </p>}
                         <Button type="button" variant="ghost" disabled={form.comboComponents.length === 1} onClick={() => setForm((currentForm) => ({
                           ...currentForm,
                           comboComponents: currentForm.comboComponents.filter((_, componentIndex) => componentIndex !== index),
@@ -454,6 +518,11 @@ function ProductForm({ productId }: { productId?: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-medium">Đơn vị bán</h2>
+                  {form.combo && <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({
+                    ...current, units: current.units.map((unit) => ({ ...unit, priceEdited: false })),
+                  }))}>Áp dụng lại giá gợi ý</Button>}{form.combo && <p className="text-sm text-muted-foreground">
+                    Khối lượng tự tính từ thành phần. Giá được gợi ý theo đơn vị cơ sở và hệ số quy đổi, bạn có thể chỉnh lại.
+                  </p>}
                   <p className="text-sm text-muted-foreground">Backend yêu cầu khối lượng gram cho mỗi đơn vị đang bán; thông tin này được dùng khi tính trọng lượng giao hàng.</p>
                 </div>
                 <Button type="button" size="sm" variant="outline" onClick={() => setForm((currentForm) => ({
@@ -483,12 +552,12 @@ function ProductForm({ productId }: { productId?: string }) {
                       <Label htmlFor={`unit-price-${index}`}>Giá bán*</Label>
                       <Input id={`unit-price-${index}`} type="number" min="0" max="9999999999999.99" step="0.01" value={unit.sellingPrice} onChange={(event) => setForm((currentForm) => ({
                         ...currentForm,
-                        units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sellingPrice: event.target.value } : currentUnit),
+                        units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sellingPrice: event.target.value, priceEdited: true } : currentUnit),
                       }))} />
                     </div>
                     {unit.sale && <div className="grid gap-1.5">
                       <Label htmlFor={`unit-weight-${index}`}>Khối lượng (g)*</Label>
-                      <Input id={`unit-weight-${index}`} type="number" min="1" max="1000000" step="1" value={unit.weightGram} onChange={(event) => setForm((currentForm) => ({
+                      <Input id={`unit-weight-${index}`} type="number" min="1" max="1000000" step="1" value={unit.weightGram} readOnly={form.combo} onChange={(event) => setForm((currentForm) => ({
                         ...currentForm,
                         units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, weightGram: event.target.value } : currentUnit),
                       }))} />

@@ -1,5 +1,5 @@
 import { Textarea } from "@/components/ui/textarea";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/common/DataPagination";
@@ -83,6 +83,8 @@ export default function InventoryCheckPage() {
   const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [status, setStatus] = useState<ApiStocktakeStatus | "ALL">("ALL");
+  const [keyword, setKeyword] = useState("");
+  const latestNotesRequest = useRef(0);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -122,23 +124,26 @@ export default function InventoryCheckPage() {
   );
 
   const loadNotes = useCallback(async () => {
+    const requestId = ++latestNotesRequest.current;
     setIsLoading(true);
     setError(null);
     try {
       const result = await stocktakeService.list({
         status: status === "ALL" ? undefined : status,
+        keyword: keyword.trim() || undefined,
         page,
         size: PAGE_SIZE,
         sort: "createdAt,desc",
       });
+      if (requestId !== latestNotesRequest.current) return;
       setNotes(result.content);
       setTotalPages(result.totalPages);
     } catch {
-      setError("Không thể tải danh sách phiếu kiểm kê.");
+      if (requestId === latestNotesRequest.current) setError("Không thể tải danh sách phiếu kiểm kê.");
     } finally {
-      setIsLoading(false);
+      if (requestId === latestNotesRequest.current) setIsLoading(false);
     }
-  }, [page, status]);
+  }, [keyword, page, status]);
 
   useEffect(() => {
     void loadNotes();
@@ -432,6 +437,19 @@ export default function InventoryCheckPage() {
         ))}
       </div>
 
+      <Input
+        type="search"
+        aria-label="Tìm theo mã phiếu kiểm kê"
+        placeholder="Tìm theo mã phiếu..."
+        maxLength={100}
+        className="sm:max-w-sm"
+        value={keyword}
+        onChange={(event) => {
+          setKeyword(event.target.value);
+          setPage(0);
+        }}
+      />
+
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
@@ -456,7 +474,7 @@ export default function InventoryCheckPage() {
                       colSpan={5}
                       className="py-12 text-center text-muted-foreground"
                     >
-                      Chưa có phiếu kiểm kê
+                      {keyword.trim() ? "Không tìm thấy phiếu kiểm kê phù hợp." : "Chưa có phiếu kiểm kê"}
                     </TableCell>
                   </TableRow>
                 ) : (
