@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
@@ -301,12 +302,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           )}
         </CardContent>
       </Card>
-      {!canManage && !isLoading && !error && (totalPages > 1 || page > 0) && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1} / {Math.max(totalPages, 1)}</span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage(page + 1)}>Sau</Button>
-        </div>
+      {!canManage && !isLoading && !error && (
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
     </div>
   )

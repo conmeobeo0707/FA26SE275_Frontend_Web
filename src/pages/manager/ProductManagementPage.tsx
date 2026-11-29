@@ -14,6 +14,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import {
@@ -325,12 +326,8 @@ export default function ProductManagementPage() {
         </Card>
       )}
 
-      {!isLoading && !shouldClampPage && !loadError && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1} / {totalPages}</span>
-          <Button variant="outline" size="sm" disabled={page === 0 || productQuery.isFetching} onClick={() => setPage((current) => current - 1)}>Trước</Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || productQuery.isFetching} onClick={() => setPage((current) => current + 1)}>Sau</Button>
-        </div>
+      {!isLoading && !shouldClampPage && !loadError && (
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
 
       <ConfirmationDialog

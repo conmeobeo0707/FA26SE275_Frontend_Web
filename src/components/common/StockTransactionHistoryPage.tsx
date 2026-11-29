@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -212,10 +213,8 @@ export default function StockTransactionHistoryPage() {
       </Table>
     </CardContent></Card>
 
-    {transactionsPage && transactionsPage.totalPages > 1 && <div className="flex flex-wrap items-center justify-end gap-3">
-      <span className="text-sm text-muted-foreground">Trang {page + 1}/{transactionsPage.totalPages} · {transactionsPage.totalElements} giao dịch</span>
-      <Button size="sm" variant="outline" disabled={page === 0 || isLoading} onClick={() => setPage((current) => current - 1)}>Trước</Button>
-      <Button size="sm" variant="outline" disabled={page + 1 >= transactionsPage.totalPages || isLoading} onClick={() => setPage((current) => current + 1)}>Sau</Button>
-    </div>}
+    {transactionsPage && (
+      <DataPagination page={page + 1} totalPages={transactionsPage.totalPages} onPageChange={(p) => setPage(p - 1)} />
+    )}
   </div>;
 }
