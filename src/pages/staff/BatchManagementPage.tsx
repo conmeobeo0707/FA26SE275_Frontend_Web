@@ -36,7 +36,7 @@ import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
 import { stockOutService } from "@/services/stockOutService";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
 
@@ -454,7 +454,7 @@ export default function BatchManagementPage() {
                         <TableCell className="text-right">{lot.initialQuantity}</TableCell>
                         <TableCell className="text-right">{lot.currentQuantity}</TableCell>
                         <TableCell className="text-right">
-                          {lot.unitCost.toLocaleString("vi-VN")} ₫
+                          {formatVND(lot.unitCost)}
                         </TableCell>
                         <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
                         <TableCell>
@@ -499,8 +499,7 @@ export default function BatchManagementPage() {
                 <p>Số lượng ban đầu: {selectedLot.initialQuantity}</p>
                 <p>Số lượng còn lại: {selectedLot.currentQuantity}</p>
                 <p>
-                  Giá vốn đơn vị: {selectedLot.unitCost.toLocaleString("vi-VN")}{" "}
-                  ₫
+                  Giá vốn đơn vị: {formatVND(selectedLot.unitCost)}
                 </p>
                 <p>Hạn sử dụng: {dateLabel(selectedLot.expiryDate)}</p>
                 <p>Ngày tạo lô: {dateLabel(selectedLot.createdAt)}</p>

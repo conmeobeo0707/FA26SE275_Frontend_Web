@@ -55,7 +55,7 @@ import { productApiService } from "@/services/productApiService";
 import { stockInService } from "@/services/stockInService";
 import { supplierApiService } from "@/services/supplierApiService";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type {
   ApiProduct,
@@ -66,7 +66,6 @@ import type {
 } from "@/types";
 
 const PAGE_SIZE = 10;
-const formatVND = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 // The stock-in API stores receipt dates in Vietnam wall-clock time.
 const receiptDateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",

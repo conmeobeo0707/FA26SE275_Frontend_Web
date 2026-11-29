@@ -3,6 +3,9 @@ import { vi } from "date-fns/locale";
 
 export const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫";
 
+/** Plain number with vi-VN grouping, up to 2 decimals — for quantities and counts, e.g. "1.234,5". */
+export const formatNumber = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+
 /**
  * `parseISO` resolves a zoneless string (BE's `LocalDateTime`, e.g. `"2026-10-07T23:41:57"`)
  * as local wall-clock time, and an offset/`Z` string (a real `Instant`) as UTC converted to

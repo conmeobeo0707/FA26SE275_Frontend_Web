@@ -9,16 +9,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
+import { formatDateTime } from "@/lib/format";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCommentService } from "@/services/recipeCommentService";
 import { fetchAllPages } from "@/services/pageParams";
 import type { ApiRecipe, ApiRecipeComment } from "@/types";
 
-function formatDate(value?: string) {
+function formatCommentTime(value?: string) {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  try {
+    return formatDateTime(value);
+  } catch {
+    // Unparseable timestamp: show nothing rather than crash the comment list.
+    return "";
+  }
 }
 
 export default function CommentManagement() {
@@ -185,7 +189,7 @@ export default function CommentManagement() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-sm font-semibold">{name}</span>
-                        <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">{formatCommentTime(comment.createdAt)}</span>
                         <Badge variant={reply ? "secondary" : "outline"} className="ml-auto">
                           {reply ? "Đã phản hồi" : "Chưa phản hồi"}
                         </Badge>
@@ -202,7 +206,7 @@ export default function CommentManagement() {
                         <div className="flex flex-wrap items-center gap-x-2">
                           <p className="font-medium">
                             {reply.userId === user?.id ? "Phản hồi của bạn" : reply.user?.fullName ?? "Phản hồi"}
-                            <span className="ml-2 text-xs font-normal text-muted-foreground">{formatDate(reply.createdAt)}</span>
+                            <span className="ml-2 text-xs font-normal text-muted-foreground">{formatCommentTime(reply.createdAt)}</span>
                           </p>
                           {reply.userId === user?.id && editingReplyParentId !== comment.id && (
                             <div className="ml-auto flex gap-1">

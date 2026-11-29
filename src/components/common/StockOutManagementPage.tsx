@@ -44,7 +44,7 @@ import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockOutService } from "@/services/stockOutService";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 
@@ -85,7 +85,6 @@ function disposalStatus(note: ApiStockOutNote) {
   return note.approvedAt ? "Đã duyệt" : "Chờ duyệt";
 }
 
-const money = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 interface Row {
   productId: string;
   unitId: string;
@@ -384,7 +383,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
           <h2 className="font-medium">{title}</h2>
           {reportLoading ? <p className="text-sm text-muted-foreground">Đang tải báo cáo…</p> : <>
             <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
-            <p className="text-xl font-semibold">{money(summary.totalCost)}</p>
+            <p className="text-xl font-semibold">{formatVND(summary.totalCost)}</p>
             <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>
           </>}
         </CardContent></Card>;
@@ -439,7 +438,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     <TableCell className="font-medium">
                       {stockOutNote.code}
                     </TableCell>
-                    <TableCell>{money(stockOutNote.totalCost)}{stockOutNote.status === "PENDING" && <span className="block text-xs text-muted-foreground">Dự kiến</span>}</TableCell>
+                    <TableCell>{formatVND(stockOutNote.totalCost)}{stockOutNote.status === "PENDING" && <span className="block text-xs text-muted-foreground">Dự kiến</span>}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_CLASS[stockOutNote.status]}>
                         {disposalStatus(stockOutNote)}
@@ -541,14 +540,14 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                         <TableCell>
                           {item.quantity} {productMap.get(item.productId)?.units.find((unit) => unit.unitId === item.unitId)?.unitName}
                         </TableCell>
-                        <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
-                        <TableCell className="text-right">{money(item.totalPrice)}</TableCell>
+                        <TableCell className="text-right">{formatVND(item.unitPrice)}</TableCell>
+                        <TableCell className="text-right">{formatVND(item.totalPrice)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
                 <p className="mt-4">
-                  {detail.note.status === "PENDING" ? "Tổng giá vốn dự kiến" : "Tổng giá vốn"}: <strong>{money(detail.note.totalCost)}</strong>
+                  {detail.note.status === "PENDING" ? "Tổng giá vốn dự kiến" : "Tổng giá vốn"}: <strong>{formatVND(detail.note.totalCost)}</strong>
                 </p>
               </div>
               {canApprove && detail.note.status === "PENDING" && !detail.note.approvedAt && (
@@ -705,7 +704,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     />
                   </div>
                   <div className="sm:col-span-2 flex flex-wrap items-end justify-between gap-2">
-                    <p className="text-sm">Thành tiền dự kiến: <strong>{estimatedLineCosts[index] == null ? "—" : money(estimatedLineCosts[index])}</strong></p>
+                    <p className="text-sm">Thành tiền dự kiến: <strong>{estimatedLineCosts[index] == null ? "—" : formatVND(estimatedLineCosts[index])}</strong></p>
                     <Button
                       variant="ghost"
                       disabled={rows.length === 1}
@@ -722,7 +721,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
               );
             })}
           </div>
-          <p className="text-right text-sm">Tổng giá vốn dự kiến: <strong>{estimatedTotal === null ? "—" : money(estimatedTotal)}</strong></p>
+          <p className="text-right text-sm">Tổng giá vốn dự kiến: <strong>{estimatedTotal === null ? "—" : formatVND(estimatedTotal)}</strong></p>
           {createError && (
             <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {createError}

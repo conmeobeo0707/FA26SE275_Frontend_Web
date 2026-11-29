@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLotCodes } from "@/hooks/useLotCodes";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
@@ -39,7 +39,7 @@ const TYPE_BADGE_CLASS: Record<ApiStockTransactionType, string> = {
 const TRANSACTION_TYPES = Object.keys(TYPE_LABEL) as ApiStockTransactionType[];
 const REFERENCE_TYPES = Object.keys(REF_LABEL) as ApiStockTransactionRefType[];
 const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
-const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
+const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
 interface FilterState {
   productId: string;
@@ -204,7 +204,7 @@ export default function StockTransactionHistoryPage() {
                 <TableCell className="font-mono text-xs">{lotCodes.get(transaction.stockLotId) ?? "—"}</TableCell>
                 <TableCell><Badge variant="outline" className={TYPE_BADGE_CLASS[transaction.transactionType]}>{TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
                 <TableCell className={transaction.quantityChange > 0 ? "font-medium text-green-700" : transaction.quantityChange < 0 ? "font-medium text-red-700" : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
-                <TableCell>{transaction.balanceAfter.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</TableCell>
+                <TableCell>{formatNumber(transaction.balanceAfter)}</TableCell>
                 <TableCell><div>{REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
                 <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
               </TableRow>)}

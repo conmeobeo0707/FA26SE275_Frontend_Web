@@ -5,7 +5,7 @@ import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
@@ -58,7 +58,6 @@ interface Product {
 }
 
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 
 function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): Product {
   const baseUnit = apiProduct.units.find((unit) => unit.base && unit.status === ApiProductStatus.Active) ?? apiProduct.units[0]
