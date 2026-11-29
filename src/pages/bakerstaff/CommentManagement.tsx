@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
@@ -31,6 +32,13 @@ export default function CommentManagement() {
   const [isSubmitting, setIsSubmitting] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Editing/deleting is limited to the baker's own replies: the BE does no ownership check on
+  // PUT/DELETE /recipe-comments/{id}, and PUT reassigns the comment's author to the caller.
+  const [editingReplyParentId, setEditingReplyParentId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ parentId: string; reply: ApiRecipeComment } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -84,6 +92,49 @@ export default function CommentManagement() {
       setError("Không thể gửi phản hồi. Vui lòng thử lại.");
     } finally {
       setIsSubmitting((current) => ({ ...current, [comment.id]: false }));
+    }
+  }
+
+  function startEdit(parentId: string, reply: ApiRecipeComment) {
+    setEditingReplyParentId(parentId);
+    setEditDraft(reply.content);
+    setError(null);
+  }
+
+  async function handleSaveEdit(parentId: string, reply: ApiRecipeComment) {
+    const content = editDraft.trim();
+    if (!content) return;
+    setIsSavingEdit(true);
+    setError(null);
+    try {
+      // `parentId` must be resent: the BE `update` clears the parent when it's missing.
+      const updated = await recipeCommentService.update(reply.id, { recipeId: reply.recipeId, content, parentId });
+      setRepliesByParentId((current) => ({ ...current, [parentId]: updated }));
+      setEditingReplyParentId(null);
+    } catch {
+      setError("Không thể cập nhật phản hồi. Vui lòng thử lại.");
+    } finally {
+      setIsSavingEdit(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    setError(null);
+    try {
+      await recipeCommentService.remove(deleteTarget.reply.id);
+      setRepliesByParentId((current) => {
+        const next = { ...current };
+        delete next[deleteTarget.parentId];
+        return next;
+      });
+      setDeleteTarget(null);
+    } catch {
+      setDeleteTarget(null);
+      setError("Không thể xóa phản hồi. Vui lòng thử lại.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -147,12 +198,47 @@ export default function CommentManagement() {
                   {reply ? (
                     <div className="ml-6 flex gap-2 rounded-lg border-l-2 border-primary bg-muted/60 p-3 text-sm sm:ml-12">
                       <CornerDownRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          Phản hồi của bạn
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">{formatDate(reply.createdAt)}</span>
-                        </p>
-                        <p className="mt-1 whitespace-pre-wrap wrap-break-word text-muted-foreground">{reply.content}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <p className="font-medium">
+                            {reply.userId === user?.id ? "Phản hồi của bạn" : reply.user?.fullName ?? "Phản hồi"}
+                            <span className="ml-2 text-xs font-normal text-muted-foreground">{formatDate(reply.createdAt)}</span>
+                          </p>
+                          {reply.userId === user?.id && editingReplyParentId !== comment.id && (
+                            <div className="ml-auto flex gap-1">
+                              <Button size="sm" variant="ghost" onClick={() => startEdit(comment.id, reply)}>
+                                Sửa
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-destructive"
+                                onClick={() => setDeleteTarget({ parentId: comment.id, reply })}
+                              >
+                                Xóa
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                        {editingReplyParentId === comment.id ? (
+                          <div className="mt-2 flex flex-col gap-2">
+                            <Textarea rows={2} value={editDraft} onChange={(event) => setEditDraft(event.target.value)} />
+                            <div className="flex justify-end gap-2">
+                              <Button size="sm" variant="outline" disabled={isSavingEdit} onClick={() => setEditingReplyParentId(null)}>
+                                Hủy
+                              </Button>
+                              <Button
+                                size="sm"
+                                disabled={isSavingEdit || !editDraft.trim()}
+                                onClick={() => void handleSaveEdit(comment.id, reply)}
+                              >
+                                {isSavingEdit ? "Đang lưu..." : "Lưu"}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-1 whitespace-pre-wrap wrap-break-word text-muted-foreground">{reply.content}</p>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -176,6 +262,17 @@ export default function CommentManagement() {
             );
           })}
       </div>
+
+      <ConfirmationDialog
+        open={!!deleteTarget}
+        title="Xóa phản hồi?"
+        description="Phản hồi sẽ bị xóa vĩnh viễn và bình luận sẽ trở về trạng thái chưa phản hồi."
+        confirmLabel="Xóa"
+        destructive
+        isLoading={isDeleting}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

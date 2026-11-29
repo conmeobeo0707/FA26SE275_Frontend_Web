@@ -1,5 +1,3 @@
-import type { ApiActorSummary } from "./common";
-
 export interface ApiProductCategory {
   productCategoryId: string;
   categoryName: string;
@@ -81,7 +79,8 @@ export interface ProductUpsertRequest {
 export interface UnitPriceHistory {
   unitHistoryId: string;
   unitId: string;
-  updatedBy: ApiActorSummary | null;
+  /** BE `UnitPriceHistoryResponse.updatedBy` is a bare user id, not an actor summary. */
+  updatedBy: string | null;
   sellingPrice: number;
   createdAt: string;
 }

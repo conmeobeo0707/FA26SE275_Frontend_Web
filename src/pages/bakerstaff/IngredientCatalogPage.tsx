@@ -19,11 +19,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
 import { getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
 import { ingredientService } from "@/services/ingredientService"
+import { recipeCategoryService } from "@/services/recipeCategoryService"
+import { toolService } from "@/services/toolService"
 import type { Ingredient, IngredientAlias } from "@/types"
+import { NamedCatalogTab } from "./NamedCatalogTab"
 
 // The catalog IS `/api/v1/ingredients` since BE migration V52 (2026-11-22) — the old
 // `/api/v1/management/ingredient-catalog/**` (active toggle, "unlinked names" tab) no longer exists.
@@ -325,88 +329,116 @@ export default function IngredientCatalogPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Danh mục nguyên liệu"
-        description="Nguyên liệu chuẩn dùng chung cho mọi công thức. Đơn vị không lưu ở đây — mỗi công thức tự chọn đơn vị cho từng dòng."
-        actions={
-          <Button onClick={() => setNameDialog({ open: true, ingredient: null })}>
-            <Plus className="size-4" /> Thêm nguyên liệu
-          </Button>
-        }
+        description="Nguyên liệu, dụng cụ và danh mục công thức dùng chung cho mọi công thức."
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Tìm theo tên nguyên liệu..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
-        </div>
-        {!isLoading && !loadError && <p className="text-sm text-muted-foreground">{totalElements} nguyên liệu</p>}
-      </div>
+      <Tabs defaultValue="ingredients">
+        <TabsList>
+          <TabsTrigger value="ingredients">Nguyên liệu</TabsTrigger>
+          <TabsTrigger value="tools">Dụng cụ</TabsTrigger>
+          <TabsTrigger value="recipe-categories">Danh mục công thức</TabsTrigger>
+        </TabsList>
 
-      {actionError && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <span>{actionError}</span>
-          <button type="button" onClick={() => setActionError(null)} aria-label="Đóng"><X className="size-4" /></button>
-        </div>
-      )}
+        <TabsContent value="tools" className="mt-4">
+          <NamedCatalogTab
+            service={toolService}
+            noun="dụng cụ"
+            usageHint="Đây là xóa vĩnh viễn. Nếu dụng cụ đang được dùng trong công thức, thao tác có thể thất bại — hãy cân nhắc đổi tên thay vì xóa."
+          />
+        </TabsContent>
 
-      <Card className="py-0">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["text", "actions"]} rows={8} />
-          ) : loadError ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="text-sm text-destructive">{loadError}</p>
-              <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}><RotateCw className="size-4" /> Thử lại</Button>
+        <TabsContent value="recipe-categories" className="mt-4">
+          <NamedCatalogTab
+            service={recipeCategoryService}
+            noun="danh mục"
+            usageHint="Đây là xóa vĩnh viễn. Nếu danh mục đang được gán cho công thức, thao tác có thể thất bại — hãy cân nhắc đổi tên thay vì xóa."
+          />
+        </TabsContent>
+
+        <TabsContent value="ingredients" className="mt-4 flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">Đơn vị không lưu ở đây — mỗi công thức tự chọn đơn vị cho từng dòng.</p>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input className="pl-9" placeholder="Tìm theo tên nguyên liệu..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
             </div>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="text-sm text-muted-foreground">{search ? `Không có nguyên liệu nào khớp "${search}".` : "Danh mục đang trống."}</p>
-              <Button variant="outline" onClick={() => setNameDialog({ open: true, ingredient: null })}>
-                <Plus className="size-4" /> {search ? `Thêm "${search}"` : "Thêm nguyên liệu đầu tiên"}
+            <div className="flex items-center gap-3">
+              {!isLoading && !loadError && <p className="text-sm text-muted-foreground">{totalElements} nguyên liệu</p>}
+              <Button onClick={() => setNameDialog({ open: true, ingredient: null })}>
+                <Plus className="size-4" /> Thêm nguyên liệu
               </Button>
             </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12 pl-4">#</TableHead>
-                  <TableHead>Tên nguyên liệu</TableHead>
-                  <TableHead className="pr-4 text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item, index) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="pl-4 text-muted-foreground tabular-nums">{page * PAGE_SIZE + index + 1}</TableCell>
-                    <TableCell className="font-medium">{item.name}</TableCell>
-                    <TableCell className="pr-4">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => setAliasTarget(item)}>
-                          <Tags className="size-4" /> Tên gọi khác
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" title="Đổi tên" aria-label={`Đổi tên ${item.name}`} onClick={() => setNameDialog({ open: true, ingredient: item })}>
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-destructive hover:text-destructive"
-                          title="Xóa"
-                          aria-label={`Xóa ${item.name}`}
-                          onClick={() => setDeleteTarget(item)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+          </div>
 
-      {totalPages > 1 && <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />}
+          {actionError && (
+            <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <span>{actionError}</span>
+              <button type="button" onClick={() => setActionError(null)} aria-label="Đóng"><X className="size-4" /></button>
+            </div>
+          )}
+
+          <Card className="py-0">
+            <CardContent className="p-0">
+              {isLoading ? (
+                <TableRowsSkeleton columns={["text", "actions"]} rows={8} />
+              ) : loadError ? (
+                <div className="flex flex-col items-center gap-3 py-16 text-center">
+                  <p className="text-sm text-destructive">{loadError}</p>
+                  <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}><RotateCw className="size-4" /> Thử lại</Button>
+                </div>
+              ) : items.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-16 text-center">
+                  <p className="text-sm text-muted-foreground">{search ? `Không có nguyên liệu nào khớp "${search}".` : "Danh mục đang trống."}</p>
+                  <Button variant="outline" onClick={() => setNameDialog({ open: true, ingredient: null })}>
+                    <Plus className="size-4" /> {search ? `Thêm "${search}"` : "Thêm nguyên liệu đầu tiên"}
+                  </Button>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12 pl-4">#</TableHead>
+                      <TableHead>Tên nguyên liệu</TableHead>
+                      <TableHead className="pr-4 text-right">Thao tác</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item, index) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="pl-4 text-muted-foreground tabular-nums">{page * PAGE_SIZE + index + 1}</TableCell>
+                        <TableCell className="font-medium">{item.name}</TableCell>
+                        <TableCell className="pr-4">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => setAliasTarget(item)}>
+                              <Tags className="size-4" /> Tên gọi khác
+                            </Button>
+                            <Button variant="ghost" size="icon-sm" title="Đổi tên" aria-label={`Đổi tên ${item.name}`} onClick={() => setNameDialog({ open: true, ingredient: item })}>
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:text-destructive"
+                              title="Xóa"
+                              aria-label={`Xóa ${item.name}`}
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          {totalPages > 1 && <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />}
+        </TabsContent>
+      </Tabs>
 
       <NameDialog
         open={nameDialog.open}

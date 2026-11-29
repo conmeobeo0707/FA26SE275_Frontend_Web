@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { ProductUnitPriceHistoryDialog } from "./ProductUnitPriceHistoryDialog"
 
 interface ProductUnitDraft {
   unitId?: string
@@ -86,6 +87,7 @@ function ProductForm({ productId }: { productId?: string }) {
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [priceHistoryUnit, setPriceHistoryUnit] = useState<{ unitId: string; unitName: string } | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -506,6 +508,11 @@ function ProductForm({ productId }: { productId?: string }) {
                         ...currentForm,
                         units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sale } : currentUnit),
                       }))} /> Bán</label>
+                      {productId && unit.unitId && (
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setPriceHistoryUnit({ unitId: unit.unitId!, unitName: unit.unitName })}>
+                          Lịch sử giá
+                        </Button>
+                      )}
                       <Button type="button" size="sm" variant="ghost" disabled={form.units.length === 1} onClick={() => setForm((currentForm) => ({
                         ...currentForm,
                         units: currentForm.units.filter((_, unitIndex) => unitIndex !== index),
@@ -529,6 +536,13 @@ function ProductForm({ productId }: { productId?: string }) {
           </CardContent>
         </Card>
       </form>
+      {productId && (
+        <ProductUnitPriceHistoryDialog
+          productId={productId}
+          unit={priceHistoryUnit}
+          onOpenChange={(open) => !open && setPriceHistoryUnit(null)}
+        />
+      )}
     </div>
   )
 }
