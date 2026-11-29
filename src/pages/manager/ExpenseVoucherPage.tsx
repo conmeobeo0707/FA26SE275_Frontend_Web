@@ -15,16 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -587,29 +578,26 @@ export default function ExpenseVoucherPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hủy phiếu chi {cancelTarget?.code}?</AlertDialogTitle>
-            <AlertDialogDescription>Phiếu chi sẽ chuyển sang trạng thái đã hủy. Lý do hủy là tùy chọn.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <Textarea
-            placeholder="Lý do hủy (tối đa 500 ký tự)"
-            maxLength={CANCEL_REASON_MAX}
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-          <p className="text-right text-xs text-muted-foreground">
-            {cancelReason.length}/{CANCEL_REASON_MAX}
-          </p>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <Button variant="destructive" onClick={handleConfirmCancel}>
-              Xác nhận hủy
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!cancelTarget}
+        onOpenChange={(open) => !open && setCancelTarget(null)}
+        title={`Hủy phiếu chi ${cancelTarget?.code ?? ""}?`}
+        description="Phiếu chi sẽ chuyển sang trạng thái đã hủy. Lý do hủy là tùy chọn."
+        confirmLabel="Xác nhận hủy"
+        cancelLabel="Đóng"
+        destructive
+        onConfirm={() => void handleConfirmCancel()}
+      >
+        <Textarea
+          placeholder="Lý do hủy (tối đa 500 ký tự)"
+          maxLength={CANCEL_REASON_MAX}
+          value={cancelReason}
+          onChange={(e) => setCancelReason(e.target.value)}
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {cancelReason.length}/{CANCEL_REASON_MAX}
+        </p>
+      </ConfirmationDialog>
 
       <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
         <SheetContent>
@@ -694,18 +682,15 @@ export default function ExpenseVoucherPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteCategoryTarget} onOpenChange={(open) => !open && setDeleteCategoryTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa danh mục “{deleteCategoryTarget?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>Thao tác này không thể hoàn tác.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteCategory}>Xóa</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deleteCategoryTarget}
+        onOpenChange={(open) => !open && setDeleteCategoryTarget(null)}
+        title={`Xóa danh mục “${deleteCategoryTarget?.name ?? ""}”?`}
+        description="Thao tác này không thể hoàn tác."
+        confirmLabel="Xóa"
+        cancelLabel="Đóng"
+        onConfirm={() => void handleDeleteCategory()}
+      />
     </div>
   )
 }

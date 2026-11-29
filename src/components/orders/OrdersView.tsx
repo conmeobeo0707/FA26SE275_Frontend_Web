@@ -2,15 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Plus, Search } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
@@ -518,29 +510,27 @@ export function OrdersView() {
         </SheetContent>
       </Sheet>
 
-      <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hủy đơn {order?.code}?</AlertDialogTitle>
-            <AlertDialogDescription>Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <Textarea
-            placeholder="Lý do hủy (tối đa 500 ký tự)"
-            maxLength={CANCEL_REASON_MAX}
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-          <p className="text-right text-xs text-muted-foreground">
-            {cancelReason.length}/{CANCEL_REASON_MAX}
-          </p>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isActing}>Đóng</AlertDialogCancel>
-            <Button variant="destructive" disabled={isActing} onClick={handleCancel}>
-              Xác nhận hủy
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={`Hủy đơn ${order?.code ?? ""}?`}
+        description="Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn."
+        confirmLabel="Xác nhận hủy"
+        cancelLabel="Đóng"
+        destructive
+        isLoading={isActing}
+        onConfirm={() => void handleCancel()}
+      >
+        <Textarea
+          placeholder="Lý do hủy (tối đa 500 ký tự)"
+          maxLength={CANCEL_REASON_MAX}
+          value={cancelReason}
+          onChange={(e) => setCancelReason(e.target.value)}
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {cancelReason.length}/{CANCEL_REASON_MAX}
+        </p>
+      </ConfirmationDialog>
 
       <CreateOrderDialog
         open={createOpen}

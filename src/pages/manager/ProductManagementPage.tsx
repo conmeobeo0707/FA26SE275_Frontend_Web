@@ -15,15 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -342,25 +334,16 @@ export default function ProductManagementPage() {
         </div>
       )}
 
-      <AlertDialog open={!!statusTarget} onOpenChange={(open) => {
-        if (!open && !isUpdatingStatus) setStatusTarget(null)
-      }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Ngưng bán sản phẩm?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {statusTarget?.name} sẽ ngừng nhận đơn mới. Tồn kho và lịch sử giao dịch vẫn được lưu.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isUpdatingStatus}>Quay lại</AlertDialogCancel>
-            <Button disabled={isUpdatingStatus} onClick={() => void confirmStatusChange()}>
-              {isUpdatingStatus ? "Đang cập nhật…" : "Ngưng bán"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!statusTarget}
+        onOpenChange={(open) => !open && setStatusTarget(null)}
+        title="Ngưng bán sản phẩm?"
+        description={`${statusTarget?.name ?? ""} sẽ ngừng nhận đơn mới. Tồn kho và lịch sử giao dịch vẫn được lưu.`}
+        confirmLabel="Ngưng bán"
+        isLoading={isUpdatingStatus}
+        error={error}
+        onConfirm={() => void confirmStatusChange()}
+      />
     </div>
   )
 }

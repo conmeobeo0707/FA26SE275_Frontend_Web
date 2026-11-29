@@ -4,16 +4,7 @@ import { Loader2, Pencil, Plus, RotateCw, Search, Tags, Trash2, X } from "lucide
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -448,23 +439,17 @@ export default function IngredientCatalogPage() {
       />
       <AliasDialog ingredient={aliasTarget} open={!!aliasTarget} onOpenChange={(open) => !open && setAliasTarget(null)} />
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa "{deleteTarget?.name}" khỏi danh mục?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Đây là xóa vĩnh viễn, kèm toàn bộ tên gọi khác của nguyên liệu. Nếu nguyên liệu đang được dùng trong công thức, thao tác có thể
-              thất bại — hãy cân nhắc đổi tên thay vì xóa.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction disabled={isDeleting} className="bg-destructive text-white hover:bg-destructive/90" onClick={handleDelete}>
-              Xóa
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Xóa "${deleteTarget?.name ?? ""}" khỏi danh mục?`}
+        description="Đây là xóa vĩnh viễn, kèm toàn bộ tên gọi khác của nguyên liệu. Nếu nguyên liệu đang được dùng trong công thức, thao tác có thể thất bại — hãy cân nhắc đổi tên thay vì xóa."
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
+        destructive
+        isLoading={isDeleting}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   )
 }
