@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -240,10 +241,10 @@ export default function StaffManagementPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhân viên</h1>
-        <Button onClick={openCreateDialog}>Thêm nhân viên</Button>
-      </div>
+      <PageHeader
+        title="Quản lý nhân viên"
+        actions={<Button onClick={openCreateDialog}>Thêm nhân viên</Button>}
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
