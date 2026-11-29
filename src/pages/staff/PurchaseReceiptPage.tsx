@@ -122,6 +122,7 @@ export default function PurchaseReceiptPage() {
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
   const [page, setPage] = useState(0);
+  const [keyword, setKeyword] = useState("");
   const [totalPages, setTotalPages] = useState(0);
   const latestNotesRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -189,6 +190,7 @@ export default function PurchaseReceiptPage() {
     setError(null);
     try {
       const result = await stockInService.list({
+        keyword: keyword.trim() || undefined,
         status: status === "ALL" ? undefined : status,
         page,
         size: PAGE_SIZE,
@@ -202,7 +204,7 @@ export default function PurchaseReceiptPage() {
     } finally {
       if (requestId === latestNotesRequest.current) setIsLoading(false);
     }
-  }, [page, status, sortField, sortDir]);
+  }, [page, status, sortField, sortDir, keyword]);
 
   useEffect(() => {
     void loadNotes();
@@ -421,6 +423,9 @@ export default function PurchaseReceiptPage() {
         </Button>
       </div>
 
+      <Input aria-label="Tìm theo mã phiếu" placeholder="Tìm theo mã phiếu..." maxLength={100}
+        value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(0); }}
+        className="sm:max-w-sm" />
       <Card>
         <CardContent className="p-0">
           {isLoading ? (

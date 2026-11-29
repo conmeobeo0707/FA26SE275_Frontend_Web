@@ -1,5 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/common/DataPagination";
@@ -143,6 +143,8 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
   >({});
   const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
   const [page, setPage] = useState(0);
+  const [keyword, setKeyword] = useState("");
+  const latestNotesRequest = useRef(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -170,24 +172,27 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
   );
 
   const loadNotes = useCallback(async () => {
+    const requestId = ++latestNotesRequest.current;
     setLoading(true);
     setError(null);
     try {
       const result = await stockOutService.list({
+        keyword: keyword.trim() || undefined,
         type: "DISPOSAL",
         status: status === "ALL" ? undefined : status,
         page,
         size: PAGE_SIZE,
         sort: "createdAt,desc",
       });
+      if (requestId !== latestNotesRequest.current) return;
       setNotes(result.content);
       setTotalPages(result.totalPages);
     } catch {
-      setError("Không thể tải danh sách phiếu xuất hủy.");
+      if (requestId === latestNotesRequest.current) setError("Không thể tải danh sách phiếu xuất hủy.");
     } finally {
-      setLoading(false);
+      if (requestId === latestNotesRequest.current) setLoading(false);
     }
-  }, [page, status]);
+  }, [page, status, keyword]);
 
   const loadWasteSummary = useCallback(async () => {
     setReportLoading(true);
@@ -411,6 +416,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
           ),
         )}
       </div>
+      <Input aria-label="Tìm theo mã phiếu" placeholder="Tìm theo mã phiếu..." maxLength={100}
+        value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(0); }}
+        className="sm:max-w-sm" />
       <Card>
         <CardContent className="p-0">
           <Table>

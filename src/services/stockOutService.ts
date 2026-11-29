@@ -12,6 +12,7 @@ import { toPageParams } from "./pageParams";
 
 export interface ListStockOutParams {
   status?: ApiNoteStatus;
+  keyword?: string;
   type?: ApiStockOutType;
   page?: number;
   size?: number;
@@ -61,9 +62,9 @@ export const stockOutService = {
   },
 
   async list(params?: ListStockOutParams): Promise<SpringPage<ApiStockOutNote>> {
-    const { status, type, ...pageParams } = params ?? {};
+    const { status, keyword, type, ...pageParams } = params ?? {};
     const res = await api.get<ApiEnvelope<SpringPage<ApiStockOutNote>>>("/api/warehouse/stock-out", {
-      params: { status, type, ...toPageParams(pageParams) },
+      params: { status, keyword, type, ...toPageParams(pageParams) },
     });
     return res.data.data;
   },

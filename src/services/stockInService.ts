@@ -4,6 +4,7 @@ import { toPageParams } from "./pageParams";
 
 export interface ListStockInParams {
   status?: ApiNoteStatus;
+  keyword?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -39,9 +40,9 @@ export const stockInService = {
   },
 
   async list(params?: ListStockInParams): Promise<SpringPage<ApiStockInNote>> {
-    const { status, ...pageParams } = params ?? {};
+    const { status, keyword, ...pageParams } = params ?? {};
     const res = await api.get<ApiEnvelope<SpringPage<ApiStockInNote>>>("/api/warehouse/stock-in", {
-      params: { status, ...toPageParams(pageParams) },
+      params: { status, keyword, ...toPageParams(pageParams) },
     });
     return res.data.data;
   },
