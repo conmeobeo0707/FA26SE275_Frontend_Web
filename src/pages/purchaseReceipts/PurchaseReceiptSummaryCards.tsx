@@ -4,9 +4,8 @@ import { ClipboardList, Clock, Wallet, XCircle } from "lucide-react";
 import { StatCard } from "@/components/common/StatCard";
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { getApiErrorMessage } from "@/lib/apiError";
+import { formatVND } from "@/lib/format";
 import { stockInService, type StockInStatusSummary } from "@/services/stockInService";
-
-const formatVND = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
 
 /** Receipt (stock-in) note status summary cards for the staff purchase receipt page. Snapshot, no time filter. */
 export function PurchaseReceiptSummaryCards() {

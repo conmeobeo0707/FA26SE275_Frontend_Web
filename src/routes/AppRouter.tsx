@@ -36,12 +36,13 @@ import ReportsManagement from "@/pages/admin/ReportsManagement";
 import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
 import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
+import HobbyManagement from "@/pages/admin/HobbyManagementPage";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCreatePage from "@/pages/manager/ProductCreatePage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
-import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
+import ExpenseVouchers from "@/pages/expenseVouchers/ExpenseVoucherPage";
 import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
@@ -52,9 +53,9 @@ import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
 import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
 import ReceiptVouchers from "@/pages/receiptVouchers/ReceiptVoucherPage";
-import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
+import PurchaseReceipt from "@/pages/purchaseReceipts/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
-import InventoryCheck from "@/pages/staff/InventoryCheckPage";
+import InventoryCheck from "@/pages/inventoryChecks/InventoryCheckPage";
 import BatchManagement from "@/pages/staff/BatchManagementPage";
 import StaffInventoryManagement from "@/pages/staff/StaffInventoryPage";
 import StaffDamagedGoods from "@/pages/staff/StaffDamagedGoodsPage";
@@ -127,6 +128,7 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
             <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
+            <Route path={ROUTES.ADMIN.hobbies} element={<HobbyManagement />} />
           </Route>
 
           {/* Manager only */}

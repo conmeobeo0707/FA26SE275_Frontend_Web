@@ -2,16 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Plus, Search } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -27,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
@@ -36,26 +30,6 @@ import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
 const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
-
-const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: "Chờ thanh toán",
-  PENDING: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  READY_TO_SHIP: "Sẵn sàng giao",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  CANCELLED: "Đã hủy",
-}
-
-const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: STATUS_TONE_CLASS.neutral,
-  PENDING: STATUS_TONE_CLASS.warning,
-  CONFIRMED: STATUS_TONE_CLASS.info,
-  READY_TO_SHIP: STATUS_TONE_CLASS.progress,
-  SHIPPING: STATUS_TONE_CLASS.active,
-  DELIVERED: STATUS_TONE_CLASS.success,
-  CANCELLED: STATUS_TONE_CLASS.danger,
-}
 
 const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
   COD: "COD",
@@ -276,7 +250,7 @@ export function OrdersView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
+      <PageHeader title="Quản lý đơn hàng" />
 
       <OrderSummaryCards />
 
@@ -378,7 +352,7 @@ export function OrdersView() {
                       <Badge className={PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]}>{PAYMENT_METHOD_LABEL[o.paymentMethod]}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge className={ORDER_STATUS_BADGE_CLASS[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                      <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[o.status]]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                     <TableCell className="text-right">
@@ -412,7 +386,7 @@ export function OrdersView() {
             {order && (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className={ORDER_STATUS_BADGE_CLASS[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+                  <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[order.status]]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
                   <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
                 </div>
 
@@ -517,29 +491,27 @@ export function OrdersView() {
         </SheetContent>
       </Sheet>
 
-      <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hủy đơn {order?.code}?</AlertDialogTitle>
-            <AlertDialogDescription>Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <Textarea
-            placeholder="Lý do hủy (tối đa 500 ký tự)"
-            maxLength={CANCEL_REASON_MAX}
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-          <p className="text-right text-xs text-muted-foreground">
-            {cancelReason.length}/{CANCEL_REASON_MAX}
-          </p>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isActing}>Đóng</AlertDialogCancel>
-            <Button variant="destructive" disabled={isActing} onClick={handleCancel}>
-              Xác nhận hủy
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={`Hủy đơn ${order?.code ?? ""}?`}
+        description="Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn."
+        confirmLabel="Xác nhận hủy"
+        cancelLabel="Đóng"
+        destructive
+        isLoading={isActing}
+        onConfirm={() => void handleCancel()}
+      >
+        <Textarea
+          placeholder="Lý do hủy (tối đa 500 ký tự)"
+          maxLength={CANCEL_REASON_MAX}
+          value={cancelReason}
+          onChange={(e) => setCancelReason(e.target.value)}
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {cancelReason.length}/{CANCEL_REASON_MAX}
+        </p>
+      </ConfirmationDialog>
 
       <CreateOrderDialog
         open={createOpen}

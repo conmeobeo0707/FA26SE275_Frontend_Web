@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { parseIsoWeekValue, toIsoWeekValue, WeekPicker } from "@/components/common/WeekPicker"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,16 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -52,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useAuth } from "@/hooks/useAuth"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
@@ -95,6 +88,14 @@ const YEARS = [2025, 2026]
 const CATEGORY_NAME_MAX = 150
 const CANCEL_REASON_MAX = 500
 
+// `GET /expense-vouchers/summary` is `hasRole('MANAGER')` on the BE, so STAFF would get a 403.
+// Flip to `true` if the BE opens it to STAFF (audit E6).
+const STAFF_CAN_VIEW_SUMMARY = false
+
+// BE `ExpenseVoucherServiceImpl.create/update` rejects non-managers with `REQUIRE_MANAGER_ROLE`
+// when the category type is SALARY — there is no per-category flag in `ExpenseCategoryResponse`.
+const MANAGER_ONLY_CATEGORY_TYPES: ReadonlySet<ExpenseCategoryType> = new Set<ExpenseCategoryType>(["SALARY"])
+
 type FilterMode = "year" | "month" | "week"
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
@@ -135,6 +136,9 @@ const SORT_ACCESSOR: Record<SortField, (v: ApiExpenseVoucher) => number> = {
 }
 
 export default function ExpenseVoucherPage() {
+  const { user } = useAuth()
+  const isManager = user?.role === "MANAGER"
+
   const [filterMode, setFilterMode] = useState<FilterMode>("year")
   const [month, setMonth] = useState(new Date().getMonth() + 1)
   const [year, setYear] = useState(new Date().getFullYear())
@@ -220,6 +224,19 @@ export default function ExpenseVoucherPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterMode, year, month, weekValue])
 
+  /** Categories the current user may create/edit vouchers for — STAFF can't use manager-only types. */
+  const selectableCategories = useMemo(
+    () => (isManager ? categories : categories.filter((c) => !MANAGER_ONLY_CATEGORY_TYPES.has(c.type))),
+    [categories, isManager],
+  )
+
+  /** A voucher's category type isn't in `ExpenseVoucherResponse`, so look it up from the loaded categories. */
+  function canEditVoucher(voucher: ApiExpenseVoucher): boolean {
+    if (isManager) return true
+    const type = categories.find((c) => c.id === voucher.expenseCategoryId)?.type
+    return !type || !MANAGER_ONLY_CATEGORY_TYPES.has(type)
+  }
+
   const filteredVouchers = useMemo(
     () => (statusTab === "all" ? vouchers : vouchers.filter((v) => toUiStatus(v.status) === statusTab)),
     [vouchers, statusTab],
@@ -243,7 +260,7 @@ export default function ExpenseVoucherPage() {
 
   function openCreateDialog() {
     setEditingVoucher(null)
-    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id ?? "" })
+    setForm({ ...EMPTY_FORM, categoryId: selectableCategories[0]?.id ?? "" })
     setDialogOpen(true)
   }
 
@@ -348,13 +365,15 @@ export default function ExpenseVoucherPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
+      <PageHeader title="Quản lý phiếu chi" />
 
-      <ExpenseVoucherSummaryCards
-        from={toIsoDate(periodRange().from)}
-        to={toIsoDate(periodRange().to)}
-        periodLabel={periodRange().label}
-      />
+      {(isManager || STAFF_CAN_VIEW_SUMMARY) && (
+        <ExpenseVoucherSummaryCards
+          from={toIsoDate(periodRange().from)}
+          to={toIsoDate(periodRange().to)}
+          periodLabel={periodRange().label}
+        />
+      )}
 
       <Tabs defaultValue="vouchers">
         <TabsList>
@@ -474,8 +493,10 @@ export default function ExpenseVoucherPage() {
         <TabsContent value="categories" className="mt-4 flex flex-col gap-4">
           {categoriesError && <p className="text-sm text-destructive">{categoriesError}</p>}
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">Quản lý danh mục chi dùng khi tạo phiếu chi.</p>
-            <Button onClick={() => openCategoryDialog(null)}>Thêm danh mục</Button>
+            <p className="text-sm text-muted-foreground">
+              {isManager ? "Quản lý danh mục chi dùng khi tạo phiếu chi." : "Chỉ Quản lý mới được thêm, sửa hoặc xóa danh mục chi."}
+            </p>
+            {isManager && <Button onClick={() => openCategoryDialog(null)}>Thêm danh mục</Button>}
           </div>
           <Card>
             <CardContent className="p-0">
@@ -490,7 +511,7 @@ export default function ExpenseVoucherPage() {
                       <TableHead>Tên</TableHead>
                       <TableHead>Loại</TableHead>
                       <TableHead>Ngày tạo</TableHead>
-                      <TableHead className="text-right">Thao tác</TableHead>
+                      {isManager && <TableHead className="text-right">Thao tác</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -501,10 +522,12 @@ export default function ExpenseVoucherPage() {
                           <Badge variant="outline">{CATEGORY_TYPE_LABEL[c.type]}</Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{formatDateTime(c.createdAt)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" onClick={() => openCategoryDialog(c)}>Sửa</Button>
-                          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleteCategoryTarget(c)}>Xóa</Button>
-                        </TableCell>
+                        {isManager && (
+                          <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" onClick={() => openCategoryDialog(c)}>Sửa</Button>
+                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleteCategoryTarget(c)}>Xóa</Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -527,9 +550,15 @@ export default function ExpenseVoucherPage() {
               <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                  ))}
+                  {categories.map((cat) => {
+                    const locked = !isManager && MANAGER_ONLY_CATEGORY_TYPES.has(cat.type)
+                    return (
+                      <SelectItem key={cat.id} value={cat.id} disabled={locked}>
+                        {cat.name}
+                        {locked && <span className="text-muted-foreground">(Không thể chọn)</span>}
+                      </SelectItem>
+                    )
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -549,29 +578,26 @@ export default function ExpenseVoucherPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hủy phiếu chi {cancelTarget?.code}?</AlertDialogTitle>
-            <AlertDialogDescription>Phiếu chi sẽ chuyển sang trạng thái đã hủy. Lý do hủy là tùy chọn.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <Textarea
-            placeholder="Lý do hủy (tối đa 500 ký tự)"
-            maxLength={CANCEL_REASON_MAX}
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-          />
-          <p className="text-right text-xs text-muted-foreground">
-            {cancelReason.length}/{CANCEL_REASON_MAX}
-          </p>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <Button variant="destructive" onClick={handleConfirmCancel}>
-              Xác nhận hủy
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!cancelTarget}
+        onOpenChange={(open) => !open && setCancelTarget(null)}
+        title={`Hủy phiếu chi ${cancelTarget?.code ?? ""}?`}
+        description="Phiếu chi sẽ chuyển sang trạng thái đã hủy. Lý do hủy là tùy chọn."
+        confirmLabel="Xác nhận hủy"
+        cancelLabel="Đóng"
+        destructive
+        onConfirm={() => void handleConfirmCancel()}
+      >
+        <Textarea
+          placeholder="Lý do hủy (tối đa 500 ký tự)"
+          maxLength={CANCEL_REASON_MAX}
+          value={cancelReason}
+          onChange={(e) => setCancelReason(e.target.value)}
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {cancelReason.length}/{CANCEL_REASON_MAX}
+        </p>
+      </ConfirmationDialog>
 
       <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
         <SheetContent>
@@ -590,17 +616,19 @@ export default function ExpenseVoucherPage() {
               </div>
               {toUiStatus(viewTarget.status) === "active" && (
                 <SheetFooter className="flex-row flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const voucher = viewTarget
-                      setViewTarget(null)
-                      openEditDialog(voucher)
-                    }}
-                  >
-                    Sửa
-                  </Button>
+                  {canEditVoucher(viewTarget) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const voucher = viewTarget
+                        setViewTarget(null)
+                        openEditDialog(voucher)
+                      }}
+                    >
+                      Sửa
+                    </Button>
+                  )}
                   <Button
                     variant="destructive"
                     size="sm"
@@ -654,18 +682,15 @@ export default function ExpenseVoucherPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteCategoryTarget} onOpenChange={(open) => !open && setDeleteCategoryTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa danh mục “{deleteCategoryTarget?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>Thao tác này không thể hoàn tác.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteCategory}>Xóa</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deleteCategoryTarget}
+        onOpenChange={(open) => !open && setDeleteCategoryTarget(null)}
+        title={`Xóa danh mục “${deleteCategoryTarget?.name ?? ""}”?`}
+        description="Thao tác này không thể hoàn tác."
+        confirmLabel="Xóa"
+        cancelLabel="Đóng"
+        onConfirm={() => void handleDeleteCategory()}
+      />
     </div>
   )
 }

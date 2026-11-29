@@ -6,24 +6,18 @@ import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,7 +60,6 @@ interface Product {
 }
 
 const PLACEHOLDER_IMG = "https://placehold.co/400x400/f5e6d3/8b4513?text=SP"
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 
 function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): Product {
   const baseUnit = apiProduct.units.find((unit) => unit.base && unit.status === ApiProductStatus.Active) ?? apiProduct.units[0]
@@ -170,24 +163,23 @@ export default function ProductManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý sản phẩm</h1>
-          <Badge variant="secondary">{productQuery.data?.totalElements ?? 0}</Badge>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border p-1">
-            <Button type="button" size="icon-sm" variant={view === "grid" ? "default" : "ghost"} onClick={() => setView("grid")}>
-              <LayoutGrid className="size-4" />
-            </Button>
-            <Button type="button" size="icon-sm" variant={view === "table" ? "default" : "ghost"} onClick={() => setView("table")}>
-              <List className="size-4" />
-            </Button>
-          </div>
-          {canManage && <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>}
-          {canManage && <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>}
-        </div>
-      </div>
+      <PageHeader
+        title="Quản lý sản phẩm"
+        actions={
+          <>
+            <div className="inline-flex rounded-md border p-1">
+              <Button type="button" size="icon-sm" variant={view === "grid" ? "default" : "ghost"} onClick={() => setView("grid")}>
+                <LayoutGrid className="size-4" />
+              </Button>
+              <Button type="button" size="icon-sm" variant={view === "table" ? "default" : "ghost"} onClick={() => setView("table")}>
+                <List className="size-4" />
+              </Button>
+            </div>
+            {canManage && <Button variant="outline" asChild><Link to={ROUTES.MANAGER.productCategories}>Danh mục</Link></Button>}
+            {canManage && <Button asChild><Link to={ROUTES.MANAGER.productCreate}>Thêm sản phẩm</Link></Button>}
+          </>
+        }
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -337,33 +329,20 @@ export default function ProductManagementPage() {
         </Card>
       )}
 
-      {!isLoading && !shouldClampPage && !loadError && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1} / {totalPages}</span>
-          <Button variant="outline" size="sm" disabled={page === 0 || productQuery.isFetching} onClick={() => setPage((current) => current - 1)}>Trước</Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || productQuery.isFetching} onClick={() => setPage((current) => current + 1)}>Sau</Button>
-        </div>
+      {!isLoading && !shouldClampPage && !loadError && (
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
 
-      <AlertDialog open={!!statusTarget} onOpenChange={(open) => {
-        if (!open && !isUpdatingStatus) setStatusTarget(null)
-      }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Ngưng bán sản phẩm?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {statusTarget?.name} sẽ ngừng nhận đơn mới. Tồn kho và lịch sử giao dịch vẫn được lưu.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isUpdatingStatus}>Quay lại</AlertDialogCancel>
-            <Button disabled={isUpdatingStatus} onClick={() => void confirmStatusChange()}>
-              {isUpdatingStatus ? "Đang cập nhật…" : "Ngưng bán"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!statusTarget}
+        onOpenChange={(open) => !open && setStatusTarget(null)}
+        title="Ngưng bán sản phẩm?"
+        description={`${statusTarget?.name ?? ""} sẽ ngừng nhận đơn mới. Tồn kho và lịch sử giao dịch vẫn được lưu.`}
+        confirmLabel="Ngưng bán"
+        isLoading={isUpdatingStatus}
+        error={error}
+        onConfirm={() => void confirmStatusChange()}
+      />
     </div>
   )
 }

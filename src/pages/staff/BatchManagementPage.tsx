@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,7 +38,7 @@ import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
 import { stockOutService } from "@/services/stockOutService";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
 
@@ -257,22 +258,18 @@ export default function BatchManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Quản lý lô hàng
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Chọn sản phẩm để xem các lô tồn kho.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => navigate(canDispose ? ROUTES.STAFF.damagedGoods : ROUTES.MANAGER.damagedGoods)}
-        >
-          {canDispose ? "Tạo phiếu xuất hủy" : "Xem phiếu xuất hủy"}
-        </Button>
-      </div>
+      <PageHeader
+        title="Quản lý lô hàng"
+        description="Chọn sản phẩm để xem các lô tồn kho."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => navigate(canDispose ? ROUTES.STAFF.damagedGoods : ROUTES.MANAGER.damagedGoods)}
+          >
+            {canDispose ? "Tạo phiếu xuất hủy" : "Xem phiếu xuất hủy"}
+          </Button>
+        }
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -476,7 +473,7 @@ export default function BatchManagementPage() {
                         <TableCell className="text-right">{lot.initialQuantity}</TableCell>
                         <TableCell className="text-right">{lot.currentQuantity}</TableCell>
                         <TableCell className="text-right">
-                          {lot.unitCost.toLocaleString("vi-VN")} ₫
+                          {formatVND(lot.unitCost)}
                         </TableCell>
                         <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
                         <TableCell>
@@ -526,8 +523,7 @@ export default function BatchManagementPage() {
                 <p>Số lượng ban đầu: {selectedLot.initialQuantity}</p>
                 <p>Số lượng còn lại: {selectedLot.currentQuantity}</p>
                 <p>
-                  Giá vốn đơn vị: {selectedLot.unitCost.toLocaleString("vi-VN")}{" "}
-                  ₫
+                  Giá vốn đơn vị: {formatVND(selectedLot.unitCost)}
                 </p>
                 <p>Hạn sử dụng: {dateLabel(selectedLot.expiryDate)}</p>
                 <p>Ngày tạo lô: {dateLabel(selectedLot.createdAt)}</p>

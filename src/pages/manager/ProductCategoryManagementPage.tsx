@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -102,17 +103,11 @@ export default function ProductCategoryManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Danh mục sản phẩm
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Quản lý danh mục độc lập với thông tin sản phẩm.
-          </p>
-        </div>
-        <Button onClick={openCreate}>Thêm danh mục</Button>
-      </div>
+      <PageHeader
+        title="Danh mục sản phẩm"
+        description="Quản lý danh mục độc lập với thông tin sản phẩm."
+        actions={<Button onClick={openCreate}>Thêm danh mục</Button>}
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

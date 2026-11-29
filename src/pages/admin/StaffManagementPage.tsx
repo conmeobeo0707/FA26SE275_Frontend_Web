@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -20,16 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -240,10 +232,10 @@ export default function StaffManagementPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhân viên</h1>
-        <Button onClick={openCreateDialog}>Thêm nhân viên</Button>
-      </div>
+      <PageHeader
+        title="Quản lý nhân viên"
+        actions={<Button onClick={openCreateDialog}>Thêm nhân viên</Button>}
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -420,23 +412,16 @@ export default function StaffManagementPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deactivateTarget} onOpenChange={(open) => !open && setDeactivateTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {deactivateTarget?.status === "ACTIVE" ? "Vô hiệu hóa nhân viên" : "Kích hoạt nhân viên"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Bạn có chắc muốn {deactivateTarget?.status === "ACTIVE" ? "vô hiệu hóa" : "kích hoạt"} nhân viên{" "}
-              {deactivateTarget?.fullName}?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deactivateTarget}
+        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        title={deactivateTarget?.status === "ACTIVE" ? "Vô hiệu hóa nhân viên" : "Kích hoạt nhân viên"}
+        description={`Bạn có chắc muốn ${deactivateTarget?.status === "ACTIVE" ? "vô hiệu hóa" : "kích hoạt"} nhân viên ${deactivateTarget?.fullName ?? ""}?`}
+        confirmLabel="Xác nhận"
+        cancelLabel="Hủy"
+        error={error}
+        onConfirm={() => void handleConfirmToggleStatus()}
+      />
 
       <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
         <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">

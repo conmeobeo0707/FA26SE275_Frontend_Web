@@ -7,20 +7,12 @@ import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -230,9 +222,7 @@ export default function UserManagementPage() {
   return (
     <div className="flex flex-col gap-6">
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Quản lý khách hàng</h1>
-      </div>
+      <PageHeader title="Quản lý khách hàng" />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -433,23 +423,16 @@ export default function UserManagementPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deactivateTarget} onOpenChange={(open) => !open && setDeactivateTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {deactivateTarget?.status === AccountStatus.Active ? "Vô hiệu hóa tài khoản" : "Kích hoạt tài khoản"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Bạn có chắc muốn {deactivateTarget?.status === AccountStatus.Active ? "vô hiệu hóa" : "kích hoạt"} tài
-              khoản {deactivateTarget?.fullName}?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deactivateTarget}
+        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        title={deactivateTarget?.status === AccountStatus.Active ? "Vô hiệu hóa tài khoản" : "Kích hoạt tài khoản"}
+        description={`Bạn có chắc muốn ${deactivateTarget?.status === AccountStatus.Active ? "vô hiệu hóa" : "kích hoạt"} tài khoản ${deactivateTarget?.fullName ?? ""}?`}
+        confirmLabel="Xác nhận"
+        cancelLabel="Hủy"
+        error={actionError}
+        onConfirm={() => void handleConfirmToggleStatus()}
+      />
 
       <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
         <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">

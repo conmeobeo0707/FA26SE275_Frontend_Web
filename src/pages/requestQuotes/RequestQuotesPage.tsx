@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -227,7 +228,7 @@ export default function RequestQuotesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Yêu cầu đặt sỉ</h1>
+      <PageHeader title="Yêu cầu đặt sỉ" />
 
       <RequestQuoteSummaryCards />
 

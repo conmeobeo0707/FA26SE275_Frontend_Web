@@ -7,16 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
@@ -535,42 +526,33 @@ export default function RecipeDetailPage() {
         </TabsContent>
       </Tabs>
 
-      <AlertDialog open={toggleStatusOpen} onOpenChange={setToggleStatusOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{nextStatus === "hidden" ? "Ẩn công thức này?" : "Đăng công thức này?"}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {nextStatus === "hidden" ? "Người dùng khác sẽ không còn thấy công thức này." : "Công thức sẽ hiển thị công khai trở lại."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction disabled={isUpdatingStatus} onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={toggleStatusOpen}
+        onOpenChange={setToggleStatusOpen}
+        title={nextStatus === "hidden" ? "Ẩn công thức này?" : "Đăng công thức này?"}
+        description={nextStatus === "hidden" ? "Người dùng khác sẽ không còn thấy công thức này." : "Công thức sẽ hiển thị công khai trở lại."}
+        confirmLabel="Xác nhận"
+        cancelLabel="Hủy"
+        isLoading={isUpdatingStatus}
+        onConfirm={() => void handleConfirmToggleStatus()}
+      />
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa "{recipe.title}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
-              thể đăng lại bất cứ lúc nào.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isUpdatingStatus}
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={handleConfirmDelete}
-            >
-              Xóa
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Xóa "${recipe.title}"?`}
+        description={
+          <>
+            Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
+            thể đăng lại bất cứ lúc nào.
+          </>
+        }
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
+        destructive
+        isLoading={isUpdatingStatus}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   )
 }
