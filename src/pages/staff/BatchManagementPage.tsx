@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -253,22 +254,18 @@ export default function BatchManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Quản lý lô hàng
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Chọn sản phẩm để xem các lô tồn kho.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => navigate(ROUTES.STAFF.damagedGoods)}
-        >
-          Tạo phiếu xuất hủy
-        </Button>
-      </div>
+      <PageHeader
+        title="Quản lý lô hàng"
+        description="Chọn sản phẩm để xem các lô tồn kho."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => navigate(ROUTES.STAFF.damagedGoods)}
+          >
+            Tạo phiếu xuất hủy
+          </Button>
+        }
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

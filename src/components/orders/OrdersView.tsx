@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { DatePicker } from "@/components/common/DatePicker"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -276,7 +277,7 @@ export function OrdersView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý đơn hàng</h1>
+      <PageHeader title="Quản lý đơn hàng" />
 
       <OrderSummaryCards />
 

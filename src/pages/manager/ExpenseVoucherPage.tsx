@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { parseIsoWeekValue, toIsoWeekValue, WeekPicker } from "@/components/common/WeekPicker"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -373,7 +374,7 @@ export default function ExpenseVoucherPage() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý phiếu chi</h1>
+      <PageHeader title="Quản lý phiếu chi" />
 
       {(isManager || STAFF_CAN_VIEW_SUMMARY) && (
         <ExpenseVoucherSummaryCards

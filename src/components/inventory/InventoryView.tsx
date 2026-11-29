@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { AlertTriangle, ClipboardList, Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -125,9 +126,9 @@ export function InventoryView({ canManage }: InventoryViewProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{canManage ? "Quản lý tồn kho" : "Sản phẩm"}</h1>
-        {canManage ? (
+      <PageHeader
+        title={canManage ? "Quản lý tồn kho" : "Sản phẩm"}
+        actions={canManage ? (
           <Button variant="outline" onClick={sendLowStockAlerts} disabled={isSendingAlert || !canSendLowStockAlert}>
             {isSendingAlert ? "Đang gửi…" : "Gửi cảnh báo tồn thấp"}
           </Button>
@@ -136,7 +137,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
             <ClipboardList className="size-4" /> Xem phiếu kiểm kê
           </Button>
         )}
-      </div>
+      />
 
       {error && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={reload}>Thử lại</Button></div>}
       {canManage && alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}

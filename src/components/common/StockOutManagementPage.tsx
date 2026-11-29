@@ -1,5 +1,6 @@
 import { useAuth } from "@/hooks/useAuth";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/common/DataPagination";
@@ -355,14 +356,10 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Phiếu xuất hủy</h1>
-          <p className="text-sm text-muted-foreground">
-            Hàng hết hạn, hư hỏng hoặc thất thoát.
-          </p>
-        </div>
-        {user?.role === "STAFF" && <Button
+      <PageHeader
+        title="Phiếu xuất hủy"
+        description="Hàng hết hạn, hư hỏng hoặc thất thoát."
+        actions={user?.role === "STAFF" && <Button
           disabled={!selectableProducts.length}
           onClick={() => {
             setCreateError(null);
@@ -372,7 +369,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
         >
           Tạo phiếu xuất hủy
         </Button>}
-      </div>
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

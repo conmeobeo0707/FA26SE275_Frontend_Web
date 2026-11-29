@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/common/PageHeader";
 import { Textarea } from "@/components/ui/textarea";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -398,9 +399,9 @@ export default function InventoryCheckPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Kiểm kê kho</h1>
-        {isManager && <Button
+      <PageHeader
+        title="Kiểm kê kho"
+        actions={isManager && <Button
           onClick={() => {
             setCreateError(null);
             setSelectedProductIds(new Set());
@@ -409,7 +410,7 @@ export default function InventoryCheckPage() {
         >
           Tạo phiếu kiểm kê
         </Button>}
-      </div>
+      />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

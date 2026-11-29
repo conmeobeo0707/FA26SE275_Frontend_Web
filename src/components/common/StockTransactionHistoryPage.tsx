@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -147,10 +148,10 @@ export default function StockTransactionHistoryPage() {
   }
 
   return <div className="flex flex-col gap-6">
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Lịch sử giao dịch kho</h1>
-      <p className="text-sm text-muted-foreground">Tra cứu các lần nhập, xuất và điều chỉnh tồn theo từng lô.</p>
-    </div>
+    <PageHeader
+      title="Lịch sử giao dịch kho"
+      description="Tra cứu các lần nhập, xuất và điều chỉnh tồn theo từng lô."
+    />
 
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 

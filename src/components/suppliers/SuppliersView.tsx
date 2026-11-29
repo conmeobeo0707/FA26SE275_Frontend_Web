@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
@@ -217,7 +218,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
+      <PageHeader title="Quản lý nhà cung cấp" />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
