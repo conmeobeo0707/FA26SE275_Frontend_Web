@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
@@ -29,26 +30,6 @@ import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
 const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
-
-const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: "Chờ thanh toán",
-  PENDING: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  READY_TO_SHIP: "Sẵn sàng giao",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  CANCELLED: "Đã hủy",
-}
-
-const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: STATUS_TONE_CLASS.neutral,
-  PENDING: STATUS_TONE_CLASS.warning,
-  CONFIRMED: STATUS_TONE_CLASS.info,
-  READY_TO_SHIP: STATUS_TONE_CLASS.progress,
-  SHIPPING: STATUS_TONE_CLASS.active,
-  DELIVERED: STATUS_TONE_CLASS.success,
-  CANCELLED: STATUS_TONE_CLASS.danger,
-}
 
 const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
   COD: "COD",
@@ -371,7 +352,7 @@ export function OrdersView() {
                       <Badge className={PAYMENT_METHOD_BADGE_CLASS[o.paymentMethod]}>{PAYMENT_METHOD_LABEL[o.paymentMethod]}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge className={ORDER_STATUS_BADGE_CLASS[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                      <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[o.status]]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDateTime(o.createdAt)}</TableCell>
                     <TableCell className="text-right">
@@ -405,7 +386,7 @@ export function OrdersView() {
             {order && (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className={ORDER_STATUS_BADGE_CLASS[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+                  <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[order.status]]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
                   <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
                 </div>
 

@@ -43,6 +43,7 @@ import { stocktakeService, type StocktakeAssignee } from "@/services/stocktakeSe
 import { formatDateTime } from "@/lib/format";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
+import { STOCKTAKE_STATUS_LABEL, STOCKTAKE_STATUS_TONE } from "@/lib/stockNoteStatus";
 import type {
   ApiProduct,
   ApiStocktakeDetail,
@@ -52,22 +53,6 @@ import type {
 } from "@/types";
 
 const PAGE_SIZE = 10;
-const STATUS_LABEL: Record<ApiStocktakeStatus, string> = {
-  DRAFT: "Chờ phân công",
-  ASSIGNED: "Đã phân công",
-  PENDING_REVIEW: "Chờ duyệt kiểm kê",
-  PENDING_DISPOSAL: "Chờ xuất hủy",
-  COMPLETED: "Hoàn thành",
-  CANCELLED: "Đã hủy",
-};
-const STATUS_CLASS: Record<ApiStocktakeStatus, string> = {
-  DRAFT: STATUS_TONE_CLASS.info,
-  ASSIGNED: STATUS_TONE_CLASS.info,
-  PENDING_REVIEW: STATUS_TONE_CLASS.warning,
-  PENDING_DISPOSAL: STATUS_TONE_CLASS.warning,
-  COMPLETED: STATUS_TONE_CLASS.success,
-  CANCELLED: STATUS_TONE_CLASS.danger,
-};
 
 const STOCKTAKE_ACTION = {
   complete: { label: "Gửi kết quả", description: "Kết quả có chênh lệch hoặc hàng hỏng sẽ được gửi cho quản lý duyệt." },
@@ -428,7 +413,7 @@ export default function InventoryCheckPage() {
               setPage(0);
             }}
           >
-            {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
+            {tab === "ALL" ? "Tất cả" : STOCKTAKE_STATUS_LABEL[tab]}
           </Button>
         ))}
       </div>
@@ -476,8 +461,8 @@ export default function InventoryCheckPage() {
                           : "—"}
                       </TableCell>
                       <TableCell>
-                        <Badge className={STATUS_CLASS[stocktakeNote.status]}>
-                          {STATUS_LABEL[stocktakeNote.status]}
+                        <Badge className={STATUS_TONE_CLASS[STOCKTAKE_STATUS_TONE[stocktakeNote.status]]}>
+                          {STOCKTAKE_STATUS_LABEL[stocktakeNote.status]}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -573,7 +558,7 @@ export default function InventoryCheckPage() {
                 <SheetTitle>{detail.note.code}</SheetTitle>
                 <SheetDescription>
                   {formatDateTime(detail.note.stocktakeDate)} ·{" "}
-                  {STATUS_LABEL[detail.note.status]}
+                  {STOCKTAKE_STATUS_LABEL[detail.note.status]}
                 </SheetDescription>
               </SheetHeader>
               <div className="px-4">

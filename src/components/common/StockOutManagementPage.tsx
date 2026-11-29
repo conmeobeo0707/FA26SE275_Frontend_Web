@@ -46,6 +46,7 @@ import { stockOutService } from "@/services/stockOutService";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
+import { NOTE_STATUS_TONE, STOCK_OUT_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 
 const PAGE_SIZE = 10;
@@ -67,8 +68,6 @@ function disposalDescription(note: ApiStockOutNote) {
     memo: reason ? (colon < 0 ? null : text.slice(colon + 1).trim()) : text,
   };
 }
-const STATUS_LABEL: Record<ApiNoteStatus, string> = { PENDING: "Đang mở", COMPLETED: "Hoàn tất", CANCELLED: "Đã đóng" };
-const STATUS_CLASS: Record<ApiNoteStatus, string> = { PENDING: STATUS_TONE_CLASS.warning, COMPLETED: STATUS_TONE_CLASS.success, CANCELLED: STATUS_TONE_CLASS.danger };
 type DisposalAction = "approve" | "start" | "complete" | "cancel";
 
 const DISPOSAL_ACTION = {
@@ -80,7 +79,7 @@ const DISPOSAL_ACTION = {
 
 function disposalStatus(note: ApiStockOutNote) {
   if (note.rejectionReason) return "Đã từ chối";
-  if (note.status !== "PENDING") return STATUS_LABEL[note.status];
+  if (note.status !== "PENDING") return STOCK_OUT_STATUS_LABEL[note.status];
   if (note.startedAt) return "Đang thực hiện";
   return note.approvedAt ? "Đã duyệt" : "Chờ duyệt";
 }
@@ -402,7 +401,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                 setPage(0);
               }}
             >
-              {value === "ALL" ? "Tất cả" : STATUS_LABEL[value]}
+              {value === "ALL" ? "Tất cả" : STOCK_OUT_STATUS_LABEL[value]}
             </Button>
           ),
         )}
@@ -440,7 +439,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     </TableCell>
                     <TableCell>{formatVND(stockOutNote.totalCost)}{stockOutNote.status === "PENDING" && <span className="block text-xs text-muted-foreground">Dự kiến</span>}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_CLASS[stockOutNote.status]}>
+                      <Badge className={STATUS_TONE_CLASS[NOTE_STATUS_TONE[stockOutNote.status]]}>
                         {disposalStatus(stockOutNote)}
                       </Badge>
                     </TableCell>

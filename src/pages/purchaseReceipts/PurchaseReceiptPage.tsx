@@ -57,6 +57,7 @@ import { supplierApiService } from "@/services/supplierApiService";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
+import { NOTE_STATUS_TONE, STOCK_IN_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type {
   ApiProduct,
   ApiStockInDetail,
@@ -102,16 +103,6 @@ const EMPTY_ROW: DraftRow = {
   quantity: "",
   unitPrice: "",
   expiryDate: "",
-};
-const STATUS_LABEL: Record<ApiNoteStatus, string> = {
-  PENDING: "Chờ xử lý",
-  COMPLETED: "Đã hoàn tất",
-  CANCELLED: "Đã hủy",
-};
-const STATUS_CLASS: Record<ApiNoteStatus, string> = {
-  PENDING: STATUS_TONE_CLASS.warning,
-  COMPLETED: STATUS_TONE_CLASS.success,
-  CANCELLED: STATUS_TONE_CLASS.danger,
 };
 
 type SortField = "totalAmount" | "paidAmount" | "debtAmount" | "receiptDate";
@@ -402,7 +393,7 @@ export default function PurchaseReceiptPage() {
             {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map(
               (tab) => (
                 <TabsTrigger key={tab} value={tab}>
-                  {tab === "ALL" ? "Tất cả" : STATUS_LABEL[tab]}
+                  {tab === "ALL" ? "Tất cả" : STOCK_IN_STATUS_LABEL[tab]}
                 </TabsTrigger>
               ),
             )}
@@ -502,8 +493,8 @@ export default function PurchaseReceiptPage() {
                       <TableCell className="text-right">{formatVND(stockInNote.paidAmount)}</TableCell>
                       <TableCell className="text-right">{formatVND(stockInNote.debtAmount)}</TableCell>
                       <TableCell>
-                        <Badge className={STATUS_CLASS[stockInNote.status]}>
-                          {STATUS_LABEL[stockInNote.status]}
+                        <Badge className={STATUS_TONE_CLASS[NOTE_STATUS_TONE[stockInNote.status]]}>
+                          {STOCK_IN_STATUS_LABEL[stockInNote.status]}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -543,8 +534,8 @@ export default function PurchaseReceiptPage() {
                   {supplierNames.get(detail.note.supplierId) ?? "Không rõ nhà cung cấp"}{" "}
                   · {formatDateTime(detail.note.receiptDate)}
                 </SheetDescription>
-                <Badge className={`w-fit ${STATUS_CLASS[detail.note.status]}`}>
-                  {STATUS_LABEL[detail.note.status]}
+                <Badge className={`w-fit ${STATUS_TONE_CLASS[NOTE_STATUS_TONE[detail.note.status]]}`}>
+                  {STOCK_IN_STATUS_LABEL[detail.note.status]}
                 </Badge>
               </SheetHeader>
               <div className="px-4">
