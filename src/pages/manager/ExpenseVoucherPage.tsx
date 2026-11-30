@@ -273,6 +273,7 @@ export default function ExpenseVoucherPage() {
       const data = (err as AxiosError<ApiErrorBody>)?.response?.data
 
     if (data?.code === 'REQUIRE_MANAGER_ROLE') {
+    setDialogOpen(false)
     setError('Bạn cần quyền Manager để tạo phiếu chi cho danh mục này.')
   } else if (data?.message) {
     setError(data.message)

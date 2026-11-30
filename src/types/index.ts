@@ -31,6 +31,7 @@ export * from "./addressApi";
 export * from "./quoteApi";
 export * from "./recommendationApi";
 export * from "./financialReportApi";
+export * from "./voucherApi";
 
 export interface NavigationItem {
   label: string;

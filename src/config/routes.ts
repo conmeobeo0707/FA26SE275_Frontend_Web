@@ -50,6 +50,7 @@ export const ROUTES = {
     productEditPattern: "/manager/products/:productId/edit",
     productCategories: "/manager/product-categories",
     orders: "/manager/orders",
+    vouchers: "/manager/vouchers",
     expenseVouchers: "/manager/expense-vouchers",
     cashFlow: "/manager/cash-flow",
     supplierDebt: "/manager/supplier-debt",
