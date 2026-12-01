@@ -30,7 +30,7 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={`Chào mừng trở lại, ${user.name.split(" ")[0]}`} description="Đây là những gì đang diễn ra hôm nay." />
+      <PageHeader title={`Chào mừng trở lại, ${user.name}`} description="Đây là những gì đang diễn ra hôm nay." />
       <RoleDashboard />
     </div>
   );

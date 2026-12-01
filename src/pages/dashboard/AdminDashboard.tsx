@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, Carrot, Cpu, Heart, Library, RefreshCw, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowRight, Carrot, Cpu, Heart, Library, RefreshCw, Sparkles, UserCog, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { adminAccountService } from "@/services/adminAccountService";
 import { adminCustomerService } from "@/services/adminCustomerService";
 import { recommendationApiService } from "@/services/recommendationApiService";
+import { AdminDashboardSummaryCards } from "./AdminDashboardSummaryCards";
 import { AccountStatus, StaffRole, type KnowledgeResponse } from "@/types";
 
 const RECENT_LIMIT = 5;
@@ -147,45 +148,44 @@ function RecentAccountsCard({
   );
 }
 
-function RecommendationStats({ section }: { section: ReturnType<typeof useSection<KnowledgeResponse>> }) {
-  if (section.isLoading) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <StatCardSkeleton key={i} />
-        ))}
-      </div>
-    );
-  }
-  if (section.error || !section.data) {
-    return (
-      <Card>
-        <CardContent>
-          <SectionError onRetry={() => void section.reload()} />
-        </CardContent>
-      </Card>
-    );
-  }
-  const k = section.data;
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Công thức đã publish" value={formatNumber(k.publishedRecipes)} icon={BookOpen} />
-      <StatCard
-        label="Nguyên liệu"
-        value={formatNumber(k.ingredients)}
-        icon={Carrot}
-        description="Trong các công thức đã publish"
-      />
-      <StatCard label="Lượt thích" value={formatNumber(k.likes)} icon={Heart} description="Bookmark + đánh giá 4–5★" />
-      <StatCard
-        label="Model gợi ý"
-        value={k.activeModelVersion === null ? "Mặc định" : `v${k.activeModelVersion}`}
-        icon={Cpu}
-        description={k.activeModelVersion === null ? "Chưa có model huấn luyện" : "Model đã huấn luyện đang dùng"}
-      />
-    </div>
-  );
-}
+// function RecommendationStats({ section }: { section: ReturnType<typeof useSection<KnowledgeResponse>> }) {
+//   if (section.isLoading) {
+//     return (
+//       <div className="grid gap-4 sm:grid-cols-3">
+//         {Array.from({ length: 3 }).map((_, i) => (
+//           <StatCardSkeleton key={i} />
+//         ))}
+//       </div>
+//     );
+//   }
+//   if (section.error || !section.data) {
+//     return (
+//       <Card>
+//         <CardContent>
+//           <SectionError onRetry={() => void section.reload()} />
+//         </CardContent>
+//       </Card>
+//     );
+//   }
+//   const k = section.data;
+//   return (
+//     <div className="grid gap-4 sm:grid-cols-3">
+//       <StatCard
+//         label="Nguyên liệu"
+//         value={formatNumber(k.ingredients)}
+//         icon={Carrot}
+//         description="Trong các công thức đã publish"
+//       />
+//       <StatCard label="Lượt thích" value={formatNumber(k.likes)} icon={Heart} description="Bookmark + đánh giá 4–5★" />
+//       <StatCard
+//         label="Model gợi ý"
+//         value={k.activeModelVersion === null ? "Mặc định" : `v${k.activeModelVersion}`}
+//         icon={Cpu}
+//         description={k.activeModelVersion === null ? "Chưa có model huấn luyện" : "Model đã huấn luyện đang dùng"}
+//       />
+//     </div>
+//   );
+// }
 
 function TopHobbiesCard({ section }: { section: ReturnType<typeof useSection<KnowledgeResponse>> }) {
   const hobbies = (section.data?.learnedHobbies ?? []).slice(0, TOP_HOBBIES);
@@ -277,8 +277,9 @@ function QuickLinksCard() {
   );
 }
 
+// Both list endpoints already default to newest first (accounts: createdAt desc, customers: user.createdAt desc).
 const loadRecentStaff = async (): Promise<RecentAccount[]> => {
-  const page = await adminAccountService.list({ page: 0, size: RECENT_LIMIT, sort: "createdAt,desc" });
+  const page = await adminAccountService.list({ page: 0, size: RECENT_LIMIT });
   return page.content.map((a) => ({
     id: a.id,
     name: a.fullName,
@@ -290,7 +291,7 @@ const loadRecentStaff = async (): Promise<RecentAccount[]> => {
 };
 
 const loadRecentCustomers = async (): Promise<RecentAccount[]> => {
-  const page = await adminCustomerService.list({ page: 0, size: RECENT_LIMIT, sort: "createdAt,desc" });
+  const page = await adminCustomerService.list({ page: 0, size: RECENT_LIMIT });
   return page.content.map((c) => ({
     id: c.customerId,
     name: c.fullName,
@@ -304,8 +305,8 @@ const loadRecentCustomers = async (): Promise<RecentAccount[]> => {
 const loadKnowledge = () => recommendationApiService.getKnowledge();
 
 /**
- * Admin dashboard. Built only from endpoints that already exist; account count cards
- * (total customers / staff by role) wait for a BE admin summary endpoint.
+ * Admin dashboard. Account count cards come from `GET /api/v1/admin/dashboard/summary`
+ * (pending on BE, see ADMIN_DASHBOARD_SUMMARY_API_SPEC.md); everything else uses existing endpoints.
  */
 export function AdminDashboard() {
   const knowledge = useSection(loadKnowledge);
@@ -315,9 +316,14 @@ export function AdminDashboard() {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Tổng quan</h2>
+        <AdminDashboardSummaryCards />
+      </section>
+
+      {/* <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-muted-foreground">Hệ thống gợi ý công thức</h2>
         <RecommendationStats section={knowledge} />
-      </section>
+      </section> */}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <TopHobbiesCard section={knowledge} />
