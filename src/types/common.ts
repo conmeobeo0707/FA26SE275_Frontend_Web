@@ -34,6 +34,8 @@ export interface ApiPageResponse<T> {
   totalElements: number;
   totalPages: number;
   currentPage: number;
+  size?: number;
+  hasNext?: boolean;
 }
 
 /** Spring Data's native `Page<T>` serialization, used by expense/notification/product/topup modules. */

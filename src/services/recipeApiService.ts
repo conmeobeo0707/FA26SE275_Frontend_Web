@@ -1,4 +1,4 @@
-import type { ApiEnvelope, ApiPageResponse, ApiRecipe, PageParams, RecipeRequest, RecipeSearchParams } from "@/types";
+import type { ApiEnvelope, ApiPageResponse, ApiRecipe, ApiRecipeSummary, PageParams, RecipeRequest, RecipeSearchParams } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -35,9 +35,10 @@ export const recipeApiService = {
     await api.delete(`/api/v1/recipes/${recipeId}`);
   },
 
-  async search(params?: RecipeSearchParams & PageParams): Promise<ApiPageResponse<ApiRecipe>> {
+  /** Rows are summaries (no tools/ingredients/steps, `stepCount` instead) — `get(id)` for the full recipe. */
+  async search(params?: RecipeSearchParams & PageParams): Promise<ApiPageResponse<ApiRecipeSummary>> {
     const { page, size, sort, ...rest } = params ?? {};
-    const res = await api.get<ApiEnvelope<ApiPageResponse<ApiRecipe>>>("/api/v1/recipes/search", {
+    const res = await api.get<ApiEnvelope<ApiPageResponse<ApiRecipeSummary>>>("/api/v1/recipes/search", {
       params: { ...rest, ...toPageParams({ page, size, sort }) },
     });
     return res.data.data;

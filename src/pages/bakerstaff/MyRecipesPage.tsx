@@ -38,12 +38,12 @@ import { useAuth } from "@/hooks/useAuth"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
-import { hasUnmatchedItems, recipeToRequest } from "@/lib/recipeRequest"
+import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
-import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeDifficulty, type RecipeCategory } from "@/types"
+import { ApiRecipeStatus, type ApiRecipeDifficulty, type ApiRecipeSummary, type RecipeCategory } from "@/types"
 
 const PAGE_SIZE = 12
 const SEARCH_DEBOUNCE_MS = 400
@@ -93,7 +93,7 @@ export default function MyRecipesPage() {
   const [page, setPage] = useState(0) // 0-based, like the BE's `currentPage`
 
   // ─── data ───
-  const [recipes, setRecipes] = useState<ApiRecipe[]>([])
+  const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
   const [statusCounts, setStatusCounts] = useState<Partial<Record<StatusTab, number>>>({})
@@ -106,7 +106,7 @@ export default function MyRecipesPage() {
   // ─── actions ───
   const [actionError, setActionError] = useState<string | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<ApiRecipe | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ApiRecipeSummary | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
   const reload = () => setReloadKey((key) => key + 1)
@@ -206,17 +206,18 @@ export default function MyRecipesPage() {
     setPage(0)
   }
 
-  async function handleChangeStatus(recipe: ApiRecipe, nextStatus: ApiRecipeStatus) {
+  async function handleChangeStatus(recipe: ApiRecipeSummary, nextStatus: ApiRecipeStatus) {
     setActionError(null)
-    if (hasUnmatchedItems(recipe)) {
-      setActionError(`"${recipe.title}" còn nguyên liệu/dụng cụ chưa chọn từ danh mục — mở trang sửa để chọn từ danh mục trước khi đổi trạng thái.`)
-      return
-    }
     setPendingId(recipe.id)
     try {
-      // PUT is a full replace — rebuild the whole body from the search result (which already carries
-      // every row) instead of re-GETting, which would also bump the recipe's viewCount.
-      await recipeApiService.update(recipe.id, recipeToRequest(recipe, { recipeStatus: nextStatus }))
+      // PUT is a full replace, and search rows no longer carry ingredients/tools/steps — load the full
+      // recipe first. (This GET also bumps the recipe's viewCount; the BE has no status-only endpoint yet.)
+      const full = await recipeApiService.get(recipe.id)
+      if (hasUnpublishedItems(full)) {
+        setActionError(`"${recipe.title}" còn nguyên liệu/dụng cụ chưa được duyệt trong danh mục — mở trang sửa để chọn mục đã duyệt trước khi đổi trạng thái.`)
+        return
+      }
+      await recipeApiService.update(recipe.id, recipeToRequest(full, { recipeStatus: nextStatus }))
       reload()
     } catch (err) {
       setActionError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
@@ -467,7 +468,7 @@ export default function MyRecipesPage() {
                       {recipe.servings != null && (
                         <span className="flex items-center gap-1"><Users className="size-3" /> {recipe.servings} người</span>
                       )}
-                      <span>{recipe.steps.length} bước</span>
+                      <span>{recipe.stepCount} bước</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1" title="Lượt xem"><Eye className="size-3" /> {recipe.viewCount ?? 0}</span>

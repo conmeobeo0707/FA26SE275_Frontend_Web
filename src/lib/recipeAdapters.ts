@@ -1,4 +1,4 @@
-import type { ApiRecipe, ApiRecipeDifficulty, Recipe, RecipeDifficulty } from "@/types";
+import type { ApiRecipe, ApiRecipeDifficulty, ApiRecipeSummary, Recipe, RecipeDifficulty } from "@/types";
 
 export const RECIPE_PLACEHOLDER_IMAGE = "https://placehold.co/800x450/f5e6d3/8b4513?text=Recipe";
 
@@ -19,7 +19,7 @@ export function apiDifficultyToUi(difficulty?: ApiRecipeDifficulty): RecipeDiffi
  * name, aggregate rating/review count, category display name) fall back to
  * honest defaults rather than fabricated values — see inline notes.
  */
-export function mapApiRecipeToCard(recipe: ApiRecipe, categoryName?: string): Recipe {
+export function mapApiRecipeToCard(recipe: ApiRecipe | ApiRecipeSummary, categoryName?: string): Recipe {
   return {
     id: recipe.id,
     title: recipe.title,
@@ -35,19 +35,26 @@ export function mapApiRecipeToCard(recipe: ApiRecipe, categoryName?: string): Re
     // no FE card equivalent; treat both like a draft rather than showing them as published.
     status: recipe.recipeStatus === "PUBLISHED" ? "published" : "draft",
     durationMinutes: (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0),
-    ingredients: recipe.ingredients.map((ingredient) =>
-      [ingredient.quantity, ingredient.unit, ingredient.ingredientName || ingredient.rawName].filter(Boolean).join(" "),
-    ),
-    steps: recipe.steps
-      .slice()
-      .sort((a, b) => a.stepNumber - b.stepNumber)
-      .map((step) => ({
-        order: step.stepNumber,
-        // Backend steps only have an instruction, no separate title.
-        title: `Step ${step.stepNumber}`,
-        description: step.instruction,
-        imageUrl: step.imageUrls?.[0],
-      })),
+    // Search results (`ApiRecipeSummary`) carry no ingredients/steps; the card doesn't show them anyway.
+    ingredients:
+      "ingredients" in recipe
+        ? recipe.ingredients.map((ingredient) =>
+            [ingredient.quantity, ingredient.unitName, ingredient.ingredientName].filter(Boolean).join(" "),
+          )
+        : [],
+    steps:
+      "steps" in recipe
+        ? recipe.steps
+            .slice()
+            .sort((a, b) => a.stepNumber - b.stepNumber)
+            .map((step) => ({
+              order: step.stepNumber,
+              // Backend steps only have an instruction, no separate title.
+              title: `Step ${step.stepNumber}`,
+              description: step.instruction,
+              imageUrl: step.imageUrls?.[0],
+            }))
+        : [],
     // No aggregate rating on this DTO — recipeRatingService has the raw
     // per-user scores if a page needs a real average (see RecipeDetails.tsx).
     rating: 0,
