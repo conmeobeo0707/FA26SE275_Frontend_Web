@@ -71,10 +71,7 @@ export interface LearnedHobby {
 
 /** `GET /api/v1/admin/recommendations/knowledge` (ADMIN only). Data lags up to 5 minutes. */
 export interface KnowledgeResponse {
-  activeCatalogIngredients: number;
   ingredientAliases: number;
-  /** Ratio of published recipes' ingredients already linked to the catalog. */
-  linkedIngredientRatio: number;
   publishedRecipes: number;
   /** Bookmarks + 4-5 star ratings. */
   likes: number;

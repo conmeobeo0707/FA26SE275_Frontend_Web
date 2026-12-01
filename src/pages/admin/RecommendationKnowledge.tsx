@@ -59,9 +59,7 @@ export default function RecommendationKnowledge() {
       {!isLoading && !error && knowledge && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Nguyên liệu trong danh mục" value={knowledge.activeCatalogIngredients} />
             <StatCard label="Tên gọi khác (alias)" value={knowledge.ingredientAliases} />
-            <StatCard label="Tỉ lệ nguyên liệu đã nối" value={formatPercent(knowledge.linkedIngredientRatio)} />
             <StatCard label="Công thức đã publish" value={knowledge.publishedRecipes} />
             <StatCard label="Lượt thích (bookmark + 4-5★)" value={knowledge.likes} />
             <StatCard
