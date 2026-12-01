@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
-import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, GripVertical, Loader2, Plus, X } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, Loader2, Plus, X } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { CatalogPicker, type CatalogOption } from "@/components/bakerstaff/CatalogPicker"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { SortableHandle, SortableItem, SortableList } from "@/components/common/SortableList"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorStatus, getDuplicateNameErrorMessage, getRecipeErrorMessage } from "@/lib/apiError"
@@ -169,7 +170,7 @@ function SectionTitle({ title, count, description }: { title: string; count?: nu
 
 function UnpublishedHint({ name }: { name: string }) {
   return (
-    <p className="ml-6 flex items-center gap-1 text-xs text-warning">
+    <p className="ml-8 flex items-center gap-1 text-xs text-warning">
       <AlertTriangle className="size-3" /> "{name}" do AI tạo, chưa được duyệt trong danh mục — tìm và chọn lại một mục đã duyệt để có thể lưu công thức.
     </p>
   )
@@ -182,29 +183,39 @@ function IngredientRowsEditor({
   onAdd,
   onUpdate,
   onRemove,
+  onReorder,
 }: {
   rows: IngredientRow[]
   /** PUBLISHED units from `/api/v1/units` */
   units: MeasurementUnit[]
-  /** when non-empty, each row shows how much of it has been assigned to steps so far */
+  /** when non-empty, each row's quantity is the sum of its step quantities (read-only, see
+   * `withIngredientTotalsFromSteps`); with no steps it is typed by hand */
   steps?: RecipeStep[]
   onAdd: () => void
   onUpdate: (localId: string, changes: Partial<IngredientRow>) => void
   onRemove: (localId: string) => void
+  onReorder: (next: IngredientRow[]) => void
 }) {
+  const stepList = steps ?? []
+  const hasSteps = stepList.length > 0
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Chọn từ danh mục nguyên liệu chung — đơn vị chỉ áp dụng cho công thức này.</p>
+        <p className="text-xs text-muted-foreground">
+          Chọn từ danh mục nguyên liệu chung — đơn vị chỉ áp dụng cho công thức này.
+          {hasSteps && " Số lượng tự tính bằng tổng số lượng ở các bước."}
+        </p>
         <Button type="button" variant="outline" size="sm" onClick={onAdd}>Thêm nguyên liệu</Button>
       </div>
+      <SortableList items={rows} getId={(row) => row.localId} onReorder={onReorder}>
       {rows.map((ingredient) => {
-        const used = steps && steps.length > 0 && ingredient.name ? ingredientUsageAcrossSteps(ingredient.ref, steps) : null
-        const balanced = used === null || used === ingredient.quantity
+        const total = hasSteps ? ingredientUsageAcrossSteps(ingredient.ref, stepList) : null
         return (
-          <div key={ingredient.localId} className="flex flex-col gap-1">
+          <SortableItem key={ingredient.localId} id={ingredient.localId} className="flex flex-col gap-1">
+            {(handleProps) => (
+            <>
             <div className="flex items-center gap-2">
-              <GripVertical className="size-4 shrink-0 text-muted-foreground" />
+              <SortableHandle handleProps={handleProps} label="Kéo để sắp xếp nguyên liệu" className="size-6" />
               <div className="flex-1">
                 <CatalogPicker
                   value={ingredient.name}
@@ -225,7 +236,9 @@ function IngredientRowsEditor({
               <Input
                 type="number"
                 className="w-20"
-                value={ingredient.quantity}
+                disabled={hasSteps}
+                title={hasSteps ? "Tự tính từ các bước" : undefined}
+                value={total !== null ? roundQuantity(total) : ingredient.quantity}
                 onChange={(e) => onUpdate(ingredient.localId, { quantity: Number(e.target.value) || 0 })}
               />
               <Select
@@ -256,21 +269,21 @@ function IngredientRowsEditor({
               </Button>
             </div>
             <Input
-              className="ml-6"
+              className="ml-8"
               placeholder="Ghi chú (không bắt buộc)"
               value={ingredient.note}
               onChange={(e) => onUpdate(ingredient.localId, { note: e.target.value })}
             />
             {ingredient.unpublished && <UnpublishedHint name={ingredient.name} />}
-            {used !== null && (
-              <p className={`ml-6 text-xs ${balanced ? "text-success" : "text-destructive"}`}>
-                Đã phân bổ ở các bước: {used}/{ingredient.quantity} {ingredient.unitName}
-                {!balanced && " — phải phân bổ đúng bằng số lượng này ở các bước bên dưới"}
-              </p>
+            {total === 0 && ingredient.name && (
+              <p className="ml-8 text-xs text-destructive">Chưa dùng ở bước nào — chọn nguyên liệu này ở ít nhất một bước bên dưới hoặc xoá dòng.</p>
             )}
-          </div>
+            </>
+            )}
+          </SortableItem>
         )
       })}
+      </SortableList>
     </div>
   )
 }
@@ -281,6 +294,7 @@ function ToolRowsEditor({
   onAdd,
   onUpdate,
   onRemove,
+  onReorder,
 }: {
   rows: ToolRow[]
   /** when non-empty, flags a row if any step uses more of it than the recipe-level quantity */
@@ -288,19 +302,23 @@ function ToolRowsEditor({
   onAdd: () => void
   onUpdate: (localId: string, changes: Partial<ToolRow>) => void
   onRemove: (localId: string) => void
+  onReorder: (next: ToolRow[]) => void
 }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex justify-end">
         <Button type="button" variant="outline" size="sm" onClick={onAdd}>Thêm dụng cụ</Button>
       </div>
+      <SortableList items={rows} getId={(row) => row.localId} onReorder={onReorder}>
       {rows.map((tool) => {
         const overusedStep =
           steps && tool.name ? steps.find((step) => (step.tools.find((row) => row.ref === tool.ref)?.quantity ?? 0) > tool.quantity) : undefined
         return (
-          <div key={tool.localId} className="flex flex-col gap-1">
+          <SortableItem key={tool.localId} id={tool.localId} className="flex flex-col gap-1">
+            {(handleProps) => (
+            <>
             <div className="flex items-center gap-2">
-              <GripVertical className="size-4 shrink-0 text-muted-foreground" />
+              <SortableHandle handleProps={handleProps} label="Kéo để sắp xếp dụng cụ" className="size-6" />
               <div className="flex-1">
                 <CatalogPicker
                   value={tool.name}
@@ -328,20 +346,23 @@ function ToolRowsEditor({
               </Button>
             </div>
             <Input
-              className="ml-6"
+              className="ml-8"
               placeholder="Ghi chú (không bắt buộc)"
               value={tool.note}
               onChange={(e) => onUpdate(tool.localId, { note: e.target.value })}
             />
             {tool.unpublished && <UnpublishedHint name={tool.name} />}
             {overusedStep && (
-              <p className="ml-6 text-xs text-destructive">
+              <p className="ml-8 text-xs text-destructive">
                 Bước {overusedStep.stepNumber} đang dùng nhiều hơn số lượng {tool.quantity} này — giảm số lượng ở bước đó hoặc tăng số lượng ở đây.
               </p>
             )}
-          </div>
+            </>
+            )}
+          </SortableItem>
         )
       })}
+      </SortableList>
     </div>
   )
 }
@@ -580,11 +601,31 @@ function ingredientUsageAcrossSteps(ref: string, steps: RecipeStep[]): number {
 }
 
 /**
+ * Once a recipe has steps, each recipe-level ingredient quantity is the sum of its step quantities — the BE
+ * (`RecipeStepResourceHelper.validateEmbeddedRecipe`) requires them to match exactly, so deriving it removes
+ * any chance of a mismatch. Summed in step order, unrounded, so the value sent equals the BE's own sum.
+ * With no steps the BE has no such rule and the typed quantity is kept.
+ */
+function withIngredientTotalsFromSteps(form: RecipeFormData): RecipeFormData {
+  if (form.steps.length === 0) return form
+  return {
+    ...form,
+    ingredients: form.ingredients.map((row) => ({ ...row, quantity: ingredientUsageAcrossSteps(row.ref, form.steps) })),
+  }
+}
+
+/** Display-only rounding so float sums like 0.1 + 0.2 show as 0.3. */
+function roundQuantity(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+/**
  * Client-side mirror of the BE rules for `POST`/`PUT /recipes`, checked before submitting so the baker
  * gets a specific Vietnamese message instead of a generic 400 — or, for step numbering / duplicate media,
  * a 500 (the BE throws a plain RuntimeException for those in `RecipeMediaHelper`).
  * Quantity rules (`RecipeStepResourceHelper.validateEmbeddedRecipe`, applied to drafts too): each recipe
- * ingredient's step quantities must sum to EXACTLY its recipe quantity; no step may use more of a tool
+ * ingredient's step quantities must sum to EXACTLY its recipe quantity (guaranteed here by deriving the latter,
+ * expects a form already passed through `withIngredientTotalsFromSteps`); no step may use more of a tool
  * than the recipe lists.
  */
 function findFormError(form: RecipeFormData): string | null {
@@ -598,8 +639,11 @@ function findFormError(form: RecipeFormData): string | null {
     return `Có dòng ${blankIngredient ? "nguyên liệu" : "dụng cụ"} chưa chọn từ danh mục — hãy chọn hoặc xóa dòng đó.`
   }
 
-  for (const row of form.ingredients) {
-    if (!(row.quantity > 0)) return `Nguyên liệu "${row.name}" phải có số lượng lớn hơn 0.`
+  // With steps, recipe-level ingredient quantities are derived from them — checked further down.
+  if (form.steps.length === 0) {
+    for (const row of form.ingredients) {
+      if (!(row.quantity > 0)) return `Nguyên liệu "${row.name}" phải có số lượng lớn hơn 0.`
+    }
   }
   for (const row of form.tools) {
     if (!(row.quantity > 0)) return `Dụng cụ "${row.name}" phải có số lượng lớn hơn 0.`
@@ -636,11 +680,11 @@ function findFormError(form: RecipeFormData): string | null {
 
   if (form.steps.length === 0) return null
 
+  // Recipe-level quantities are the step sums (`withIngredientTotalsFromSteps`), so they always match; an
+  // ingredient no step uses would be sent as 0, which the BE rejects.
   for (const ingredient of form.ingredients) {
-    const used = ingredientUsageAcrossSteps(ingredient.ref, form.steps)
-    if (used !== ingredient.quantity) {
-      const unit = ingredient.unitName ? ` ${ingredient.unitName}` : ""
-      return `Nguyên liệu "${ingredient.name}" đã phân bổ ${used}${unit} ở các bước, cần đúng ${ingredient.quantity}${unit} (bằng số lượng ở mục "Nguyên liệu (cả công thức)").`
+    if (!(ingredientUsageAcrossSteps(ingredient.ref, form.steps) > 0)) {
+      return `Nguyên liệu "${ingredient.name}" chưa được dùng ở bước nào — chọn nó ở ít nhất một bước hoặc xoá dòng.`
     }
   }
 
@@ -831,7 +875,7 @@ export default function RecipeEditorPage() {
       updateStep(stepId, {
         ingredients: [
           ...step.ingredients,
-          { localId: generateId(), ref: option.ref, ingredientId: option.ingredientId, name: option.name, unitId: option.unitId, unitName: option.unitName, quantity: option.quantity || 1, note: "" },
+          { localId: generateId(), ref: option.ref, ingredientId: option.ingredientId, name: option.name, unitId: option.unitId, unitName: option.unitName, quantity: 1, note: "" },
         ],
       })
     } else {
@@ -872,7 +916,21 @@ export default function RecipeEditorPage() {
   }
   function removeStep(id: string) {
     const remaining = form.steps.filter((step) => step.id !== id).map((step, index) => ({ ...step, stepNumber: index + 1 }))
+    if (remaining.length === 0) {
+      // Removing the last step re-enables manual ingredient quantities and prep/cook times — start them from
+      // the totals the steps added up to, not the stale values typed before steps existed.
+      const totals = withIngredientTotalsFromSteps(form).ingredients
+      patch({
+        steps: remaining,
+        ...computeTimesFromSteps(form.steps),
+        ingredients: totals.map((row) => ({ ...row, quantity: roundQuantity(row.quantity) })),
+      })
+      return
+    }
     patch({ steps: remaining })
+  }
+  function reorderSteps(next: RecipeStep[]) {
+    patch({ steps: next.map((step, i) => ({ ...step, stepNumber: i + 1 })) })
   }
   function moveStep(id: string, direction: -1 | 1) {
     const index = form.steps.findIndex((step) => step.id === id)
@@ -948,8 +1006,9 @@ export default function RecipeEditorPage() {
     setSaveError(null)
     const status = intent === "published" ? ApiRecipeStatus.Published : ApiRecipeStatus.Draft
     // Once there are steps, prepTime/cookTime are derived from their durationMinutes (see
-    // computeTimesFromSteps) rather than whatever was last typed into the now-disabled inputs.
-    const effectiveForm = form.steps.length > 0 ? { ...form, ...computeTimesFromSteps(form.steps) } : form
+    // computeTimesFromSteps) and recipe-level ingredient quantities from the step quantities (see
+    // withIngredientTotalsFromSteps), rather than whatever was last typed into the now-disabled inputs.
+    const effectiveForm = form.steps.length > 0 ? withIngredientTotalsFromSteps({ ...form, ...computeTimesFromSteps(form.steps) }) : form
     const formError = findFormError(effectiveForm)
     if (!form.title.trim()) {
       setTitleTouched(true)
@@ -994,7 +1053,7 @@ export default function RecipeEditorPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-20">
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-0 z-30 -mx-4 -mt-4 flex flex-wrap items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6">
         <Button variant="ghost" size="icon-sm" onClick={handleBack} title="Quay lại" aria-label="Quay lại">
           <ArrowLeft className="size-4" />
         </Button>
@@ -1087,13 +1146,13 @@ export default function RecipeEditorPage() {
                   {Array.from({ length: rows }).map((_, r) => (
                     <div key={r} className="flex flex-col gap-1">
                       <div className="flex items-center gap-2">
-                        <Skeleton className="size-4 shrink-0" />
+                        <Skeleton className="size-6 shrink-0" />
                         <Skeleton className="h-9 flex-1" />
                         <Skeleton className="h-9 w-20" />
                         {i === 0 && <Skeleton className="h-9 w-28" />}
                         <Skeleton className="size-8" />
                       </div>
-                      <Skeleton className="ml-6 h-9" />
+                      <Skeleton className="ml-8 h-9" />
                     </div>
                   ))}
                 </CardContent>
@@ -1221,7 +1280,7 @@ export default function RecipeEditorPage() {
               <SectionTitle title="Nguyên liệu" count={form.ingredients.length} description="Toàn bộ nguyên liệu của công thức. Các bước bên dưới chọn lại từ danh sách này." />
             </CardHeader>
             <CardContent>
-              <IngredientRowsEditor rows={form.ingredients} units={units} steps={form.steps} onAdd={addIngredient} onUpdate={updateIngredient} onRemove={removeIngredient} />
+              <IngredientRowsEditor rows={form.ingredients} units={units} steps={form.steps} onAdd={addIngredient} onUpdate={updateIngredient} onRemove={removeIngredient} onReorder={(ingredients) => patch({ ingredients })} />
             </CardContent>
           </Card>
 
@@ -1230,13 +1289,13 @@ export default function RecipeEditorPage() {
               <SectionTitle title="Dụng cụ" count={form.tools.length} description="Dụng cụ cần chuẩn bị cho cả công thức." />
             </CardHeader>
             <CardContent>
-              <ToolRowsEditor rows={form.tools} steps={form.steps} onAdd={addTool} onUpdate={updateTool} onRemove={removeTool} />
+              <ToolRowsEditor rows={form.tools} steps={form.steps} onAdd={addTool} onUpdate={updateTool} onRemove={removeTool} onReorder={(tools) => patch({ tools })} />
             </CardContent>
           </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-2">
-          <SectionTitle title="Các bước thực hiện" count={form.steps.length} description="Kéo lên/xuống để sắp xếp. Mỗi bước chọn nguyên liệu, dụng cụ từ danh sách phía trên." />
+          <SectionTitle title="Các bước thực hiện" count={form.steps.length} description="Kéo biểu tượng ⋮⋮ hoặc dùng nút ↑/↓ để sắp xếp. Mỗi bước chọn nguyên liệu, dụng cụ từ danh sách phía trên." />
           <Button type="button" variant="outline" size="sm" onClick={addStep}><Plus className="size-4" /> Thêm bước</Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -1249,10 +1308,16 @@ export default function RecipeEditorPage() {
               <Plus className="size-5" /> Chưa có bước nào — bấm để thêm bước đầu tiên
             </button>
           )}
+          <SortableList items={form.steps} getId={(step) => step.id} onReorder={reorderSteps}>
           {form.steps.map((step, index) => (
-            <Card key={step.id}>
+            <SortableItem key={step.id} id={step.id}>
+            {(handleProps) => (
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <Badge variant="secondary">Bước {step.stepNumber}</Badge>
+                <div className="flex items-center gap-2">
+                  <SortableHandle handleProps={handleProps} label="Kéo để sắp xếp bước" />
+                  <Badge variant="secondary">Bước {step.stepNumber}</Badge>
+                </div>
                 <div className="flex items-center gap-1">
                   <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => moveStep(step.id, -1)}>
                     <ArrowUp className="size-4" />
@@ -1345,7 +1410,10 @@ export default function RecipeEditorPage() {
                 )}
               </CardContent>
             </Card>
+            )}
+            </SortableItem>
           ))}
+          </SortableList>
           <input ref={stepInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleStepImageChange} />
         </CardContent>
       </Card>
