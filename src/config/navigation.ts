@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Users,
   UserCog,
-  ShieldAlert,
   FileWarning,
   Package,
   ShoppingCart,
@@ -88,20 +87,6 @@ export const navigationItems: NavigationItem[] = [
     icon: UserCog,
     roles: ["ADMIN"],
     section: "Quản lý",
-  },
-  {
-    label: "Báo cáo",
-    path: ROUTES.ADMIN.reports,
-    icon: FileWarning,
-    roles: ["ADMIN"],
-    section: "Báo cáo & kiểm duyệt",
-  },
-  {
-    label: "Kiểm duyệt AI",
-    path: ROUTES.ADMIN.moderation,
-    icon: ShieldAlert,
-    roles: ["ADMIN"],
-    section: "Báo cáo & kiểm duyệt",
   },
   {
     label: "Kho tri thức gợi ý",
