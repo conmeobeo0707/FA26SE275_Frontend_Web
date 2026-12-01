@@ -1,6 +1,7 @@
 import {
   ApiRecipeDifficulty,
   ApiRecipeStatus,
+  CatalogStatus,
   type ApiRecipe,
   type IngredientEmbeddedRequest,
   type RecipeRequest,
@@ -13,30 +14,30 @@ import {
  */
 export const rowRef = (prefix: "i" | "t", rowId: string) => `${prefix}-${rowId}`;
 
-/** True when the recipe has an ingredient/tool not matched to the catalog (possible on recipes from video
- * extraction). Such a recipe can't be saved at all — every create/update row needs `ingredientId`/`toolId` —
- * so the user must pick each one from the catalog (or remove it) in the editor first. */
-export function hasUnmatchedItems(recipe: Pick<ApiRecipe, "ingredients" | "tools" | "steps">): boolean {
+/** True when the recipe uses an ingredient/tool whose catalog entry is still `AI_GENERATED` (not approved yet,
+ * possible on recipes from video extraction). Such a recipe can't be saved — create/update only accepts
+ * PUBLISHED items (400 `NOT_PUBLISHED`) — until each one is approved or swapped for a published item. */
+export function hasUnpublishedItems(recipe: Pick<ApiRecipe, "ingredients" | "tools">): boolean {
   return (
-    recipe.ingredients.some((row) => !row.ingredientId) ||
-    recipe.tools.some((row) => !row.toolId) ||
-    recipe.steps.some((step) => step.ingredients.some((link) => !link.ingredientId) || step.tools.some((link) => !link.toolId))
+    recipe.ingredients.some((row) => row.ingredientStatus === CatalogStatus.AiGenerated) ||
+    recipe.tools.some((row) => row.toolStatus === CatalogStatus.AiGenerated)
   );
 }
 
 /**
  * `PUT /api/v1/recipes/{id}` is a FULL REPLACE: any list left out (or sent as `[]`) is deleted. This turns a
- * `RecipeResponse` back into a complete `RecipeRequest` — every image, every row, every recipe-level `unit`
- * (required by the BE) — so a status-only change (Ẩn / Đăng) never wipes data. Drops response-only fields
- * (`id`, `*Name`, `*Url`). Only call when `hasUnmatchedItems(recipe)` is false; an unmatched row would be lost.
+ * full `RecipeResponse` (from `GET /recipes/{id}`, never a search summary) back into a complete `RecipeRequest`
+ * — every image, every row, every recipe-level `unitId` — so a status-only change (Ẩn / Đăng) never wipes data.
+ * Drops response-only fields (`id`, `*Name`, `*Url`, `*Status`).
  */
 export function recipeToRequest(recipe: ApiRecipe, overrides: Partial<RecipeRequest> = {}): RecipeRequest {
-  const ingredients: IngredientEmbeddedRequest[] = recipe.ingredients.flatMap((row) =>
-    row.ingredientId ? [{ ingredientId: row.ingredientId, quantity: row.quantity ?? 0, unit: row.unit, note: row.note }] : [],
-  );
-  const tools: ToolEmbeddedRequest[] = recipe.tools.flatMap((row) =>
-    row.toolId ? [{ toolId: row.toolId, quantity: row.quantity ?? 1, note: row.note }] : [],
-  );
+  const ingredients: IngredientEmbeddedRequest[] = recipe.ingredients.map((row) => ({
+    ingredientId: row.ingredientId,
+    quantity: row.quantity ?? 0,
+    unitId: row.unitId ?? undefined,
+    note: row.note,
+  }));
+  const tools: ToolEmbeddedRequest[] = recipe.tools.map((row) => ({ toolId: row.toolId, quantity: row.quantity ?? 1, note: row.note }));
 
   return {
     categoryId: recipe.categoryId,
@@ -63,10 +64,8 @@ export function recipeToRequest(recipe: ApiRecipe, overrides: Partial<RecipeRequ
         recipeStepType: step.recipeStepType,
         imageIds: step.imageIds ?? [],
         // Step quantities must be round-tripped too — the BE checks them against the recipe-level ones.
-        ingredients: step.ingredients.flatMap((link) =>
-          link.ingredientId ? [{ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note }] : [],
-        ),
-        tools: step.tools.flatMap((link) => (link.toolId ? [{ toolId: link.toolId, quantity: link.quantity, note: link.note }] : [])),
+        ingredients: step.ingredients.map((link) => ({ ingredientId: link.ingredientId, quantity: link.quantity, note: link.note })),
+        tools: step.tools.map((link) => ({ toolId: link.toolId, quantity: link.quantity, note: link.note })),
       })),
     ...overrides,
   };

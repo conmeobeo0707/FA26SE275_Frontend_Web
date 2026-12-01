@@ -3,6 +3,7 @@ import { Check, Copy, Search, Users } from "lucide-react"
 import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
+import { getApiErrorCode } from "@/lib/apiError"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
@@ -114,6 +115,13 @@ interface StaffFormState {
   active: boolean
 }
 
+/** Errors shown inside the create/edit dialog: per-field for known BE codes, `general` otherwise. */
+interface StaffFormErrors {
+  email?: string
+  role?: string
+  general?: string
+}
+
 const EMPTY_FORM: StaffFormState = {
   fullName: "",
   email: "",
@@ -136,6 +144,7 @@ export default function StaffManagementPage() {
   const [editingStaff, setEditingStaff] = useState<StaffAccount | null>(null)
   const [form, setForm] = useState<StaffFormState>(EMPTY_FORM)
   const [isSaving, setIsSaving] = useState(false)
+  const [formErrors, setFormErrors] = useState<StaffFormErrors>({})
 
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
   const [detailTarget, setDetailTarget] = useState<StaffAccount | null>(null)
@@ -173,6 +182,7 @@ export default function StaffManagementPage() {
   function openCreateDialog() {
     setEditingStaff(null)
     setForm(EMPTY_FORM)
+    setFormErrors({})
     setDialogOpen(true)
   }
 
@@ -185,31 +195,38 @@ export default function StaffManagementPage() {
       role: member.role,
       active: member.status === "ACTIVE",
     })
+    setFormErrors({})
     setDialogOpen(true)
   }
 
   async function handleSaveStaff() {
     setIsSaving(true)
-    setError(null)
+    setFormErrors({})
+    // Optional fields are omitted rather than sent as "" (BE contract).
+    const fullName = form.fullName.trim()
+    const email = form.email.trim()
+    const phone = form.phone.trim() || undefined
     try {
       if (editingStaff) {
-        await adminAccountService.update(editingStaff.id, {
-          fullName: form.fullName,
-          role: form.role,
-          phone: form.phone || undefined,
-        })
+        await adminAccountService.update(editingStaff.id, { fullName, role: form.role, phone })
       } else {
-        await adminAccountService.create({
-          fullName: form.fullName,
-          email: form.email,
-          role: form.role,
-          phone: form.phone || undefined,
-        })
+        await adminAccountService.create({ fullName, email, role: form.role, phone })
+        // BE sends the email async and doesn't report delivery — don't claim it was received.
+        toast.success(`Đã tạo tài khoản, email hướng dẫn đã được gửi tới ${email}`)
       }
       setDialogOpen(false)
       await loadStaff()
-    } catch {
-      setError("Không thể lưu nhân viên. Vui lòng thử lại.")
+    } catch (err) {
+      switch (getApiErrorCode(err)) {
+        case "EMAIL_ALREADY_EXISTS":
+          setFormErrors({ email: "Email đã được sử dụng" })
+          break
+        case "INVALID_STAFF_ROLE":
+          setFormErrors({ role: "Vị trí không hợp lệ" })
+          break
+        default:
+          setFormErrors({ general: "Không thể lưu nhân viên. Vui lòng thử lại." })
+      }
     } finally {
       setIsSaving(false)
     }
@@ -354,17 +371,14 @@ export default function StaffManagementPage() {
             <DialogDescription>
               {editingStaff ? "Cập nhật thông tin nhân viên." : "Nhập thông tin để tạo nhân viên mới."}
             </DialogDescription>
+            {!editingStaff && (
+              <p className="text-sm text-muted-foreground">
+                Nhân viên sẽ nhận email hướng dẫn tự đặt mật khẩu.
+              </p>
+            )}
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-4">
-              <Avatar size="lg">
-                <AvatarImage src={editingStaff?.avatarUrl} alt={form.fullName} />
-                <AvatarFallback>{initialsOf(form.fullName || "?")}</AvatarFallback>
-              </Avatar>
-              <Button type="button" variant="outline" size="sm">
-                Thay ảnh
-              </Button>
-            </div>
+            {formErrors.general && <p className="text-sm text-destructive">{formErrors.general}</p>}
             <div className="grid gap-2">
               <Label htmlFor="staff-fullname">Họ tên*</Label>
               <Input
@@ -380,8 +394,13 @@ export default function StaffManagementPage() {
                 type="email"
                 value={form.email}
                 disabled={!!editingStaff}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                aria-invalid={!!formErrors.email}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, email: e.target.value }))
+                  setFormErrors((errs) => ({ ...errs, email: undefined }))
+                }}
               />
+              {formErrors.email && <p className="text-sm text-destructive">{formErrors.email}</p>}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="staff-phone">SĐT</Label>
@@ -393,14 +412,21 @@ export default function StaffManagementPage() {
             </div>
             <div className="grid gap-2">
               <Label>Vị trí*</Label>
-              <Select value={form.role} onValueChange={(value) => setForm((f) => ({ ...f, role: value as StaffRole }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <Select
+                value={form.role}
+                onValueChange={(value) => {
+                  setForm((f) => ({ ...f, role: value as StaffRole }))
+                  setFormErrors((errs) => ({ ...errs, role: undefined }))
+                }}
+              >
+                <SelectTrigger className="w-full" aria-invalid={!!formErrors.role}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.values(StaffRole).map((role) => (
                     <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {formErrors.role && <p className="text-sm text-destructive">{formErrors.role}</p>}
             </div>
           </div>
           <DialogFooter>

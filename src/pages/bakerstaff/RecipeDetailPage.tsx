@@ -19,11 +19,11 @@ import { fetchAllPages } from "@/services/pageParams"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
-import { formatDateTime } from "@/lib/format"
+import { formatInstant } from "@/lib/format"
 import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
-import { hasUnmatchedItems, recipeToRequest } from "@/lib/recipeRequest"
+import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
+import { ApiRecipeStatus, COMMENT_MAX_LENGTH, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
 // numbers. recipeRatingService only exposes raw per-user scores, so every rating is still fetched
@@ -89,24 +89,15 @@ export default function RecipeDetailPage() {
         if (cancelled) return
         setRecipe(found)
 
-        const [allComments, allRatings, category] = await Promise.all([
-          fetchAllPages((params) => recipeCommentService.listByRecipe(id, undefined, params)),
+        const [threads, allRatings, category] = await Promise.all([
+          recipeCommentService.listThreadsByRecipe(id),
           fetchAllPages((params) => recipeRatingService.listByRecipe(id, undefined, params)),
           found.categoryId ? recipeCategoryService.get(found.categoryId).catch(() => null) : null,
         ])
         if (cancelled) return
 
-        const topLevel: ApiRecipeComment[] = []
-        const replies: Record<string, ApiRecipeComment[]> = {}
-        for (const comment of allComments) {
-          if (comment.parentId) (replies[comment.parentId] ??= []).push(comment)
-          else topLevel.push(comment)
-        }
-        for (const parentId in replies) {
-          replies[parentId].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-        }
-        setTopComments(topLevel)
-        setRepliesByParentId(replies)
+        setTopComments(threads.roots)
+        setRepliesByParentId(threads.repliesByParentId)
         setRatings(allRatings)
         setCategoryName(category?.name ?? null)
       })
@@ -129,14 +120,14 @@ export default function RecipeDetailPage() {
     try {
       const reply = await recipeCommentService.create({
         recipeId: comment.recipeId,
-        content: replyText,
+        content: replyText.trim(),
         parentId: comment.id,
       })
       setRepliesByParentId((current) => ({ ...current, [comment.id]: [...(current[comment.id] ?? []), reply] }))
       setReplyText("")
       setReplyOpenFor(null)
-    } catch {
-      setError("Không thể gửi phản hồi. Vui lòng thử lại.")
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."))
     }
   }
 
@@ -144,8 +135,8 @@ export default function RecipeDetailPage() {
     if (!recipe) return
     setError(null)
     const nextStatus = recipe.recipeStatus === ApiRecipeStatus.Published ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
-    if (hasUnmatchedItems(recipe)) {
-      setError("Công thức còn nguyên liệu/dụng cụ chưa chọn từ danh mục — hãy sửa công thức (chọn từ danh mục) trước khi đổi trạng thái.")
+    if (hasUnpublishedItems(recipe)) {
+      setError("Công thức còn nguyên liệu/dụng cụ chưa được duyệt trong danh mục — hãy sửa công thức (chọn mục đã duyệt) trước khi đổi trạng thái.")
       setToggleStatusOpen(false)
       return
     }
@@ -373,7 +364,7 @@ export default function RecipeDetailPage() {
                 <ul className="flex flex-col gap-1 text-sm">
                   {recipe.ingredients.map((ing) => (
                     <li key={ing.id}>
-                      • {ing.quantity} {ing.unit} {ing.ingredientName || ing.rawName}
+                      • {ing.quantity} {ing.unitName} {ing.ingredientName}
                       {ing.note && <span className="text-muted-foreground italic"> — {ing.note}</span>}
                     </li>
                   ))}
@@ -390,7 +381,7 @@ export default function RecipeDetailPage() {
                   <ul className="flex flex-col gap-1 text-sm">
                     {recipe.tools.map((tool) => (
                       <li key={tool.id}>
-                        • {tool.toolName || tool.rawName}
+                        • {tool.toolName}
                         {tool.quantity !== undefined && tool.quantity !== 1 ? ` (x${tool.quantity})` : ""}
                         {tool.note && <span className="text-muted-foreground italic"> — {tool.note}</span>}
                       </li>
@@ -423,13 +414,13 @@ export default function RecipeDetailPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       {step.ingredients.map((link) => (
                         <Badge key={link.id} variant="outline" title={link.note}>
-                          {link.quantity} {link.unit} {link.ingredientName || link.rawName}
+                          {link.quantity} {link.unitName} {link.ingredientName}
                           {link.note ? ` — ${link.note}` : ""}
                         </Badge>
                       ))}
                       {step.tools.map((link) => (
                         <Badge key={link.id} variant="outline" title={link.note}>
-                          {link.toolName || link.rawName}
+                          {link.toolName}
                           {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
                           {link.note ? ` — ${link.note}` : ""}
                         </Badge>
@@ -457,16 +448,25 @@ export default function RecipeDetailPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <p className="font-bold">{comment.user?.fullName ?? `Người dùng ${comment.userId}`}</p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
+                      <span className="text-xs text-muted-foreground">{formatInstant(comment.createdAt)}</span>
                     </div>
-                    <p className="text-sm">{comment.content}</p>
-                    <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
-                      <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
-                    </div>
+                    <p className={comment.deleted ? "text-sm italic text-muted-foreground" : "text-sm"}>{comment.content}</p>
+                    {/* A deleted comment can't be replied to (BE: parent must not be deleted). */}
+                    {!comment.deleted && (
+                      <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                        <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
+                      </div>
+                    )}
 
-                    {replyOpenFor === comment.id && (
+                    {replyOpenFor === comment.id && !comment.deleted && (
                       <div className="mt-2 flex flex-col gap-2">
-                        <Textarea rows={2} value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Viết phản hồi..." />
+                        <Textarea
+                          rows={2}
+                          maxLength={COMMENT_MAX_LENGTH}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Viết phản hồi..."
+                        />
                         <Button size="sm" className="w-fit" onClick={() => handleReply(comment)}>Gửi</Button>
                       </div>
                     )}
@@ -475,9 +475,9 @@ export default function RecipeDetailPage() {
                       <div key={reply.id} className="mt-3 ml-10">
                         <div className="flex items-center justify-between">
                           <p className="font-bold">{reply.user?.fullName ?? "Bạn"}</p>
-                          <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
+                          <span className="text-xs text-muted-foreground">{formatInstant(reply.createdAt)}</span>
                         </div>
-                        <p className="text-sm">{reply.content}</p>
+                        <p className={reply.deleted ? "text-sm italic text-muted-foreground" : "text-sm"}>{reply.content}</p>
                       </div>
                     ))}
                   </div>

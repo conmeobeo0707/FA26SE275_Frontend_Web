@@ -9,16 +9,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { formatDateTime } from "@/lib/format";
+import { getRecipeErrorMessage } from "@/lib/apiError";
+import { formatInstant } from "@/lib/format";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCommentService } from "@/services/recipeCommentService";
 import { fetchAllPages } from "@/services/pageParams";
-import type { ApiRecipe, ApiRecipeComment } from "@/types";
+import { COMMENT_MAX_LENGTH, type ApiRecipeComment, type ApiRecipeSummary } from "@/types";
 
 function formatCommentTime(value?: string) {
   if (!value) return "";
   try {
-    return formatDateTime(value);
+    return formatInstant(value);
   } catch {
     // Unparseable timestamp: show nothing rather than crash the comment list.
     return "";
@@ -27,17 +28,16 @@ function formatCommentTime(value?: string) {
 
 export default function CommentManagement() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
-  // Top-level comments only; backend models a reply as a second comment
-  // with `parentId` set, not a field on the original comment.
+  const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
+  // Root comments only; the BE models a reply as a second comment with `parentId` set. One reply is
+  // shown per root: the baker's own if there is one, otherwise the latest.
   const [comments, setComments] = useState<ApiRecipeComment[]>([]);
   const [repliesByParentId, setRepliesByParentId] = useState<Record<string, ApiRecipeComment>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  // Editing/deleting is limited to the baker's own replies: the BE does no ownership check on
-  // PUT/DELETE /recipe-comments/{id}, and PUT reassigns the comment's author to the caller.
+  // Editing/deleting is limited to the baker's own replies (the BE only lets the author or an ADMIN do either).
   const [editingReplyParentId, setEditingReplyParentId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
@@ -53,18 +53,15 @@ export default function CommentManagement() {
       .then(async (ownRecipes) => {
         if (cancelled) return;
         setRecipes(ownRecipes);
-        const commentLists = await Promise.all(
-          ownRecipes.map((recipe) => fetchAllPages((params) => recipeCommentService.listByRecipe(recipe.id, undefined, params))),
-        );
+        const threads = await Promise.all(ownRecipes.map((recipe) => recipeCommentService.listThreadsByRecipe(recipe.id)));
         if (cancelled) return;
-        const allComments = commentLists.flat();
-        const topLevel: ApiRecipeComment[] = [];
+        const topLevel = threads.flatMap((thread) => thread.roots);
         const replies: Record<string, ApiRecipeComment> = {};
-        for (const comment of allComments) {
-          if (comment.parentId) {
-            replies[comment.parentId] = comment;
-          } else {
-            topLevel.push(comment);
+        for (const thread of threads) {
+          for (const [parentId, list] of Object.entries(thread.repliesByParentId)) {
+            const visible = list.filter((reply) => !reply.deleted);
+            const shown = visible.find((reply) => reply.userId === user.id) ?? visible[visible.length - 1];
+            if (shown) replies[parentId] = shown;
           }
         }
         topLevel.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -92,8 +89,8 @@ export default function CommentManagement() {
       const reply = await recipeCommentService.create({ recipeId: comment.recipeId, content, parentId: comment.id });
       setRepliesByParentId((current) => ({ ...current, [comment.id]: reply }));
       setDrafts((current) => ({ ...current, [comment.id]: "" }));
-    } catch {
-      setError("Không thể gửi phản hồi. Vui lòng thử lại.");
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."));
     } finally {
       setIsSubmitting((current) => ({ ...current, [comment.id]: false }));
     }
@@ -111,12 +108,11 @@ export default function CommentManagement() {
     setIsSavingEdit(true);
     setError(null);
     try {
-      // `parentId` must be resent: the BE `update` clears the parent when it's missing.
-      const updated = await recipeCommentService.update(reply.id, { recipeId: reply.recipeId, content, parentId });
+      const updated = await recipeCommentService.update(reply.id, { content });
       setRepliesByParentId((current) => ({ ...current, [parentId]: updated }));
       setEditingReplyParentId(null);
-    } catch {
-      setError("Không thể cập nhật phản hồi. Vui lòng thử lại.");
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể cập nhật phản hồi. Vui lòng thử lại."));
     } finally {
       setIsSavingEdit(false);
     }
@@ -134,9 +130,9 @@ export default function CommentManagement() {
         return next;
       });
       setDeleteTarget(null);
-    } catch {
+    } catch (err) {
       setDeleteTarget(null);
-      setError("Không thể xóa phản hồi. Vui lòng thử lại.");
+      setError(getRecipeErrorMessage(err, "Không thể xóa phản hồi. Vui lòng thử lại."));
     } finally {
       setIsDeleting(false);
     }
@@ -191,11 +187,15 @@ export default function CommentManagement() {
                         <span className="text-sm font-semibold">{name}</span>
                         <span className="text-xs text-muted-foreground">{formatCommentTime(comment.createdAt)}</span>
                         <Badge variant={reply ? "secondary" : "outline"} className="ml-auto">
-                          {reply ? "Đã phản hồi" : "Chưa phản hồi"}
+                          {comment.deleted ? "Đã xóa" : reply ? "Đã phản hồi" : "Chưa phản hồi"}
                         </Badge>
                       </div>
                       {recipe && <p className="mt-0.5 text-xs text-muted-foreground">Công thức: {recipe.title}</p>}
-                      <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm">{comment.content}</p>
+                      <p
+                        className={`mt-2 whitespace-pre-wrap wrap-break-word text-sm ${comment.deleted ? "italic text-muted-foreground" : ""}`}
+                      >
+                        {comment.content}
+                      </p>
                     </div>
                   </div>
 
@@ -226,7 +226,12 @@ export default function CommentManagement() {
                         </div>
                         {editingReplyParentId === comment.id ? (
                           <div className="mt-2 flex flex-col gap-2">
-                            <Textarea rows={2} value={editDraft} onChange={(event) => setEditDraft(event.target.value)} />
+                            <Textarea
+                              rows={2}
+                              maxLength={COMMENT_MAX_LENGTH}
+                              value={editDraft}
+                              onChange={(event) => setEditDraft(event.target.value)}
+                            />
                             <div className="flex justify-end gap-2">
                               <Button size="sm" variant="outline" disabled={isSavingEdit} onClick={() => setEditingReplyParentId(null)}>
                                 Hủy
@@ -245,10 +250,12 @@ export default function CommentManagement() {
                         )}
                       </div>
                     </div>
-                  ) : (
+                  ) : comment.deleted ? null : (
+                    // A deleted comment can't be replied to (BE: the parent must not be deleted).
                     <div className="ml-0 flex flex-col gap-2 sm:ml-12">
                       <Textarea
                         rows={2}
+                        maxLength={COMMENT_MAX_LENGTH}
                         placeholder="Viết phản hồi..."
                         value={draft}
                         onChange={(event) => setDrafts((current) => ({ ...current, [comment.id]: event.target.value }))}

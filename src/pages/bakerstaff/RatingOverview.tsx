@@ -9,7 +9,7 @@ import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
 import { fetchAllPages } from "@/services/pageParams";
 import { RATING_STAR_CLASS } from "@/lib/statusStyles";
-import type { ApiRecipe } from "@/types";
+import type { ApiRecipeSummary } from "@/types";
 
 interface RatingSummary {
   average: number;
@@ -36,7 +36,7 @@ function StarRow({ value }: { value: number }) {
 
 export default function RatingOverview() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
   const [ratings, setRatings] = useState<Record<string, RatingSummary>>({});
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
