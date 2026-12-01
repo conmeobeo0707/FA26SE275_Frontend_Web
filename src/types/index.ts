@@ -33,6 +33,7 @@ export * from "./quoteApi";
 export * from "./recommendationApi";
 export * from "./financialReportApi";
 export * from "./voucherApi";
+export * from "./loyaltyApi";
 
 export interface NavigationItem {
   label: string;

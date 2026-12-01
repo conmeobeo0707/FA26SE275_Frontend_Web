@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, BadgeCheck, Check, Copy, Search, UserX } from "lucide-react"
 import { toast } from "sonner"
 import { adminCustomerService } from "@/services/adminCustomerService"
+import { CustomerLoyaltyPanel } from "./CustomerLoyaltyPanel"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
 import { formatDate, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -511,6 +512,10 @@ export default function UserManagementPage() {
                 <CopyableId label="Customer ID" value={detailTarget.customerId} />
                 <CopyableId label="User ID" value={detailTarget.userId} />
               </div>
+
+              <Separator />
+
+              <CustomerLoyaltyPanel key={detailTarget.customerId} customerId={detailTarget.customerId} />
             </div>
           )}
         </SheetContent>
