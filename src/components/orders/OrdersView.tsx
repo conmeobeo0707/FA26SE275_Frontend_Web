@@ -422,6 +422,14 @@ export function OrdersView() {
                       <span>-{formatVND(order.discountAmount)}</span>
                     </div>
                   )}
+                  {(order.voucherDiscountAmount ?? 0) > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">
+                        Voucher{order.voucherCode && <span className="ml-1 font-mono text-foreground">{order.voucherCode}</span>}
+                      </span>
+                      <span>-{formatVND(order.voucherDiscountAmount ?? 0)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Phí vận chuyển</span>
                     <span>{formatVND(order.shippingFee)}</span>

@@ -50,6 +50,10 @@ export interface ApiOrder {
   shippingFee: number;
   discountPercent: number;
   discountAmount: number;
+  /** Voucher applied at checkout (BE `OrderResponse.voucherCode`); `null` when none. */
+  voucherCode: string | null;
+  /** Amount taken off by the voucher, after `discountPercent`; `null`/0 when none. */
+  voucherDiscountAmount: number | null;
   total: number;
   revenue: number;
   note: string | null;
