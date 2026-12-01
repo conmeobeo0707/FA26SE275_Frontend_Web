@@ -38,7 +38,6 @@ import { useAuth } from "@/hooks/useAuth"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
-import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
@@ -61,7 +60,7 @@ const STATUS_TABS: { value: StatusTab; label: string }[] = [
   { value: ApiRecipeStatus.Published, label: "Đã đăng" },
   { value: ApiRecipeStatus.Draft, label: "Nháp" },
   { value: ApiRecipeStatus.Hidden, label: "Ẩn" },
-  { value: ApiRecipeStatus.Personal, label: "Cá nhân" },
+  // No PERSONAL tab: PERSONAL recipes belong to customers (mobile video extraction), never to bakerstaff.
 ]
 const STATUS_LABEL: Record<ApiRecipeStatus, string> = { PUBLISHED: "Đã đăng", DRAFT: "Nháp", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" }
 const STATUS_BADGE_CLASS: Record<ApiRecipeStatus, string> = {
@@ -210,14 +209,7 @@ export default function MyRecipesPage() {
     setActionError(null)
     setPendingId(recipe.id)
     try {
-      // PUT is a full replace, and search rows no longer carry ingredients/tools/steps — load the full
-      // recipe first. (This GET also bumps the recipe's viewCount; the BE has no status-only endpoint yet.)
-      const full = await recipeApiService.get(recipe.id)
-      if (hasUnpublishedItems(full)) {
-        setActionError(`"${recipe.title}" còn nguyên liệu/dụng cụ chưa được duyệt trong danh mục — mở trang sửa để chọn mục đã duyệt trước khi đổi trạng thái.`)
-        return
-      }
-      await recipeApiService.update(recipe.id, recipeToRequest(full, { recipeStatus: nextStatus }))
+      await recipeApiService.updateStatus(recipe.id, nextStatus)
       reload()
     } catch (err) {
       setActionError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
@@ -233,10 +225,10 @@ export default function MyRecipesPage() {
     setActionError(null)
     setPendingId(target.id)
     try {
-      await recipeApiService.remove(target.id)
+      await recipeApiService.removePermanently(target.id)
     } catch (err) {
-      // Already HIDDEN means the delete has effectively happened — just refresh.
-      if (getApiErrorCode(err) !== "RECIPE_ALREADY_HIDDEN") {
+      // Already gone (e.g. deleted in another tab) — the refresh below drops it from the list.
+      if (getApiErrorCode(err) !== "RECIPE_NOT_FOUND") {
         setActionError(getRecipeErrorMessage(err, "Không thể xóa công thức. Vui lòng thử lại."))
       }
     } finally {
@@ -483,19 +475,17 @@ export default function MyRecipesPage() {
                   <div className="flex items-center justify-end gap-1 border-t px-4 py-3">
                     <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeDetail(recipe.id))}>Xem</Button>
                     <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
-                    {status !== ApiRecipeStatus.Hidden && (
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        className="text-destructive hover:text-destructive"
-                        disabled={isPending}
-                        title="Xóa"
-                        aria-label="Xóa công thức"
-                        onClick={() => setDeleteTarget(recipe)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      className="text-destructive hover:text-destructive"
+                      disabled={isPending}
+                      title="Xóa vĩnh viễn"
+                      aria-label="Xóa vĩnh viễn công thức"
+                      onClick={() => setDeleteTarget(recipe)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon-sm" disabled={isPending} aria-label="Thao tác khác">
@@ -533,15 +523,16 @@ export default function MyRecipesPage() {
       <ConfirmationDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={`Xóa "${deleteTarget?.title ?? ""}"?`}
+        title={`Xóa vĩnh viễn "${deleteTarget?.title ?? ""}"?`}
         description={
           <>
-            Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
-            thể đăng lại bất cứ lúc nào.
+            Công thức sẽ bị <b>xóa vĩnh viễn và không khôi phục được</b>, kèm toàn bộ bước làm, ảnh/video, bình luận, đánh giá và
+            lượt lưu. Nếu chỉ muốn tạm gỡ khỏi trang công khai, hãy dùng "Ẩn".
           </>
         }
-        confirmLabel="Xóa"
+        confirmLabel="Xóa vĩnh viễn"
         cancelLabel="Hủy"
+        destructive
         onConfirm={() => void handleDelete()}
       />
     </div>

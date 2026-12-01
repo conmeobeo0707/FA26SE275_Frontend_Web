@@ -27,7 +27,8 @@ export function hasUnpublishedItems(recipe: Pick<ApiRecipe, "ingredients" | "too
 /**
  * `PUT /api/v1/recipes/{id}` is a FULL REPLACE: any list left out (or sent as `[]`) is deleted. This turns a
  * full `RecipeResponse` (from `GET /recipes/{id}`, never a search summary) back into a complete `RecipeRequest`
- * — every image, every row, every recipe-level `unitId` — so a status-only change (Ẩn / Đăng) never wipes data.
+ * — every image, every row, every recipe-level `unitId` — so a re-save never wipes data. (Status changes
+ * use `PATCH /recipes/{id}/status` via `recipeApiService.updateStatus`, not this.)
  * Drops response-only fields (`id`, `*Name`, `*Url`, `*Status`).
  */
 export function recipeToRequest(recipe: ApiRecipe, overrides: Partial<RecipeRequest> = {}): RecipeRequest {

@@ -21,7 +21,6 @@ import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatInstant } from "@/lib/format"
 import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
-import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, COMMENT_MAX_LENGTH, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
@@ -135,15 +134,9 @@ export default function RecipeDetailPage() {
     if (!recipe) return
     setError(null)
     const nextStatus = recipe.recipeStatus === ApiRecipeStatus.Published ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
-    if (hasUnpublishedItems(recipe)) {
-      setError("Công thức còn nguyên liệu/dụng cụ chưa được duyệt trong danh mục — hãy sửa công thức (chọn mục đã duyệt) trước khi đổi trạng thái.")
-      setToggleStatusOpen(false)
-      return
-    }
     setIsUpdatingStatus(true)
     try {
-      // PUT is a full replace — `recipeToRequest` round-trips every row, unit, image and step.
-      const updated = await recipeApiService.update(recipe.id, recipeToRequest(recipe, { recipeStatus: nextStatus }))
+      const updated = await recipeApiService.updateStatus(recipe.id, nextStatus)
       setRecipe(updated)
     } catch (err) {
       setError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
@@ -153,17 +146,17 @@ export default function RecipeDetailPage() {
     }
   }
 
-  /** Soft delete: BE sets the recipe to HIDDEN. Back to the list afterwards. */
+  /** Permanent delete (irreversible). Back to the list afterwards. */
   async function handleConfirmDelete() {
     if (!recipe) return
     setError(null)
     setIsUpdatingStatus(true)
     try {
-      await recipeApiService.remove(recipe.id)
+      await recipeApiService.removePermanently(recipe.id)
       navigate(ROUTES.BAKERSTAFF.recipes)
     } catch (err) {
-      // Already HIDDEN = already deleted.
-      if (getApiErrorCode(err) === "RECIPE_ALREADY_HIDDEN") {
+      // Already gone (e.g. deleted in another tab) — same outcome.
+      if (getApiErrorCode(err) === "RECIPE_NOT_FOUND") {
         navigate(ROUTES.BAKERSTAFF.recipes)
         return
       }
@@ -294,17 +287,15 @@ export default function RecipeDetailPage() {
           <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
             {status === "published" ? "Ẩn" : "Đăng"}
           </Button>
-          {status !== "hidden" && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              disabled={isUpdatingStatus}
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" /> Xóa
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-destructive hover:text-destructive"
+            disabled={isUpdatingStatus}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" /> Xóa vĩnh viễn
+          </Button>
         </div>
       </div>
 
@@ -540,14 +531,14 @@ export default function RecipeDetailPage() {
       <ConfirmationDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Xóa "${recipe.title}"?`}
+        title={`Xóa vĩnh viễn "${recipe.title}"?`}
         description={
           <>
-            Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
-            thể đăng lại bất cứ lúc nào.
+            Công thức sẽ bị <b>xóa vĩnh viễn và không khôi phục được</b>, kèm toàn bộ bước làm, ảnh/video, bình luận, đánh giá và
+            lượt lưu. Nếu chỉ muốn tạm gỡ khỏi trang công khai, hãy dùng "Ẩn".
           </>
         }
-        confirmLabel="Xóa"
+        confirmLabel="Xóa vĩnh viễn"
         cancelLabel="Hủy"
         destructive
         isLoading={isUpdatingStatus}

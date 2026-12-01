@@ -113,7 +113,7 @@ interface RecipeFormData {
   tools: ToolRow[]
   steps: RecipeStep[]
   tags: string[]
-  /** status the recipe had when loaded (null for a new one) — "Lưu nháp" keeps a PERSONAL recipe PERSONAL */
+  /** status the recipe had when loaded (null for a new one) — shown as a badge, picks the publish button label */
   originalStatus: ApiRecipeStatus | null
 }
 
@@ -940,16 +940,13 @@ export default function RecipeEditorPage() {
     stepInputRef.current?.click()
   }
 
-  const isPersonal = form.originalStatus === ApiRecipeStatus.Personal
-
   // Breadcrumb: "Công thức của tôi › <tên công thức> › Chỉnh sửa" instead of "› Chi tiết › Edit".
   useBreadcrumbLabel(id ? ROUTES.BAKERSTAFF.recipeDetail(id) : undefined, loadedTitle)
 
   async function handleSave(intent: "draft" | "published") {
     if (isSaving) return
     setSaveError(null)
-    // "Lưu nháp" keeps a PERSONAL recipe PERSONAL instead of turning it into a DRAFT.
-    const status = intent === "published" ? ApiRecipeStatus.Published : isPersonal ? ApiRecipeStatus.Personal : ApiRecipeStatus.Draft
+    const status = intent === "published" ? ApiRecipeStatus.Published : ApiRecipeStatus.Draft
     // Once there are steps, prepTime/cookTime are derived from their durationMinutes (see
     // computeTimesFromSteps) rather than whatever was last typed into the now-disabled inputs.
     const effectiveForm = form.steps.length > 0 ? { ...form, ...computeTimesFromSteps(form.steps) } : form
@@ -1024,7 +1021,7 @@ export default function RecipeEditorPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" disabled={isSaving || uploadingCount > 0 || isLoadingRecipe || !!loadError} onClick={() => handleSave("draft")}>
-            {isPersonal ? "Lưu" : "Lưu nháp"}
+            Lưu nháp
           </Button>
           <Button disabled={isSaving || uploadingCount > 0 || isLoadingRecipe || !!loadError} onClick={() => handleSave("published")}>
             {isSaving && <Loader2 className="size-4 animate-spin" />}

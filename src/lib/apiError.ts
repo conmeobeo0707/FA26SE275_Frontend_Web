@@ -82,7 +82,7 @@ const STATIC_ERRORS: Record<string, string> = {
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
   RECIPE_ACCESS_DENIED: "Bạn không có quyền chỉnh sửa hoặc xóa công thức này.",
   PERSONAL_STATUS_LOCKED: "Chỉ chủ sở hữu mới đặt được trạng thái Cá nhân.",
-  RECIPE_ALREADY_HIDDEN: "Công thức này đã bị ẩn.",
+  INVALID_RECIPE_STATUS: "Chỉ đổi được trạng thái công thức sang Đã đăng, Ẩn hoặc Nháp.",
   RECIPE_STEP_NOT_FOUND: "Không tìm thấy bước này.",
   RECIPE_STEP_INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu của bước này.",
   RECIPE_STEP_TOOL_NOT_FOUND: "Không tìm thấy dụng cụ của bước này.",
