@@ -10,12 +10,15 @@ export const recommendationApiService = {
     return res.data.data;
   },
 
-  /** ADMIN only. `k` is 1-20, default 10. Returns 201 on success, 400 if there isn't enough training data yet. */
+  /**
+   * ADMIN only. `k` is 1-20, default 10. Synchronous and slow, so it gets a long timeout and must not be retried.
+   * 201 on success (check `active`); 400 `INVALID_K` / `NOT_ENOUGH_TRAINING_DATA`; 422 `TRAINING_FAILED`.
+   */
   async trainModel(k?: number): Promise<TrainingResponse> {
     const res = await api.post<ApiEnvelope<TrainingResponse>>(
       "/api/v1/admin/recommendations/models/train",
       undefined,
-      { params: k ? { k } : undefined },
+      { params: k ? { k } : undefined, timeout: 120_000 },
     );
     return res.data.data;
   },

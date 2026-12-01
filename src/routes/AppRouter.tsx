@@ -32,8 +32,6 @@ import Support from "@/pages/support/Support";
 
 import UserManagement from "@/pages/admin/UserManagementPage";
 import StaffManagement from "@/pages/admin/StaffManagementPage";
-import ReportsManagement from "@/pages/admin/ReportsManagement";
-import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
 import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
 import HobbyManagement from "@/pages/admin/HobbyManagementPage";
@@ -125,8 +123,6 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
-            <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
-            <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
             <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
             <Route path={ROUTES.ADMIN.hobbies} element={<HobbyManagement />} />
