@@ -19,6 +19,35 @@ export const ApiOrderPaymentMethod = {
 
 export type ApiOrderPaymentMethod = (typeof ApiOrderPaymentMethod)[keyof typeof ApiOrderPaymentMethod];
 
+export const ApiOrderHistoryAction = {
+  Created: "CREATED",
+  StatusChanged: "STATUS_CHANGED",
+  Cancelled: "CANCELLED",
+  ReceivedConfirmed: "RECEIVED_CONFIRMED",
+} as const;
+
+export type ApiOrderHistoryAction = (typeof ApiOrderHistoryAction)[keyof typeof ApiOrderHistoryAction];
+
+export const ApiOrderActorType = {
+  Customer: "CUSTOMER",
+  Staff: "STAFF",
+  System: "SYSTEM",
+} as const;
+
+export type ApiOrderActorType = (typeof ApiOrderActorType)[keyof typeof ApiOrderActorType];
+
+/** BE `OrderHistoryStaffResponse` — one row of `GET /api/v1/staff/orders/{id}/history`. No actor name, only `actorId`. */
+export interface ApiOrderHistory {
+  id: string;
+  action: ApiOrderHistoryAction;
+  fromStatus: ApiOrderStatus | null;
+  toStatus: ApiOrderStatus | null;
+  actorType: ApiOrderActorType;
+  actorId: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
 export const RevenuePeriodType = {
   Day: "DAY",
   Week: "WEEK",

@@ -24,8 +24,9 @@ import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
-import type { ApiOrder, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
+import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
+import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
 const PAGE_SIZE = 20
@@ -117,6 +118,8 @@ export function OrdersView() {
   const [order, setOrder] = useState<ApiOrder | null>(null)
   const [shipment, setShipment] = useState<ApiShipment | null>(null)
   const [shipmentMissing, setShipmentMissing] = useState(false)
+  const [history, setHistory] = useState<ApiOrderHistory[] | null>(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
   const [isDetailLoading, setIsDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [isActing, setIsActing] = useState(false)
@@ -165,6 +168,8 @@ export function OrdersView() {
     setDetailError(null)
     setShipment(null)
     setShipmentMissing(false)
+    setHistory(null)
+    setHistoryError(null)
     try {
       setOrder(await staffOrderService.get(id))
     } catch (e) {
@@ -172,12 +177,16 @@ export function OrdersView() {
       setIsDetailLoading(false)
       return
     }
-    try {
-      setShipment(await staffShipmentService.get(id))
-    } catch {
-      // An order that hasn't been handed to a carrier yet simply has no shipment record.
-      setShipmentMissing(true)
-    }
+    await Promise.all([
+      staffShipmentService.get(id).then(setShipment, () => {
+        // An order that hasn't been handed to a carrier yet simply has no shipment record.
+        setShipmentMissing(true)
+      }),
+      // A failed history load only blanks the timeline block, never the whole detail pane.
+      staffOrderService.history(id).then(setHistory, (e) => {
+        setHistoryError(getApiErrorMessage(e, "Không tải được lịch sử đơn hàng."))
+      }),
+    ])
     setIsDetailLoading(false)
   }, [])
 
@@ -474,6 +483,10 @@ export function OrdersView() {
 
                 {order.note && <p className="text-sm text-muted-foreground italic">Ghi chú: {order.note}</p>}
                 {order.cancelReason && <p className="text-sm text-destructive">Lý do hủy: {order.cancelReason}</p>}
+
+                <Separator />
+
+                <OrderHistoryTimeline order={order} history={history} error={historyError} />
               </>
             )}
           </div>

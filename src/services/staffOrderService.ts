@@ -1,6 +1,7 @@
 import type {
   ApiEnvelope,
   ApiOrder,
+  ApiOrderHistory,
   ApiOrderPaymentMethod,
   ApiOrderStatus,
   ApiOrderSummary,
@@ -56,6 +57,12 @@ export const staffOrderService = {
 
   async get(id: string): Promise<ApiOrder> {
     const res = await api.get<ApiEnvelope<ApiOrder>>(`/api/v1/staff/orders/${id}`);
+    return res.data.data;
+  },
+
+  /** Status timeline of one order, as recorded by the BE (MANAGER, STAFF). */
+  async history(id: string): Promise<ApiOrderHistory[]> {
+    const res = await api.get<ApiEnvelope<ApiOrderHistory[]>>(`/api/v1/staff/orders/${id}/history`);
     return res.data.data;
   },
 
