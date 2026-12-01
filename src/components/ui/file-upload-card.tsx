@@ -158,7 +158,7 @@ function FileUploadCard({
                       <span
                         className={cn(
                           uploadedFile.status === "uploading" && "text-primary",
-                          uploadedFile.status === "completed" && "text-emerald-600 dark:text-emerald-400",
+                          uploadedFile.status === "completed" && "text-success",
                           uploadedFile.status === "error" && "text-destructive"
                         )}
                       >
@@ -172,7 +172,7 @@ function FileUploadCard({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
-                  {uploadedFile.status === "completed" && <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />}
+                  {uploadedFile.status === "completed" && <CheckCircle2 className="size-5 text-success" />}
                   <Button
                     type="button"
                     variant="ghost"

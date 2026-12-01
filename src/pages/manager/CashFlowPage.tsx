@@ -12,7 +12,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
-import { CHART_HEX, STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 interface Transaction {
   id: string
@@ -160,8 +160,8 @@ export default function CashFlowPage() {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="revenue" name="Doanh thu" fill={CHART_HEX.success} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Chi phí" fill={CHART_HEX.danger} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenue" name="Doanh thu" fill="var(--color-success)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" name="Chi phí" fill="var(--color-destructive)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

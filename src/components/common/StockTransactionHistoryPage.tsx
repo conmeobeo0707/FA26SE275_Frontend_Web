@@ -10,35 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLotCodes } from "@/hooks/useLotCodes";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
+import { STOCK_TRANSACTION_REF_LABEL, STOCK_TRANSACTION_REF_TYPES, STOCK_TRANSACTION_TYPES, STOCK_TRANSACTION_TYPE_LABEL, STOCK_TRANSACTION_TYPE_TONE } from "@/lib/stockTransactionType";
 import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
 import type { ApiProduct, ApiStockLot, ApiStockTransaction, ApiStockTransactionRefType, ApiStockTransactionType, SpringPage } from "@/types";
 
 const PAGE_SIZE = 20;
-const TYPE_LABEL: Record<ApiStockTransactionType, string> = {
-  STOCK_IN: "Nhập kho",
-  SALE: "Bán hàng",
-  DISPOSAL: "Xuất hủy",
-  STOCKTAKE_INCREASE: "Kiểm kê tăng",
-  STOCKTAKE_DECREASE: "Kiểm kê giảm",
-  SALE_REVERSAL: "Hoàn kho đơn hủy",
-};
-const REF_LABEL: Record<ApiStockTransactionRefType, string> = {
-  STOCK_IN_NOTE: "Phiếu nhập",
-  STOCK_OUT_NOTE: "Phiếu xuất",
-  STOCKTAKE_NOTE: "Phiếu kiểm kê",
-};
-const TYPE_BADGE_CLASS: Record<ApiStockTransactionType, string> = {
-  STOCK_IN: "border-green-500/30 bg-green-500/10 text-green-700",
-  SALE: "border-blue-500/30 bg-blue-500/10 text-blue-700",
-  DISPOSAL: "border-red-500/30 bg-red-500/10 text-red-700",
-  STOCKTAKE_INCREASE: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700",
-  STOCKTAKE_DECREASE: "border-orange-500/30 bg-orange-500/10 text-orange-700",
-  SALE_REVERSAL: "border-violet-500/30 bg-violet-500/10 text-violet-700",
-};
-const TRANSACTION_TYPES = Object.keys(TYPE_LABEL) as ApiStockTransactionType[];
-const REFERENCE_TYPES = Object.keys(REF_LABEL) as ApiStockTransactionRefType[];
 const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
 const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
@@ -172,12 +151,12 @@ export default function StockTransactionHistoryPage() {
         </div>
         <div className="grid gap-2"><Label>Loại giao dịch</Label>
           <Select value={filters.transactionType} onValueChange={(value) => updateFilter("transactionType", value)}>
-            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại</SelectItem>{TRANSACTION_TYPES.map((type) => <SelectItem key={type} value={type}>{TYPE_LABEL[type]}</SelectItem>)}</SelectContent>
+            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại</SelectItem>{STOCK_TRANSACTION_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_TYPE_LABEL[type]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="grid gap-2"><Label>Loại phiếu tham chiếu</Label>
           <Select value={filters.refType} onValueChange={(value) => updateFilter("refType", value)}>
-            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{REFERENCE_TYPES.map((type) => <SelectItem key={type} value={type}>{REF_LABEL[type]}</SelectItem>)}</SelectContent>
+            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{STOCK_TRANSACTION_REF_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_REF_LABEL[type]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="grid gap-2"><Label>Từ thời điểm</Label><Input type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
@@ -203,10 +182,10 @@ export default function StockTransactionHistoryPage() {
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
                 <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? "Không rõ sản phẩm"}</TableCell>
                 <TableCell className="font-mono text-xs">{lotCodes.get(transaction.stockLotId) ?? "—"}</TableCell>
-                <TableCell><Badge variant="outline" className={TYPE_BADGE_CLASS[transaction.transactionType]}>{TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
-                <TableCell className={transaction.quantityChange > 0 ? "font-medium text-green-700" : transaction.quantityChange < 0 ? "font-medium text-red-700" : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
+                <TableCell><Badge variant="outline" className={STATUS_TONE_CLASS[STOCK_TRANSACTION_TYPE_TONE[transaction.transactionType]]}>{STOCK_TRANSACTION_TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
+                <TableCell className={transaction.quantityChange > 0 ? `font-medium ${TREND_TONE_CLASS.up}` : transaction.quantityChange < 0 ? `font-medium ${TREND_TONE_CLASS.down}` : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
                 <TableCell>{formatNumber(transaction.balanceAfter)}</TableCell>
-                <TableCell><div>{REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
+                <TableCell><div>{STOCK_TRANSACTION_REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
                 <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
               </TableRow>)}
         </TableBody>
