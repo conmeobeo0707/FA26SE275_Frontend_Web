@@ -1,12 +1,13 @@
-import type { ApiEnvelope, ApiPageResponse, PageParams, Tool, ToolRequest } from "@/types";
+import type { ApproveCatalogItemRequest, CatalogStatus, ApiEnvelope, ApiPageResponse, PageParams, Tool, ToolRequest } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
 /** Flat tool catalog — `ToolController` was restructured 2026-11-13 and no longer has a per-recipe listing. */
 export const toolService = {
-  async list(search?: string, params?: PageParams): Promise<ApiPageResponse<Tool>> {
+  async list(search?: string, params?: PageParams & { status?: CatalogStatus }): Promise<ApiPageResponse<Tool>> {
+    const { status, ...page } = params ?? {};
     const res = await api.get<ApiEnvelope<ApiPageResponse<Tool>>>("/api/v1/tools", {
-      params: { search, ...toPageParams(params) },
+      params: { search, status, ...toPageParams(page) },
     });
     return res.data.data;
   },
@@ -23,6 +24,12 @@ export const toolService = {
 
   async update(toolId: string, payload: ToolRequest): Promise<Tool> {
     const res = await api.put<ApiEnvelope<Tool>>(`/api/v1/tools/${toolId}`, payload);
+    return res.data.data;
+  },
+
+  /** AI_GENERATED → PUBLISHED, optionally renaming it. */
+  async approve(toolId: string, payload?: ApproveCatalogItemRequest): Promise<Tool> {
+    const res = await api.patch<ApiEnvelope<Tool>>(`/api/v1/tools/${toolId}/approve`, payload ?? {});
     return res.data.data;
   },
 

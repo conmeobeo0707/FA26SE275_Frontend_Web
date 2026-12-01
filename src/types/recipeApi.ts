@@ -472,6 +472,24 @@ export interface MeasurementUnit {
   id: string;
   name: string;
   status: CatalogStatus;
+  /** Recipe ingredient rows using it — the BE refuses to delete it while > 0 (409 `UNIT_IN_USE`). */
   usageCount?: number;
   aliases?: MeasurementUnitAlias[];
+}
+
+/** BE `SaveMeasurementUnitAliasRequest` — `alias` max 50 chars. */
+export interface SaveMeasurementUnitAliasRequest {
+  alias: string;
+}
+
+/** `POST`/`PUT /api/v1/units` — `name` max 50 chars (400 `INVALID_UNIT_NAME`). */
+export interface MeasurementUnitRequest {
+  name: string;
+  /** Create only (max 20) — edit aliases via `/units/{id}/aliases`. */
+  aliases?: SaveMeasurementUnitAliasRequest[];
+}
+
+/** BE `ApproveCatalogItemRequest` (`PATCH .../{id}/approve`) — omit `name` to keep the AI-generated name. */
+export interface ApproveCatalogItemRequest {
+  name?: string;
 }
