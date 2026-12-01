@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
 import { getApiErrorCode } from "@/lib/apiError"
-import { formatDate, formatDateTime } from "@/lib/format"
+import { formatDate, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
@@ -330,7 +330,7 @@ export default function StaffManagementPage() {
                         {STATUS_LABELS[member.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(member.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTimeUtc(member.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -494,11 +494,11 @@ export default function StaffManagementPage() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-muted-foreground">Ngày tạo</span>
-                  <span>{formatDateTime(detailTarget.createdAt)}</span>
+                  <span>{formatDateTimeUtc(detailTarget.createdAt)}</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-muted-foreground">Cập nhật lúc</span>
-                  <span>{formatDateTime(detailTarget.updatedAt)}</span>
+                  <span>{formatDateTimeUtc(detailTarget.updatedAt)}</span>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1">
                   <span className="text-muted-foreground">Địa chỉ</span>

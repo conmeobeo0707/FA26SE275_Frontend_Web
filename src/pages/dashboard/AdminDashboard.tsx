@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Carrot, Cpu, Heart, Library, RefreshCw, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowRight, Cpu, Library, RefreshCw, Sparkles, UserCog, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { LinesSkeleton, ListItemCardSkeleton, StatCardSkeleton } from "@/components/ui/skeleton-patterns";
+import { LinesSkeleton, ListItemCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { IconCircle } from "@/components/common/IconCircle";
-import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
-import { formatNumber, formatRelativeTime } from "@/lib/format";
+import { formatNumber, formatRelativeTimeUtc } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { adminAccountService } from "@/services/adminAccountService";
 import { adminCustomerService } from "@/services/adminCustomerService";
@@ -137,7 +136,7 @@ function RecentAccountsCard({
                   <Badge className={STATUS_LABELS[account.status]?.className ?? STATUS_TONE_CLASS.neutral}>
                     {STATUS_LABELS[account.status]?.label ?? account.status}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">{formatRelativeTime(account.createdAt)}</span>
+                  <span className="text-xs text-muted-foreground">{formatRelativeTimeUtc(account.createdAt)}</span>
                 </div>
               </li>
             ))}

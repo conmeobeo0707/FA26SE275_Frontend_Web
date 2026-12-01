@@ -33,3 +33,20 @@ export const formatInstant = formatDateTime;
 export function formatRelativeTime(s: string): string {
   return formatDistanceToNow(parseServerDate(s), { addSuffix: true, locale: vi });
 }
+
+/**
+ * For a zoneless `LocalDateTime` the BE fills with UTC wall-clock (`LocalDateTime.now(ZoneOffset.UTC)`,
+ * e.g. `User.createdAt`): treat it as UTC instead of local time. Strings that already carry
+ * `Z`/an offset are left as-is.
+ */
+const parseUtcLocalDateTime = (s: string) => parseISO(/(Z|[+-]\d{2}:?\d{2})$/.test(s) ? s : `${s}Z`);
+
+/** dd/MM/yyyy HH:mm in local (VN) time for a UTC wall-clock `LocalDateTime` (see `parseUtcLocalDateTime`). */
+export function formatDateTimeUtc(s: string): string {
+  return format(parseUtcLocalDateTime(s), "dd/MM/yyyy HH:mm");
+}
+
+/** Relative time for a UTC wall-clock `LocalDateTime` (see `parseUtcLocalDateTime`). */
+export function formatRelativeTimeUtc(s: string): string {
+  return formatDistanceToNow(parseUtcLocalDateTime(s), { addSuffix: true, locale: vi });
+}

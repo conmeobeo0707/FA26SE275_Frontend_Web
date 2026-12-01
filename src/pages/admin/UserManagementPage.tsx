@@ -3,7 +3,7 @@ import { AlertTriangle, BadgeCheck, Check, Copy, Search, UserX } from "lucide-re
 import { toast } from "sonner"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
-import { formatDate, formatDateTime } from "@/lib/format"
+import { formatDate, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
@@ -314,7 +314,7 @@ export default function UserManagementPage() {
                         {STATUS_LABELS[customer.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(customer.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTimeUtc(customer.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -493,7 +493,7 @@ export default function UserManagementPage() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-muted-foreground">Ngày tạo</span>
-                  <span>{formatDateTime(detailTarget.createdAt)}</span>
+                  <span>{formatDateTimeUtc(detailTarget.createdAt)}</span>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1">
                   <span className="text-muted-foreground">Địa chỉ</span>
@@ -501,7 +501,7 @@ export default function UserManagementPage() {
                 </div>
                 <div className="col-span-2 flex flex-col gap-1">
                   <span className="text-muted-foreground">Cập nhật lúc</span>
-                  <span>{formatDateTime(detailTarget.updatedAt)}</span>
+                  <span>{formatDateTimeUtc(detailTarget.updatedAt)}</span>
                 </div>
               </div>
 
