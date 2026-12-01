@@ -27,7 +27,6 @@ export const ROUTES = {
   recipes: "/recipes",
   recipeDetails: (id: string) => `/recipes/${id}`,
   recipeDetailsPattern: "/recipes/:id",
-  reports: "/reports",
   support: "/support",
 
   // Admin

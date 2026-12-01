@@ -27,7 +27,6 @@ import EditProfile from "@/pages/profile/EditProfile";
 
 import Recipes from "@/pages/recipes/Recipes";
 import RecipeDetails from "@/pages/recipes/RecipeDetails";
-import Reports from "@/pages/reports/Reports";
 import Support from "@/pages/support/Support";
 
 import UserManagement from "@/pages/admin/UserManagementPage";
@@ -115,7 +114,6 @@ export function AppRouter() {
           <Route path={ROUTES.settings} element={<Settings />} />
           <Route path={ROUTES.notifications} element={<Notifications />} />
 
-          <Route path={ROUTES.reports} element={<Reports />} />
           <Route path={ROUTES.support} element={<Support />} />
 
           {/* Admin only */}
