@@ -335,11 +335,13 @@ export interface RecipeRequest {
   steps: RecipeStepEmbeddedRequest[];
 }
 
-/** One row-level validation failure from `POST /api/v1/recipes/import` (either `dryRun`). */
+/** One row-level validation failure from `POST /api/v1/recipes/import` (either `dryRun`). File-level errors
+ * (wrong extension, too many sheets…) have `sheetName`, `rowNumber` and `column` all `null`.
+ * `rowNumber` is the 1-based Excel row; `column` is the Excel column letter (A…L). */
 export interface RecipeImportRowError {
-  sheetName: string;
-  rowNumber: number;
-  column: string;
+  sheetName: string | null;
+  rowNumber: number | null;
+  column: string | null;
   message: string;
 }
 

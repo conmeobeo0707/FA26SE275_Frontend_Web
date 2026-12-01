@@ -196,9 +196,8 @@ function isRowErrorArray(value: unknown): value is RecipeImportRowError[] {
 }
 
 /**
- * Row-level validation errors from a failed `POST /api/v1/recipes/import` (400). The exact field the
- * backend puts the `RecipeImportRowError[]` list on isn't settled yet (see the BE questions raised for
- * this feature), so this checks the likely spots (`data`, `errors`) before giving up.
+ * Row-level validation errors from a failed `POST /api/v1/recipes/import` (400). BE puts the
+ * `RecipeImportRowError[]` list on `data`; `errors` is kept as a defensive fallback.
  */
 export function getRecipeImportRowErrors(error: unknown): RecipeImportRowError[] | undefined {
   if (!axios.isAxiosError<{ data?: unknown; errors?: unknown }>(error)) return undefined;
