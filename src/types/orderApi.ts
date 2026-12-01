@@ -112,6 +112,8 @@ export interface CreateOrderRequest {
   addressDetail: string;
   fullAddress: string;
   shippingRateId: string;
+  /** Max 50 chars. BE validates it against the order's customer when the order is created. */
+  voucherCode?: string;
   items: OrderItemRequest[];
 }
 

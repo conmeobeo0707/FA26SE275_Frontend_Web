@@ -82,6 +82,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
   const [lines, setLines] = useState<Line[]>([newLine()])
   const [paymentMethod, setPaymentMethod] = useState<ApiOrderPaymentMethod>("COD")
   const [discount, setDiscount] = useState("")
+  const [voucherCode, setVoucherCode] = useState("")
   const [note, setNote] = useState("")
   const [rates, setRates] = useState<ApiShippingRate[]>([])
   const [rateId, setRateId] = useState("")
@@ -121,6 +122,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     setLines([newLine()])
     setPaymentMethod("COD")
     setDiscount("")
+    setVoucherCode("")
     setNote("")
     setRates([])
     setRateId("")
@@ -293,6 +295,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
           addressDetail: address.addressDetail,
           fullAddress: address.fullAddress,
           shippingRateId: rate.id,
+          voucherCode: voucherCode || undefined,
           items: parsedItems.map(({ productUnitId, quantity }) => ({ productUnitId, quantity })),
         },
       })
@@ -446,7 +449,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             ))}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-2">
               <Label>Phương thức thanh toán</Label>
               <Select
@@ -475,6 +478,17 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 placeholder="0 - 100"
                 value={discount}
                 onChange={(e) => setDiscount(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="co-voucher">Mã voucher</Label>
+              <Input
+                id="co-voucher"
+                maxLength={50}
+                placeholder="Không bắt buộc"
+                className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
+                value={voucherCode}
+                onChange={(e) => setVoucherCode(e.target.value.replace(/\s/g, "").toUpperCase())}
               />
             </div>
           </div>
@@ -516,6 +530,14 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Giảm giá</span>
                 <span>-{formatVND((subtotal * discountNumber) / 100)}</span>
+              </div>
+            )}
+            {voucherCode && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">
+                  Voucher <span className="font-mono text-foreground">{voucherCode}</span>
+                </span>
+                <span className="text-muted-foreground">Tính khi tạo đơn</span>
               </div>
             )}
             <div className="flex justify-between">

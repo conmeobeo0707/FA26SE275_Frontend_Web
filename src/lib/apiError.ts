@@ -111,6 +111,20 @@ const STATIC_ERRORS: Record<string, string> = {
   COMMENT_ACCESS_DENIED: "Bạn chỉ có thể sửa hoặc xóa bình luận của chính mình.",
   COMMENT_ALREADY_DELETED: "Bình luận này đã bị xóa.",
   PARENT_RECIPE_MISMATCH: "Bình luận gốc không thuộc công thức này.",
+  // Vouchers — applying one to an order (BE `VoucherErrorCode`)
+  VOUCHER_NOT_FOUND: "Mã voucher không tồn tại.",
+  VOUCHER_NOT_ACTIVE: "Voucher đang tạm tắt.",
+  VOUCHER_NOT_STARTED: "Voucher chưa đến ngày áp dụng.",
+  VOUCHER_EXPIRED: "Voucher đã hết hạn.",
+  VOUCHER_OUT_OF_STOCK: "Voucher đã hết lượt sử dụng.",
+  VOUCHER_MIN_ORDER_NOT_MET: "Đơn hàng chưa đạt giá trị tối thiểu để dùng voucher này.",
+  VOUCHER_USAGE_LIMIT_REACHED: "Khách hàng đã dùng hết số lần cho phép của voucher này.",
+  // Vouchers — manager CRUD
+  VOUCHER_CODE_EXISTED: "Mã voucher đã tồn tại.",
+  VOUCHER_INVALID_DATE_RANGE: "Ngày kết thúc phải sau ngày bắt đầu.",
+  VOUCHER_INVALID_DISCOUNT_VALUE: "Giá trị giảm không hợp lệ.",
+  VOUCHER_ALREADY_USED_BY_USAGE: "Voucher đã có lượt sử dụng nên không thể đổi trường này.",
+  VOUCHER_QUANTITY_BELOW_USED: "Tổng số lượng không được nhỏ hơn số lượt đã dùng.",
 };
 
 const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };
