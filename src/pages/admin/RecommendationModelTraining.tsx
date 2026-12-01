@@ -1,12 +1,35 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import {
+  AlertTriangle,
+  BrainCircuit,
+  CheckCircle2,
+  Cpu,
+  Database,
+  Heart,
+  Library,
+  Loader2,
+  Play,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LinesSkeleton, StatCardSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
+import { StatCard } from "@/components/common/StatCard";
+import { ROUTES } from "@/config/routes";
+import { TREND_TONE_CLASS } from "@/lib/statusStyles";
+import { cn } from "@/lib/utils";
 import { recommendationApiService } from "@/services/recommendationApiService";
 import type { RecommendationEvalMetrics, TrainingResponse } from "@/types";
 
@@ -16,25 +39,48 @@ const METRIC_ROWS: { key: keyof RecommendationEvalMetrics; label: string }[] = [
   { key: "coverage", label: "Coverage" },
 ];
 
+const K_MIN = 1;
+const K_MAX = 20;
+
+function getTrainErrorMessage(err: unknown): string {
+  if (!isAxiosError(err)) return "Huấn luyện model thất bại. Vui lòng thử lại.";
+  const status = err.response?.status;
+  const code: string | undefined = err.response?.data?.code;
+  const message: string | undefined = err.response?.data?.message;
+  if (code === "NOT_ENOUGH_TRAINING_DATA") return message || "Chưa đủ dữ liệu để huấn luyện model.";
+  if (code === "INVALID_K") return `Top-k phải nằm trong khoảng ${K_MIN}–${K_MAX}.`;
+  if (code === "TRAINING_FAILED" || status === 422) {
+    return "Huấn luyện không ra kết quả, hệ thống giữ trọng số hiện tại.";
+  }
+  if (err.code === "ECONNABORTED") return "Huấn luyện quá lâu, đã hết thời gian chờ. Vui lòng thử lại sau.";
+  if (status === 403) return "Bạn không có quyền huấn luyện model.";
+  return "Huấn luyện model thất bại. Vui lòng thử lại.";
+}
+
 export default function RecommendationModelTraining() {
   const [k, setK] = useState(10);
   const [isTraining, setIsTraining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TrainingResponse | null>(null);
 
+  const isKValid = Number.isInteger(k) && k >= K_MIN && k <= K_MAX;
+
   async function handleTrain() {
     setIsTraining(true);
     setError(null);
+    setResult(null);
+    setPreviousWeights(knowledge?.weightsInUse);
     try {
       const response = await recommendationApiService.trainModel(k);
       setResult(response);
-    } catch (err) {
-      if (isAxiosError(err) && err.response?.status === 400) {
-        const message = err.response.data?.message;
-        setError(message || "Chưa đủ dữ liệu để huấn luyện model.");
+      if (response.active) {
+        toast.success(`Đã kích hoạt model v${response.modelVersion}`);
+        void loadKnowledge();
       } else {
-        setError("Huấn luyện model thất bại. Vui lòng thử lại.");
+        toast.warning(`Model v${response.modelVersion} không tốt hơn, giữ trọng số hiện tại`);
       }
+    } catch (err) {
+      setError(getTrainErrorMessage(err));
     } finally {
       setIsTraining(false);
     }
@@ -54,17 +100,20 @@ export default function RecommendationModelTraining() {
             <Input
               id="train-k"
               type="number"
-              min={1}
-              max={20}
+              min={K_MIN}
+              max={K_MAX}
               value={k}
               onChange={(event) => setK(Number(event.target.value))}
               className="w-24"
             />
           </div>
-          <Button onClick={handleTrain} disabled={isTraining}>
+          <Button onClick={handleTrain} disabled={isTraining || !isKValid}>
             {isTraining ? "Đang huấn luyện..." : "Huấn luyện"}
           </Button>
         </CardContent>
+        {!isKValid && (
+          <p className="px-6 pb-4 text-sm text-destructive">Top-k phải là số nguyên từ {K_MIN} đến {K_MAX}.</p>
+        )}
       </Card>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -76,7 +125,7 @@ export default function RecommendationModelTraining() {
               <CardContent className="py-4">
                 <p className="text-sm text-muted-foreground">Trạng thái</p>
                 <Badge variant={result.active ? "default" : "secondary"} className="mt-1">
-                  {result.active ? "Đã kích hoạt" : "Chưa kích hoạt"}
+                  {result.active ? `Đã kích hoạt model v${result.modelVersion}` : "Chưa kích hoạt"}
                 </Badge>
               </CardContent>
             </Card>
@@ -102,20 +151,19 @@ export default function RecommendationModelTraining() {
             </Card>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Trọng số đã học</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(result.weights).map(([key, value]) => (
-                  <Badge key={key} variant="outline">
-                    {key}: {value.toFixed(2)}
-                  </Badge>
-                ))}
+            {error && (
+              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{error}</p>
               </div>
-            </CardContent>
-          </Card>
+            )}
+
+            <Button onClick={handleTrain} disabled={isTraining || !isKValid} className="self-start">
+              {isTraining ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              {isTraining ? "Đang huấn luyện..." : "Huấn luyện"}
+            </Button>
+          </CardContent>
+        </Card>
 
           <Card>
             <CardHeader>
@@ -145,7 +193,14 @@ export default function RecommendationModelTraining() {
             </CardContent>
           </Card>
 
-          {result.note && <p className="text-sm text-muted-foreground">{result.note}</p>}
+          {result.note &&
+            (result.active ? (
+              <p className="text-sm text-muted-foreground">{result.note}</p>
+            ) : (
+              <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                {result.note}
+              </p>
+            ))}
         </>
       )}
     </div>
