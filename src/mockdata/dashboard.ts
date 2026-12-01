@@ -1,8 +1,4 @@
 import {
-  Users,
-  Store,
-  ShieldAlert,
-  UserCog,
   ClipboardList,
   PackageSearch,
   Wallet,
@@ -13,30 +9,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import type { DashboardStat } from "@/types";
-
-export const mockAdminDashboard = {
-  stats: [
-    { label: "Tổng số người dùng", value: "12,480", icon: Users, description: "Trên tất cả vai trò" },
-    { label: "Quản lý đang hoạt động", value: 86, icon: Store, description: "Đang điều hành tiệm bánh" },
-    { label: "Nhân viên", value: 14, icon: UserCog, description: "Nhân viên cửa hàng & làm bánh" },
-    { label: "Báo cáo đang chờ", value: 23, icon: ShieldAlert, description: "Đang chờ xem xét" },
-  ] satisfies DashboardStat[],
-  recentReports: [
-    { id: "r1", subject: "Công thức: Bánh mì chả cay", reason: "Hình ảnh không phù hợp", status: "pending" },
-    { id: "r2", subject: "Bình luận trên Bánh mì chua", reason: "Liên kết spam", status: "pending" },
-    { id: "r3", subject: "Cửa hàng: Vật tư Làm bánh Nhanh", reason: "Thông tin gây hiểu lầm", status: "resolved" },
-  ],
-  recentUsers: [
-    { id: "u1", name: "Minh Pham", role: "BAKER_STAFF", joinedAt: "2 giờ trước" },
-    { id: "u2", name: "Nhà máy Bột Hoa Mai", role: "MANAGER", joinedAt: "5 giờ trước" },
-    { id: "u3", name: "Lisa Vu", role: "BAKER_STAFF", joinedAt: "1 ngày trước" },
-  ],
-  aiModerationOverview: [
-    { id: "m1", item: "Công thức: Bánh đường siêu ngọt", action: "Tự động đánh dấu", confidence: 0.92 },
-    { id: "m2", item: "Bình luận về Croissant", action: "Tự động duyệt", confidence: 0.98 },
-    { id: "m3", item: "Ảnh tải lên công thức", action: "Đang xem xét", confidence: 0.61 },
-  ],
-};
 
 export const mockManagerDashboard = {
   stats: [

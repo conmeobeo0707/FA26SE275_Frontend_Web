@@ -13,6 +13,8 @@ export interface ListCustomersParams {
   search?: string;
   page?: number;
   size?: number;
+  /** Spring `sort`, e.g. `"createdAt,desc"`. */
+  sort?: string;
 }
 
 export const adminCustomerService = {
