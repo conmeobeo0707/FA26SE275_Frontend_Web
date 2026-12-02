@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -11,7 +12,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
-import { CHART_HEX, STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 interface Transaction {
   id: string
@@ -94,21 +95,23 @@ export default function CashFlowPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Báo cáo dòng tiền</h1>
-        <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-          <SelectTrigger className="w-32">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {YEARS.map((y) => (
-              <SelectItem key={y} value={String(y)}>
-                {y}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <PageHeader
+        title="Báo cáo dòng tiền"
+        actions={
+          <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {YEARS.map((y) => (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -157,8 +160,8 @@ export default function CashFlowPage() {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="revenue" name="Doanh thu" fill={CHART_HEX.success} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Chi phí" fill={CHART_HEX.danger} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenue" name="Doanh thu" fill="var(--color-success)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" name="Chi phí" fill="var(--color-destructive)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

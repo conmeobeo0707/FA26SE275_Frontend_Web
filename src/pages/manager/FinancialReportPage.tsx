@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MonthPicker } from "@/components/common/MonthPicker";
 import { PageHeader } from "@/components/common/PageHeader";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatVND } from "@/lib/format";
+import { formatNumber, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { financialReportService } from "@/services/financialReportService";
 import type { FinancialReportMonth } from "@/types";
@@ -186,7 +186,7 @@ export default function FinancialReportPage() {
               </p>
               <p className="mt-1 text-xs text-muted-foreground">Đơn vị: VNĐ</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                Số đơn hàng đã giao: {data.deliveredOrders.toLocaleString("vi-VN")}
+                Số đơn hàng đã giao: {formatNumber(data.deliveredOrders)}
               </p>
             </div>
 

@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -218,7 +210,7 @@ export default function ReceiptVoucherPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Phiếu thu</h1>
+      <PageHeader title="Phiếu thu" />
 
       <ReceiptVoucherSummaryCards />
 
@@ -457,18 +449,15 @@ export default function ReceiptVoucherPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa danh mục “{deleteTarget?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>Thao tác này không thể hoàn tác.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Đóng</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteCategory}>Xóa</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Xóa danh mục “${deleteTarget?.name ?? ""}”?`}
+        description="Thao tác này không thể hoàn tác."
+        confirmLabel="Xóa"
+        cancelLabel="Đóng"
+        onConfirm={() => void handleDeleteCategory()}
+      />
 
       <Sheet open={!!viewTarget} onOpenChange={(open) => !open && setViewTarget(null)}>
         <SheetContent>

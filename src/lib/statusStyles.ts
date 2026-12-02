@@ -24,13 +24,3 @@ export const TREND_TONE_CLASS = {
 
 /** Star rating fill, shared by every recipe/rating display instead of each file repeating it. */
 export const RATING_STAR_CLASS = "fill-warning text-warning"
-
-/**
- * Hex equivalents of STATUS_TONE_CLASS's success/danger, for contexts that need a literal color
- * (SVG `fill`, recharts) rather than a Tailwind class. Kept in sync with the --success/--destructive
- * tokens in globals.css (light mode values — recharts can't consume CSS vars for fill).
- */
-export const CHART_HEX = {
-  success: "#3e6b42", // --success light-mode oklch(0.455 0.1050 152.0)
-  danger: "#9c2e2e", // --destructive light-mode oklch(0.506 0.1926 27.7)
-} as const

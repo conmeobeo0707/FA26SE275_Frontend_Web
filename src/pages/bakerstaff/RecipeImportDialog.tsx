@@ -12,6 +12,9 @@ import type { RecipeImportResult, RecipeImportRowError } from "@/types"
 
 type Stage = "idle" | "previewing" | "previewed" | "imported"
 
+/** BE limit for `POST /api/v1/recipes/import`. */
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
+
 interface RecipeImportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -54,6 +57,11 @@ export function RecipeImportDialog({ open, onOpenChange, onImported }: RecipeImp
     if (!file.name.toLowerCase().endsWith(".xlsx")) {
       setUpload(null)
       setError("Chỉ hỗ trợ file Excel (.xlsx).")
+      return
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setUpload(null)
+      setError("File vượt quá 5MB.")
       return
     }
     setUpload({ id: crypto.randomUUID(), file, progress: 100, status: "completed" })
@@ -132,8 +140,19 @@ export function RecipeImportDialog({ open, onOpenChange, onImported }: RecipeImp
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex justify-end">
-              <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate} disabled={isDownloadingTemplate}>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Hãy tải lại file mẫu mới. Đơn vị chọn từ danh sách hoặc gõ tên gọi khác (vd: g, gram). Chỉ nguyên
+                liệu, dụng cụ, đơn vị đã duyệt mới được nhận.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={handleDownloadTemplate}
+                disabled={isDownloadingTemplate}
+              >
                 <Download className="size-4" /> Tải template Excel
               </Button>
             </div>
@@ -143,7 +162,7 @@ export function RecipeImportDialog({ open, onOpenChange, onImported }: RecipeImp
               accept=".xlsx"
               title="File Excel công thức"
               description="Chọn file .xlsx theo template"
-              hint="Hỗ trợ .xlsx"
+              hint="Chỉ .xlsx, tối đa 5MB, tối đa 50 công thức"
               files={upload ? [upload] : []}
               onFilesChange={handleFilesChange}
               onFileRemove={handleReset}
@@ -168,9 +187,9 @@ export function RecipeImportDialog({ open, onOpenChange, onImported }: RecipeImp
                   <TableBody>
                     {rowErrors.map((rowError, i) => (
                       <TableRow key={i}>
-                        <TableCell>{rowError.sheetName}</TableCell>
-                        <TableCell>{rowError.rowNumber}</TableCell>
-                        <TableCell>{rowError.column}</TableCell>
+                        <TableCell>{rowError.sheetName ?? "—"}</TableCell>
+                        <TableCell>{rowError.rowNumber ?? "—"}</TableCell>
+                        <TableCell>{rowError.column ?? "—"}</TableCell>
                         <TableCell>{rowError.message}</TableCell>
                       </TableRow>
                     ))}
@@ -182,11 +201,28 @@ export function RecipeImportDialog({ open, onOpenChange, onImported }: RecipeImp
             {stage === "previewed" && preview && (
               <div className="rounded-lg border p-4">
                 <p className="text-sm font-medium">File hợp lệ — sẽ tạo {preview.importedCount} công thức (ở trạng thái Nháp)</p>
-                <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-muted-foreground">
-                  {preview.recipes.map((recipe) => (
-                    <li key={recipe.id}>{recipe.title}</li>
+                <div className="mt-2 flex max-h-64 flex-col gap-1 overflow-y-auto text-sm">
+                  {/* `id` is null on dry-run, so key by index. */}
+                  {preview.recipes.map((recipe, i) => (
+                    <details key={`${i}-${recipe.title}`} className="rounded-md px-2 py-1 hover:bg-muted/50">
+                      <summary className="cursor-pointer">
+                        {recipe.title}{" "}
+                        <span className="text-muted-foreground">({recipe.ingredients.length} nguyên liệu)</span>
+                      </summary>
+                      {recipe.ingredients.length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-0.5 pl-6 text-muted-foreground">
+                          {recipe.ingredients.map((ing, j) => (
+                            <li key={`${j}-${ing.ingredientId}`}>
+                              {ing.quantity} {ing.unitName} {ing.ingredientName}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 pl-6 text-muted-foreground">Không có nguyên liệu.</p>
+                      )}
+                    </details>
                   ))}
-                </ul>
+                </div>
               </div>
             )}
 

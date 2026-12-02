@@ -23,6 +23,16 @@ export const ApiRecipeStepType = {
 
 export type ApiRecipeStepType = (typeof ApiRecipeStepType)[keyof typeof ApiRecipeStepType];
 
+/** BE `CatalogStatus` — ingredients, tools and units. `AI_GENERATED` = created by video extraction and not yet
+ * approved by staff: it can't be picked when creating/updating a recipe (400 `NOT_PUBLISHED`), and only staff may
+ * list it (`?status=AI_GENERATED`, others get 403 `STATUS_FORBIDDEN`). */
+export const CatalogStatus = {
+  Published: "PUBLISHED",
+  AiGenerated: "AI_GENERATED",
+} as const;
+
+export type CatalogStatus = (typeof CatalogStatus)[keyof typeof CatalogStatus];
+
 export interface RecipeCategory {
   id: string;
   name: string;
@@ -32,40 +42,31 @@ export interface RecipeCategoryRequest {
   name: string;
 }
 
-/** Flat catalog entity — `recipe/controller/IngredientController.java` (`/api/v1/ingredients`). No more per-recipe listing; see `RecipeIngredientResponse` for recipe↔ingredient links. */
+/** Flat catalog entity — BE `IngredientResponse` (`/api/v1/ingredients`). See `RecipeIngredientItem` for recipe rows. */
 export interface Ingredient {
   id: string;
-  /** Only set when this response describes an ingredient in the context of one recipe. */
-  recipeIngredientId?: string;
-  recipeId?: string;
   name: string;
-  rawName?: string;
-  note?: string;
-  /** Only meaningful in a per-recipe context; the catalog itself has no unit (may be null). */
-  unit?: string;
-  quantity?: number;
+  status: CatalogStatus;
+  /** Number of recipe rows using it — the BE refuses to delete it while > 0 (409 `INGREDIENT_IN_USE`). */
+  usageCount?: number;
   /** Only on `GET /ingredients/{id}` (and create/update responses) — the paged list omits it. */
   aliases?: IngredientAlias[];
 }
 
-/** `POST`/`PUT /api/v1/ingredients` — BE `IngredientRequest` has no `unit`: the unit lives on each
- * recipe row (`IngredientEmbeddedRequest.unit` / `RecipeIngredientItem.unit`), not on the catalog. */
+/** `POST`/`PUT /api/v1/ingredients` — no unit: the unit lives on each recipe row (`IngredientEmbeddedRequest.unitId`). */
 export interface IngredientRequest {
   name: string;
   /** Create only (max 20) — the BE ignores it on update; edit aliases via `/ingredients/{id}/aliases`. */
   aliases?: SaveIngredientAliasRequest[];
 }
 
-/** Flat catalog entity — `recipe/controller/ToolController.java` (`/api/v1/tools`). */
+/** Flat catalog entity — BE `ToolResponse` (`/api/v1/tools`). */
 export interface Tool {
   id: string;
-  /** Only set when this response describes a tool in the context of one recipe. */
-  recipeToolId?: string;
-  recipeId?: string;
   name: string;
-  rawName?: string;
-  note?: string;
-  quantity?: number;
+  status: CatalogStatus;
+  /** Number of recipe rows using it — the BE refuses to delete it while > 0 (409 `TOOL_IN_USE`). */
+  usageCount?: number;
 }
 
 export interface ToolRequest {
@@ -79,24 +80,27 @@ export interface RecipeIngredientLink {
   recipeId?: string;
   ingredientId: string;
   ingredientName: string;
-  rawName?: string;
+  ingredientStatus?: CatalogStatus;
   quantity: number;
-  unit: string;
+  /** `null` when the row has no unit. */
+  unitId: string | null;
+  unitName?: string | null;
   note?: string;
 }
 
 /** `ApiRecipe.ingredients[]` — BE `RecipeIngredientItemResponse`. `id` is the `RecipeIngredient` row id
  * (send it as `recipeIngredientId` to the standalone step endpoints — Luồng A); `ingredientId` is the
- * catalog id (send it as `ingredientId` in `POST`/`PUT /recipes` — Luồng B). The display name is
- * `ingredientName` (catalog name, or `rawName` when the row has no catalog entry). */
+ * catalog id (send it as `ingredientId` in `POST`/`PUT /recipes` — Luồng B). Every row points at a catalog
+ * entry; `ingredientStatus = AI_GENERATED` means that entry is not approved yet. */
 export interface RecipeIngredientItem {
   id: string;
-  /** `null` for an unmatched row (no catalog entry, e.g. from video extraction — create/update can no longer send one); name is then `rawName`. */
-  ingredientId: string | null;
-  ingredientName?: string;
-  rawName?: string;
+  ingredientId: string;
+  ingredientName: string;
+  ingredientStatus?: CatalogStatus;
   note?: string;
-  unit: string;
+  /** Unit from `/api/v1/units`; `null` when the row has no unit. */
+  unitId: string | null;
+  unitName?: string | null;
   quantity: number;
 }
 
@@ -104,10 +108,10 @@ export interface RecipeIngredientItem {
  * `toolId` = catalog id (→ `toolId` in `POST`/`PUT /recipes`, Luồng B). Display name is `toolName`. */
 export interface RecipeToolItem {
   id: string;
-  /** `null` for an unmatched row (see `RecipeIngredientItem.ingredientId`). */
-  toolId: string | null;
-  toolName?: string;
-  rawName?: string;
+  toolId: string;
+  toolName: string;
+  /** `AI_GENERATED` = catalog entry not approved yet (see `RecipeIngredientItem.ingredientStatus`). */
+  toolStatus?: CatalogStatus;
   note?: string;
   quantity: number;
 }
@@ -116,6 +120,8 @@ export interface RecipeIngredientLinkRequest {
   recipeId: string;
   ingredientId: string;
   quantity: number;
+  /** PUBLISHED unit from `/api/v1/units`; omit for no unit. */
+  unitId?: string | null;
   note?: string;
 }
 
@@ -126,7 +132,7 @@ export interface RecipeToolLink {
   recipeId?: string;
   toolId: string;
   toolName: string;
-  rawName?: string;
+  toolStatus?: CatalogStatus;
   quantity: number;
   note?: string;
 }
@@ -141,31 +147,30 @@ export interface RecipeToolLinkRequest {
 /** step↔ingredient link — `RecipeStepIngredientController` (`/api/v1/recipe-step-ingredients`, BE
  * `RecipeStepIngredientResponse`) and `ApiRecipeStep.ingredients[]` (BE `RecipeStepIngredientItemResponse`,
  * which omits `recipeStepId`). `id` is this STEP-link row's own id; `recipeIngredientId` is the FK back to
- * `ApiRecipe.ingredients[].id` (recipe-level row) — do not confuse the two. `rawName` is the ingredient name
- * as typed on the step (may differ from the catalog `ingredientName`). */
+ * `ApiRecipe.ingredients[].id` (recipe-level row) — do not confuse the two. The unit is the recipe row's. */
 export interface RecipeStepIngredientLink {
   id: string;
   recipeStepId?: string;
   recipeIngredientId: string;
-  ingredientId: string | null;
-  ingredientName?: string;
-  rawName?: string;
+  ingredientId: string;
+  ingredientName: string;
+  ingredientStatus?: CatalogStatus;
   quantity: number;
-  unit: string;
+  unitId: string | null;
+  unitName?: string | null;
   note?: string;
 }
 
 /** step↔tool link — `RecipeStepToolController` (`/api/v1/recipe-step-tools`) and `ApiRecipeStep.tools[]`
  * (BE `RecipeStepToolItemResponse`, no `recipeStepId`). `id` is this STEP-link row's own id; `recipeToolId`
- * is the FK back to `ApiRecipe.tools[].id` — do not confuse the two. `rawName` is the tool name as typed on
- * the step (may differ from the catalog `toolName`). */
+ * is the FK back to `ApiRecipe.tools[].id` — do not confuse the two. */
 export interface RecipeStepToolLink {
   id: string;
   recipeStepId?: string;
   recipeToolId: string;
-  toolId: string | null;
-  toolName?: string;
-  rawName?: string;
+  toolId: string;
+  toolName: string;
+  toolStatus?: CatalogStatus;
   quantity: number;
   note?: string;
 }
@@ -173,22 +178,21 @@ export interface RecipeStepToolLink {
 /** [Luồng B] embedded in `RecipeRequest.ingredients` / `RecipeRequest.steps[].ingredients` — references the flat
  * ingredient catalog by id. Nested recipe-steps keep this shape (not `StepIngredientEmbeddedRequest`)
  * because at that point the recipe (and its `recipe-ingredients` rows) don't exist yet.
- * BE: `unit`/`note` only apply on recipe-level rows and are ignored on step rows. */
+ * BE: `unitId`/`note` only apply on recipe-level rows and are ignored on step rows. */
 export interface IngredientEmbeddedRequest {
-  /** Required — every row must be picked from the catalog (no unmatched rows on create/update). On a step
-   * row it points back at the recipe row with the same `ingredientId`. */
+  /** Required — a PUBLISHED catalog ingredient (400 `NOT_PUBLISHED` otherwise). On a step row it points back
+   * at the recipe row with the same `ingredientId`. */
   ingredientId: string;
   quantity: number;
-  /** Required (max 255) on recipe-level rows; ignored on step rows. */
-  unit?: string;
+  /** Optional PUBLISHED unit from `/api/v1/units` (recipe-level rows only); omit/`null` for no unit. */
+  unitId?: string | null;
   note?: string;
-  aliases?: SaveIngredientAliasRequest[];
 }
 
 /** [Luồng B] embedded in `RecipeRequest.tools` / `RecipeRequest.steps[].tools` — references the flat tool catalog
  * by id. See `IngredientEmbeddedRequest` for why nested steps don't use `StepToolEmbeddedRequest`. */
 export interface ToolEmbeddedRequest {
-  /** Required — same rule as `IngredientEmbeddedRequest.ingredientId`. */
+  /** Required — a PUBLISHED catalog tool, same rule as `IngredientEmbeddedRequest.ingredientId`. */
   toolId: string;
   quantity: number;
   note?: string;
@@ -307,6 +311,12 @@ export interface ApiRecipe {
   steps: ApiRecipeStep[];
 }
 
+/** `GET /api/v1/recipes/search` row — BE `RecipeSummaryResponse`: the recipe without its tools, ingredients
+ * and steps (`stepCount` instead). Use `GET /recipes/{id}` for those. */
+export type ApiRecipeSummary = Omit<ApiRecipe, "tools" | "ingredients" | "steps"> & {
+  stepCount: number;
+};
+
 /** [Luồng B] `POST`/`PUT /api/v1/recipes`. `prepTimeMinutes`/`cookTimeMinutes` (≥ 0) and `servings` (≥ 1)
  * are optional since the post-7195e4f BE. */
 export interface RecipeRequest {
@@ -325,11 +335,13 @@ export interface RecipeRequest {
   steps: RecipeStepEmbeddedRequest[];
 }
 
-/** One row-level validation failure from `POST /api/v1/recipes/import` (either `dryRun`). */
+/** One row-level validation failure from `POST /api/v1/recipes/import` (either `dryRun`). File-level errors
+ * (wrong extension, too many sheets…) have `sheetName`, `rowNumber` and `column` all `null`.
+ * `rowNumber` is the 1-based Excel row; `column` is the Excel column letter (A…L). */
 export interface RecipeImportRowError {
-  sheetName: string;
-  rowNumber: number;
-  column: string;
+  sheetName: string | null;
+  rowNumber: number | null;
+  column: string | null;
   message: string;
 }
 
@@ -354,6 +366,8 @@ export interface ApiUserSummary {
   fullName?: string;
 }
 
+/** BE `RecipeCommentResponse`. `createdAt`/`updatedAt` are ISO instants (with `Z`). A deleted comment that
+ * still has replies keeps being returned, with `deleted = true` and `content` = "Bình luận đã bị xóa". */
 export interface ApiRecipeComment {
   id: string;
   recipeId: string;
@@ -361,14 +375,25 @@ export interface ApiRecipeComment {
   user?: ApiUserSummary;
   content: string;
   parentId?: string;
+  deleted: boolean;
+  replyCount: number;
   createdAt: string;
   updatedAt: string;
 }
 
+/** Max length of a comment's `content` (BE `@Size(max = 255)`, also `@NotBlank`). */
+export const COMMENT_MAX_LENGTH = 255;
+
+/** `POST /api/v1/recipe-comments`. A reply's parent must be on the same recipe and not deleted. */
 export interface RecipeCommentRequest {
   recipeId: string;
   content: string;
   parentId?: string;
+}
+
+/** `PUT /api/v1/recipe-comments/{id}` — only the content can change (owner or ADMIN only). */
+export interface RecipeCommentUpdateRequest {
+  content: string;
 }
 
 export interface ApiRecipeRating {
@@ -430,4 +455,43 @@ export interface IngredientAlias {
 export interface SaveIngredientAliasRequest {
   alias: string;
   languageCode?: string;
+}
+
+// ─── Measurement units ───
+// `/api/v1/units` (`MeasurementUnitController`) — recipe ingredient rows reference a unit by `unitId`.
+
+/** BE `MeasurementUnitAliasResponse`. */
+export interface MeasurementUnitAlias {
+  id: string;
+  unitId: string;
+  alias: string;
+  normalizedAlias: string;
+  createdAt?: string;
+}
+
+/** BE `MeasurementUnitResponse`. `aliases` only on single-item responses. */
+export interface MeasurementUnit {
+  id: string;
+  name: string;
+  status: CatalogStatus;
+  /** Recipe ingredient rows using it — the BE refuses to delete it while > 0 (409 `UNIT_IN_USE`). */
+  usageCount?: number;
+  aliases?: MeasurementUnitAlias[];
+}
+
+/** BE `SaveMeasurementUnitAliasRequest` — `alias` max 50 chars. */
+export interface SaveMeasurementUnitAliasRequest {
+  alias: string;
+}
+
+/** `POST`/`PUT /api/v1/units` — `name` max 50 chars (400 `INVALID_UNIT_NAME`). */
+export interface MeasurementUnitRequest {
+  name: string;
+  /** Create only (max 20) — edit aliases via `/units/{id}/aliases`. */
+  aliases?: SaveMeasurementUnitAliasRequest[];
+}
+
+/** BE `ApproveCatalogItemRequest` (`PATCH .../{id}/approve`) — omit `name` to keep the AI-generated name. */
+export interface ApproveCatalogItemRequest {
+  name?: string;
 }

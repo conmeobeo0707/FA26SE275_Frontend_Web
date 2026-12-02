@@ -3,15 +3,8 @@ import { Plus, Search } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
@@ -217,7 +210,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Quản lý nhà cung cấp</h1>
+      <PageHeader title="Quản lý nhà cung cấp" />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -361,23 +354,18 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa nhà cung cấp “{deleteTarget?.supplierName}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Thao tác này không thể hoàn tác. Nhà cung cấp đã có phiếu nhập sẽ không xóa được.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Đóng</AlertDialogCancel>
-            <Button variant="destructive" disabled={isDeleting} onClick={handleDelete}>
-              Xóa
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Xóa nhà cung cấp “${deleteTarget?.supplierName ?? ""}”?`}
+        description="Thao tác này không thể hoàn tác. Nhà cung cấp đã có phiếu nhập sẽ không xóa được."
+        confirmLabel="Xóa"
+        cancelLabel="Đóng"
+        destructive
+        isLoading={isDeleting}
+        error={deleteError}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   )
 }

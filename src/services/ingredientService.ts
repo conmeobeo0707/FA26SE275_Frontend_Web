@@ -1,4 +1,6 @@
 import type {
+  ApproveCatalogItemRequest,
+  CatalogStatus,
   ApiEnvelope,
   ApiPageResponse,
   Ingredient,
@@ -17,9 +19,10 @@ import { toPageParams } from "./pageParams";
  */
 export const ingredientService = {
   /** `search` matches the ingredient `name` only (BE `findByNameContainingIgnoreCase`), not aliases. Default sort `name,asc`. */
-  async list(search?: string, params?: PageParams): Promise<ApiPageResponse<Ingredient>> {
+  async list(search?: string, params?: PageParams & { status?: CatalogStatus }): Promise<ApiPageResponse<Ingredient>> {
+    const { status, ...page } = params ?? {};
     const res = await api.get<ApiEnvelope<ApiPageResponse<Ingredient>>>("/api/v1/ingredients", {
-      params: { search, ...toPageParams(params) },
+      params: { search, status, ...toPageParams(page) },
     });
     return res.data.data;
   },
@@ -42,12 +45,18 @@ export const ingredientService = {
     return res.data.data;
   },
 
-  /** HARD delete (no soft-delete / in-use check on the BE). */
+  /** AI_GENERATED → PUBLISHED, optionally renaming it. */
+  async approve(ingredientId: string, payload?: ApproveCatalogItemRequest): Promise<Ingredient> {
+    const res = await api.patch<ApiEnvelope<Ingredient>>(`/api/v1/ingredients/${ingredientId}/approve`, payload ?? {});
+    return res.data.data;
+  },
+
+  /** HARD delete — 409 `INGREDIENT_IN_USE` while a recipe row uses it. */
   async remove(ingredientId: string): Promise<void> {
     await api.delete(`/api/v1/ingredients/${ingredientId}`);
   },
 
-  // ─── aliases — BE security currently allows these for role STAFF only (see BE_REQUESTS.md) ───
+  // ─── aliases — writes are ADMIN / MANAGER / BAKER_STAFF ───
 
   async listAliases(ingredientId: string): Promise<IngredientAlias[]> {
     const res = await api.get<ApiEnvelope<IngredientAlias[]>>(`/api/v1/ingredients/${ingredientId}/aliases`);

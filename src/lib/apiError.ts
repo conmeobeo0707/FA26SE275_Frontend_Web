@@ -73,6 +73,7 @@ const NAME_ERRORS: Record<string, string> = {
   TOOL_NAME_ALREADY_EXISTS: "Tên dụng cụ này đã tồn tại.",
   CATEGORY_NAME_ALREADY_EXISTS: "Tên danh mục này đã tồn tại.",
   NAME_ALREADY_IN_USE: "Tên này đã được sử dụng.",
+  INVALID_UNIT_NAME: "Tên đơn vị không hợp lệ hoặc đang để trống.",
 };
 
 /** Plain code → Vietnamese message. */
@@ -81,7 +82,7 @@ const STATIC_ERRORS: Record<string, string> = {
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
   RECIPE_ACCESS_DENIED: "Bạn không có quyền chỉnh sửa hoặc xóa công thức này.",
   PERSONAL_STATUS_LOCKED: "Chỉ chủ sở hữu mới đặt được trạng thái Cá nhân.",
-  RECIPE_ALREADY_HIDDEN: "Công thức này đã bị ẩn.",
+  INVALID_RECIPE_STATUS: "Chỉ đổi được trạng thái công thức sang Đã đăng, Ẩn hoặc Nháp.",
   RECIPE_STEP_NOT_FOUND: "Không tìm thấy bước này.",
   RECIPE_STEP_INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu của bước này.",
   RECIPE_STEP_TOOL_NOT_FOUND: "Không tìm thấy dụng cụ của bước này.",
@@ -91,11 +92,42 @@ const STATIC_ERRORS: Record<string, string> = {
   CATEGORY_NOT_FOUND: "Không tìm thấy danh mục.",
   INGREDIENT_NOT_FOUND: "Không tìm thấy nguyên liệu trong danh mục — hãy chọn lại.",
   ALIAS_NOT_FOUND: "Không tìm thấy tên gọi khác này.",
-  ALIAS_ALREADY_EXISTS: "Tên gọi khác này đã có cho nguyên liệu.",
+  ALIAS_ALREADY_EXISTS: "Tên gọi khác này đã tồn tại.",
   DUPLICATE_NAMES_IN_REQUEST: "Có tên bị lặp trong danh sách vừa nhập.",
   USER_NOT_FOUND: "Không tìm thấy người dùng.",
-  INVALID_REQUEST: "Dữ liệu không hợp lệ — kiểm tra lại đơn vị của từng nguyên liệu.",
+  INVALID_REQUEST: "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.",
+  // Catalog status (PUBLISHED / AI_GENERATED) and catalog deletes
+  NOT_PUBLISHED: "Có nguyên liệu, dụng cụ hoặc đơn vị chưa được duyệt trong danh mục — hãy chọn mục đã duyệt.",
+  STATUS_FORBIDDEN: "Bạn không có quyền xem các mục chưa được duyệt.",
+  ALREADY_PUBLISHED: "Mục này đã được duyệt rồi.",
+  INGREDIENT_IN_USE: "Nguyên liệu đang được dùng trong công thức nên không thể xóa.",
+  TOOL_IN_USE: "Dụng cụ đang được dùng trong công thức nên không thể xóa.",
+  // Measurement units
+  UNIT_NOT_FOUND: "Không tìm thấy đơn vị — hãy chọn lại.",
+  UNIT_IN_USE: "Đơn vị đang được dùng trong công thức nên không thể xóa.",
+  // Comments
+  COMMENT_NOT_FOUND: "Không tìm thấy bình luận.",
+  PARENT_COMMENT_NOT_FOUND: "Bình luận gốc không còn tồn tại.",
+  COMMENT_ACCESS_DENIED: "Bạn chỉ có thể sửa hoặc xóa bình luận của chính mình.",
+  COMMENT_ALREADY_DELETED: "Bình luận này đã bị xóa.",
+  PARENT_RECIPE_MISMATCH: "Bình luận gốc không thuộc công thức này.",
+  // Vouchers — applying one to an order (BE `VoucherErrorCode`)
+  VOUCHER_NOT_FOUND: "Mã voucher không tồn tại.",
+  VOUCHER_NOT_ACTIVE: "Voucher đang tạm tắt.",
+  VOUCHER_NOT_STARTED: "Voucher chưa đến ngày áp dụng.",
+  VOUCHER_EXPIRED: "Voucher đã hết hạn.",
+  VOUCHER_OUT_OF_STOCK: "Voucher đã hết lượt sử dụng.",
+  VOUCHER_MIN_ORDER_NOT_MET: "Đơn hàng chưa đạt giá trị tối thiểu để dùng voucher này.",
+  VOUCHER_USAGE_LIMIT_REACHED: "Khách hàng đã dùng hết số lần cho phép của voucher này.",
+  // Vouchers — manager CRUD
+  VOUCHER_CODE_EXISTED: "Mã voucher đã tồn tại.",
+  VOUCHER_INVALID_DATE_RANGE: "Ngày kết thúc phải sau ngày bắt đầu.",
+  VOUCHER_INVALID_DISCOUNT_VALUE: "Giá trị giảm không hợp lệ.",
+  VOUCHER_ALREADY_USED_BY_USAGE: "Voucher đã có lượt sử dụng nên không thể đổi trường này.",
+  VOUCHER_QUANTITY_BELOW_USED: "Tổng số lượng không được nhỏ hơn số lượt đã dùng.",
 };
+
+const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };
 
 /** Codes whose message depends on `data` (ids, step number, quantities). */
 const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorContext) => string> = {
@@ -111,6 +143,13 @@ const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorCont
   RECIPE_ITEM_USED_BY_STEPS: (d, c) => `${errorSubject(d, c)}Mục này vẫn đang được dùng ở các bước, hãy gỡ khỏi bước trước.`,
   RECIPE_QUANTITY_BELOW_STEP_USAGE: (d, c) =>
     `${errorSubject(d, c)}Số lượng của công thức (${d.recipeQuantity}) nhỏ hơn số lượng đã dùng ở các bước (${d.used ?? d.maxUsed}).`,
+  // data: { field: "prepTimeMinutes" | "cookTimeMinutes", stepType, recipeMinutes, stepsTotalMinutes, stepNumbers }
+  STEP_DURATION_MISMATCH: (d) => {
+    const timeLabel = d.field === "cookTimeMinutes" ? "Thời gian nấu" : "Thời gian chuẩn bị";
+    const stepType = typeof d.stepType === "string" ? STEP_TYPE_LABEL[d.stepType] ?? d.stepType : "";
+    const steps = Array.isArray(d.stepNumbers) && d.stepNumbers.length ? ` (bước ${d.stepNumbers.join(", ")})` : "";
+    return `Tổng thời gian các bước ${stepType}${steps} là ${d.stepsTotalMinutes} phút, phải bằng ${timeLabel.toLowerCase()} của công thức (${d.recipeMinutes} phút).`;
+  },
 };
 
 /** Vietnamese message for an error that carries a known BE `code`, or `undefined`. */
@@ -157,9 +196,8 @@ function isRowErrorArray(value: unknown): value is RecipeImportRowError[] {
 }
 
 /**
- * Row-level validation errors from a failed `POST /api/v1/recipes/import` (400). The exact field the
- * backend puts the `RecipeImportRowError[]` list on isn't settled yet (see the BE questions raised for
- * this feature), so this checks the likely spots (`data`, `errors`) before giving up.
+ * Row-level validation errors from a failed `POST /api/v1/recipes/import` (400). BE puts the
+ * `RecipeImportRowError[]` list on `data`; `errors` is kept as a defensive fallback.
  */
 export function getRecipeImportRowErrors(error: unknown): RecipeImportRowError[] | undefined {
   if (!axios.isAxiosError<{ data?: unknown; errors?: unknown }>(error)) return undefined;

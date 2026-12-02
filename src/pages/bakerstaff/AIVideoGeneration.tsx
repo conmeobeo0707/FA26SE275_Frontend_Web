@@ -11,7 +11,7 @@ import { recipeApiService } from "@/services/recipeApiService";
 import { recipeVideoService } from "@/services/recipeVideoService";
 import { fetchAllPages } from "@/services/pageParams";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { NotificationRefType, type ApiRecipe } from "@/types";
+import { NotificationRefType, type ApiRecipeSummary } from "@/types";
 
 type VideoStatus = "not_generated" | "processing" | "ready" | "timed_out";
 
@@ -74,7 +74,7 @@ function writeStoredProcessing(map: Record<string, StoredProcessing>) {
 
 export default function AIVideoGeneration() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
   // Restored synchronously from storage (not in an effect) so the first render already knows what is
   // in flight — otherwise the "sync to localStorage" effect below wipes the stored map on mount, and a
   // StrictMode remount (or any second pass) finds nothing to resume: the row would show "processing"
@@ -137,7 +137,7 @@ export default function AIVideoGeneration() {
     return () => clearInterval(tick);
   }, [processingSince]);
 
-  function statusFor(recipe: ApiRecipe): VideoStatus {
+  function statusFor(recipe: ApiRecipeSummary): VideoStatus {
     if (processingSince[recipe.id]) return "processing";
     if (timedOutIds.has(recipe.id)) return "timed_out";
     return recipe.videoUrl ? "ready" : "not_generated";
@@ -165,7 +165,7 @@ export default function AIVideoGeneration() {
       }
       try {
         const updated = await recipeApiService.get(recipeId);
-        setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? updated : recipe)));
+        setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? { ...recipe, videoId: updated.videoId, videoUrl: updated.videoUrl } : recipe)));
         if (updated.videoUrl && updated.videoUrl !== (baselineUrls.current[recipeId] ?? null)) stopPolling(recipeId);
       } catch {
         // transient fetch error — keep polling until the timeout
@@ -192,7 +192,7 @@ export default function AIVideoGeneration() {
       recipeApiService
         .get(recipeId)
         .then((updated) => {
-          setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? updated : recipe)));
+          setRecipes((current) => current.map((recipe) => (recipe.id === recipeId ? { ...recipe, videoId: updated.videoId, videoUrl: updated.videoUrl } : recipe)));
           stopPolling(recipeId);
           if (!updated.videoUrl || updated.videoUrl === baseline) {
             setError("Tạo video AI thất bại. Vui lòng thử lại.");
@@ -283,7 +283,7 @@ export default function AIVideoGeneration() {
                 return (
                   <TableRow key={recipe.id}>
                     <TableCell className="font-medium">{recipe.title}</TableCell>
-                    <TableCell className="text-muted-foreground">{recipe.steps.length} bước</TableCell>
+                    <TableCell className="text-muted-foreground">{recipe.stepCount} bước</TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <Badge variant={STATUS_VARIANT[status]} className="w-fit capitalize">

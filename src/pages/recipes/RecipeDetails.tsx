@@ -187,7 +187,7 @@ export default function RecipeDetails() {
               <ul className="grid list-disc gap-1.5 pl-4 text-sm sm:grid-cols-2">
                 {recipe.ingredients.map((ingredient) => (
                   <li key={ingredient.id}>
-                    {ingredient.quantity} {ingredient.unit} {ingredient.ingredientName || ingredient.rawName}
+                    {ingredient.quantity} {ingredient.unitName} {ingredient.ingredientName}
                     {ingredient.note && <span className="text-muted-foreground"> ({ingredient.note})</span>}
                   </li>
                 ))}
@@ -209,7 +209,7 @@ export default function RecipeDetails() {
                   <p className="text-xs font-medium text-muted-foreground">
                     {comment.user?.fullName ?? `Người dùng ${comment.userId}`}
                   </p>
-                  <p className="text-sm">{comment.content}</p>
+                  <p className={comment.deleted ? "text-sm italic text-muted-foreground" : "text-sm"}>{comment.content}</p>
                 </div>
               </CardContent>
             </Card>

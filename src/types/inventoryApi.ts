@@ -178,6 +178,8 @@ export interface ApiStockOutNote {
 }
 
 export interface ApiStockOutItem {
+  /** Set when this item was generated from a stocktake's damaged quantity. */
+  stocktakeItemId: string | null;
   itemId: string;
   noteId: string;
   productId: string;
@@ -227,6 +229,10 @@ export interface ApiStocktakeNote {
   handleBy: string | null;
   createdBy: string | null;
   status: ApiStocktakeStatus;
+  countsSubmittedAt: string | null;
+  reviewRequired: boolean | null;
+  /** User id of the MANAGER who approved/returned the counts. */
+  reviewedBy: string | null;
   reviewedAt: string | null;
   reviewReturnReason: string | null;
   updatedAt: string;

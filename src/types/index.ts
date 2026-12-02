@@ -15,6 +15,7 @@ export * from "./hobby";
 export * from "./customerProfile";
 export * from "./adminAccount";
 export * from "./adminCustomer";
+export * from "./adminDashboard";
 export * from "./expenseApi";
 export * from "./notificationApi";
 export * from "./wallet";
@@ -31,6 +32,8 @@ export * from "./addressApi";
 export * from "./quoteApi";
 export * from "./recommendationApi";
 export * from "./financialReportApi";
+export * from "./voucherApi";
+export * from "./loyaltyApi";
 
 export interface NavigationItem {
   label: string;

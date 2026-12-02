@@ -1,14 +1,14 @@
-import type { ApiEnvelope, ApiPageResponse, ApiRecipe, PageParams, RecipeRequest, RecipeSearchParams } from "@/types";
+import type { ApiEnvelope, ApiPageResponse, ApiRecipe, ApiRecipeStatus, ApiRecipeSummary, PageParams, RecipeRequest, RecipeSearchParams } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
-// `GET /recipes/{id}` increments `viewCount` on every call. Concurrent calls for the same id (React
-// StrictMode's double effect in dev, two components mounting together) share one request instead of
-// counting several views.
+// `GET /recipes/{id}` increments `viewCount` when the caller is a CUSTOMER (staff and guests don't count).
+// Concurrent calls for the same id (React StrictMode's double effect in dev, two components mounting
+// together) still share one request.
 const inFlightGets = new Map<string, Promise<ApiRecipe>>();
 
 export const recipeApiService = {
-  /** Increments the recipe's `viewCount` — don't call it just to refresh; use the `create`/`update` result. */
+  /** Full recipe. Prefer the `create`/`update`/`updateStatus` result over refetching. */
   get(recipeId: string): Promise<ApiRecipe> {
     const pending = inFlightGets.get(recipeId);
     if (pending) return pending;
@@ -30,14 +30,29 @@ export const recipeApiService = {
     return res.data.data;
   },
 
-  /** Soft delete — the BE sets `recipeStatus = HIDDEN` (409 `RECIPE_ALREADY_HIDDEN` if it already is). */
-  async remove(recipeId: string): Promise<void> {
-    await api.delete(`/api/v1/recipes/${recipeId}`);
+  /**
+   * `PATCH /recipes/{id}/status` — ADMIN/MANAGER/BAKER_STAFF. Only PUBLISHED/HIDDEN/DRAFT (PERSONAL → 400
+   * `INVALID_RECIPE_STATUS`); a PERSONAL recipe can't be changed (403 `RECIPE_ACCESS_DENIED`). Setting
+   * PUBLISHED stamps `publishedAt`; the same status is a no-op. Returns the full recipe.
+   */
+  async updateStatus(recipeId: string, status: ApiRecipeStatus): Promise<ApiRecipe> {
+    const res = await api.patch<ApiEnvelope<ApiRecipe>>(`/api/v1/recipes/${recipeId}/status`, { status });
+    return res.data.data;
   },
 
-  async search(params?: RecipeSearchParams & PageParams): Promise<ApiPageResponse<ApiRecipe>> {
+  /**
+   * `DELETE /recipes/{id}/permanent` — irreversible: removes the recipe with its steps, ingredients, tools,
+   * images/videos, comments, ratings, bookmarks and interactions. ADMIN/MANAGER/BAKER_STAFF can delete any
+   * recipe. (There is no soft delete — hiding is `updateStatus(id, HIDDEN)`.)
+   */
+  async removePermanently(recipeId: string): Promise<void> {
+    await api.delete(`/api/v1/recipes/${recipeId}/permanent`);
+  },
+
+  /** Rows are summaries (no tools/ingredients/steps, `stepCount` instead) — `get(id)` for the full recipe. */
+  async search(params?: RecipeSearchParams & PageParams): Promise<ApiPageResponse<ApiRecipeSummary>> {
     const { page, size, sort, ...rest } = params ?? {};
-    const res = await api.get<ApiEnvelope<ApiPageResponse<ApiRecipe>>>("/api/v1/recipes/search", {
+    const res = await api.get<ApiEnvelope<ApiPageResponse<ApiRecipeSummary>>>("/api/v1/recipes/search", {
       params: { ...rest, ...toPageParams({ page, size, sort }) },
     });
     return res.data.data;

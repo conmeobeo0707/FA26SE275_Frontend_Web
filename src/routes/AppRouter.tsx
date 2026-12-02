@@ -27,21 +27,20 @@ import EditProfile from "@/pages/profile/EditProfile";
 
 import Recipes from "@/pages/recipes/Recipes";
 import RecipeDetails from "@/pages/recipes/RecipeDetails";
-import Reports from "@/pages/reports/Reports";
 import Support from "@/pages/support/Support";
 
 import UserManagement from "@/pages/admin/UserManagementPage";
 import StaffManagement from "@/pages/admin/StaffManagementPage";
-import ReportsManagement from "@/pages/admin/ReportsManagement";
-import AIModerationLogs from "@/pages/admin/AIModerationLogs";
 import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
 import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
+import HobbyManagement from "@/pages/admin/HobbyManagementPage";
 
 import ProductManagement from "@/pages/manager/ProductManagementPage";
 import ProductCreatePage from "@/pages/manager/ProductCreatePage";
 import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
 import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
-import ExpenseVouchers from "@/pages/manager/ExpenseVoucherPage";
+import ManagerVoucherManagement from "@/pages/manager/VoucherManagementPage";
+import ExpenseVouchers from "@/pages/expenseVouchers/ExpenseVoucherPage";
 import CashFlow from "@/pages/manager/CashFlowPage";
 import SupplierDebt from "@/pages/manager/SupplierDebt";
 import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
@@ -52,9 +51,9 @@ import FinancialReportPage from "@/pages/manager/FinancialReportPage";
 import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
 import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
 import ReceiptVouchers from "@/pages/receiptVouchers/ReceiptVoucherPage";
-import PurchaseReceipt from "@/pages/staff/PurchaseReceiptPage";
+import PurchaseReceipt from "@/pages/purchaseReceipts/PurchaseReceiptPage";
 import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
-import InventoryCheck from "@/pages/staff/InventoryCheckPage";
+import InventoryCheck from "@/pages/inventoryChecks/InventoryCheckPage";
 import BatchManagement from "@/pages/staff/BatchManagementPage";
 import StaffInventoryManagement from "@/pages/staff/StaffInventoryPage";
 import StaffDamagedGoods from "@/pages/staff/StaffDamagedGoodsPage";
@@ -115,7 +114,6 @@ export function AppRouter() {
           <Route path={ROUTES.settings} element={<Settings />} />
           <Route path={ROUTES.notifications} element={<Notifications />} />
 
-          <Route path={ROUTES.reports} element={<Reports />} />
           <Route path={ROUTES.support} element={<Support />} />
 
           {/* Admin only */}
@@ -123,10 +121,9 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
             <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
-            <Route path={ROUTES.ADMIN.reports} element={<ReportsManagement />} />
-            <Route path={ROUTES.ADMIN.moderation} element={<AIModerationLogs />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
             <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
+            <Route path={ROUTES.ADMIN.hobbies} element={<HobbyManagement />} />
           </Route>
 
           {/* Manager only */}
@@ -137,6 +134,7 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.productEditPattern} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
             <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
+            <Route path={ROUTES.MANAGER.vouchers} element={<ManagerVoucherManagement />} />
             <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
             <Route path={ROUTES.MANAGER.cashFlow} element={<CashFlow />} />
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />

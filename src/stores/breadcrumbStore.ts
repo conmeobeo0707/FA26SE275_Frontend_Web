@@ -4,7 +4,7 @@ import { create } from "zustand";
 /**
  * Dynamic breadcrumb labels keyed by full path (e.g. `/bakerstaff/recipes/<id>` → the recipe title), for
  * crumbs the URL alone can't name. Pages register a label for data they have ALREADY loaded — never fetch
- * just for a crumb (e.g. `GET /recipes/{id}` would also bump the recipe's viewCount).
+ * just for a crumb (an extra request per page view).
  */
 interface BreadcrumbState {
   labels: Record<string, string>;

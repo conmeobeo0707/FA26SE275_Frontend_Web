@@ -7,16 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
@@ -28,11 +19,10 @@ import { fetchAllPages } from "@/services/pageParams"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
-import { formatDateTime } from "@/lib/format"
+import { formatInstant } from "@/lib/format"
 import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
-import { hasUnmatchedItems, recipeToRequest } from "@/lib/recipeRequest"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { ApiRecipeStatus, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
+import { ApiRecipeStatus, COMMENT_MAX_LENGTH, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
 // numbers. recipeRatingService only exposes raw per-user scores, so every rating is still fetched
@@ -98,24 +88,15 @@ export default function RecipeDetailPage() {
         if (cancelled) return
         setRecipe(found)
 
-        const [allComments, allRatings, category] = await Promise.all([
-          fetchAllPages((params) => recipeCommentService.listByRecipe(id, undefined, params)),
+        const [threads, allRatings, category] = await Promise.all([
+          recipeCommentService.listThreadsByRecipe(id),
           fetchAllPages((params) => recipeRatingService.listByRecipe(id, undefined, params)),
           found.categoryId ? recipeCategoryService.get(found.categoryId).catch(() => null) : null,
         ])
         if (cancelled) return
 
-        const topLevel: ApiRecipeComment[] = []
-        const replies: Record<string, ApiRecipeComment[]> = {}
-        for (const comment of allComments) {
-          if (comment.parentId) (replies[comment.parentId] ??= []).push(comment)
-          else topLevel.push(comment)
-        }
-        for (const parentId in replies) {
-          replies[parentId].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-        }
-        setTopComments(topLevel)
-        setRepliesByParentId(replies)
+        setTopComments(threads.roots)
+        setRepliesByParentId(threads.repliesByParentId)
         setRatings(allRatings)
         setCategoryName(category?.name ?? null)
       })
@@ -138,14 +119,14 @@ export default function RecipeDetailPage() {
     try {
       const reply = await recipeCommentService.create({
         recipeId: comment.recipeId,
-        content: replyText,
+        content: replyText.trim(),
         parentId: comment.id,
       })
       setRepliesByParentId((current) => ({ ...current, [comment.id]: [...(current[comment.id] ?? []), reply] }))
       setReplyText("")
       setReplyOpenFor(null)
-    } catch {
-      setError("Không thể gửi phản hồi. Vui lòng thử lại.")
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."))
     }
   }
 
@@ -153,15 +134,9 @@ export default function RecipeDetailPage() {
     if (!recipe) return
     setError(null)
     const nextStatus = recipe.recipeStatus === ApiRecipeStatus.Published ? ApiRecipeStatus.Hidden : ApiRecipeStatus.Published
-    if (hasUnmatchedItems(recipe)) {
-      setError("Công thức còn nguyên liệu/dụng cụ chưa chọn từ danh mục — hãy sửa công thức (chọn từ danh mục) trước khi đổi trạng thái.")
-      setToggleStatusOpen(false)
-      return
-    }
     setIsUpdatingStatus(true)
     try {
-      // PUT is a full replace — `recipeToRequest` round-trips every row, unit, image and step.
-      const updated = await recipeApiService.update(recipe.id, recipeToRequest(recipe, { recipeStatus: nextStatus }))
+      const updated = await recipeApiService.updateStatus(recipe.id, nextStatus)
       setRecipe(updated)
     } catch (err) {
       setError(getRecipeErrorMessage(err, "Không thể cập nhật trạng thái công thức. Vui lòng thử lại."))
@@ -171,17 +146,17 @@ export default function RecipeDetailPage() {
     }
   }
 
-  /** Soft delete: BE sets the recipe to HIDDEN. Back to the list afterwards. */
+  /** Permanent delete (irreversible). Back to the list afterwards. */
   async function handleConfirmDelete() {
     if (!recipe) return
     setError(null)
     setIsUpdatingStatus(true)
     try {
-      await recipeApiService.remove(recipe.id)
+      await recipeApiService.removePermanently(recipe.id)
       navigate(ROUTES.BAKERSTAFF.recipes)
     } catch (err) {
-      // Already HIDDEN = already deleted.
-      if (getApiErrorCode(err) === "RECIPE_ALREADY_HIDDEN") {
+      // Already gone (e.g. deleted in another tab) — same outcome.
+      if (getApiErrorCode(err) === "RECIPE_NOT_FOUND") {
         navigate(ROUTES.BAKERSTAFF.recipes)
         return
       }
@@ -312,17 +287,15 @@ export default function RecipeDetailPage() {
           <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
             {status === "published" ? "Ẩn" : "Đăng"}
           </Button>
-          {status !== "hidden" && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              disabled={isUpdatingStatus}
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" /> Xóa
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-destructive hover:text-destructive"
+            disabled={isUpdatingStatus}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 className="size-4" /> Xóa vĩnh viễn
+          </Button>
         </div>
       </div>
 
@@ -382,7 +355,7 @@ export default function RecipeDetailPage() {
                 <ul className="flex flex-col gap-1 text-sm">
                   {recipe.ingredients.map((ing) => (
                     <li key={ing.id}>
-                      • {ing.quantity} {ing.unit} {ing.ingredientName || ing.rawName}
+                      • {ing.quantity} {ing.unitName} {ing.ingredientName}
                       {ing.note && <span className="text-muted-foreground italic"> — {ing.note}</span>}
                     </li>
                   ))}
@@ -399,7 +372,7 @@ export default function RecipeDetailPage() {
                   <ul className="flex flex-col gap-1 text-sm">
                     {recipe.tools.map((tool) => (
                       <li key={tool.id}>
-                        • {tool.toolName || tool.rawName}
+                        • {tool.toolName}
                         {tool.quantity !== undefined && tool.quantity !== 1 ? ` (x${tool.quantity})` : ""}
                         {tool.note && <span className="text-muted-foreground italic"> — {tool.note}</span>}
                       </li>
@@ -432,13 +405,13 @@ export default function RecipeDetailPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       {step.ingredients.map((link) => (
                         <Badge key={link.id} variant="outline" title={link.note}>
-                          {link.quantity} {link.unit} {link.ingredientName || link.rawName}
+                          {link.quantity} {link.unitName} {link.ingredientName}
                           {link.note ? ` — ${link.note}` : ""}
                         </Badge>
                       ))}
                       {step.tools.map((link) => (
                         <Badge key={link.id} variant="outline" title={link.note}>
-                          {link.toolName || link.rawName}
+                          {link.toolName}
                           {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
                           {link.note ? ` — ${link.note}` : ""}
                         </Badge>
@@ -466,16 +439,25 @@ export default function RecipeDetailPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <p className="font-bold">{comment.user?.fullName ?? `Người dùng ${comment.userId}`}</p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
+                      <span className="text-xs text-muted-foreground">{formatInstant(comment.createdAt)}</span>
                     </div>
-                    <p className="text-sm">{comment.content}</p>
-                    <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
-                      <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
-                    </div>
+                    <p className={comment.deleted ? "text-sm italic text-muted-foreground" : "text-sm"}>{comment.content}</p>
+                    {/* A deleted comment can't be replied to (BE: parent must not be deleted). */}
+                    {!comment.deleted && (
+                      <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                        <button onClick={() => setReplyOpenFor(replyOpenFor === comment.id ? null : comment.id)}>Trả lời</button>
+                      </div>
+                    )}
 
-                    {replyOpenFor === comment.id && (
+                    {replyOpenFor === comment.id && !comment.deleted && (
                       <div className="mt-2 flex flex-col gap-2">
-                        <Textarea rows={2} value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Viết phản hồi..." />
+                        <Textarea
+                          rows={2}
+                          maxLength={COMMENT_MAX_LENGTH}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Viết phản hồi..."
+                        />
                         <Button size="sm" className="w-fit" onClick={() => handleReply(comment)}>Gửi</Button>
                       </div>
                     )}
@@ -484,9 +466,9 @@ export default function RecipeDetailPage() {
                       <div key={reply.id} className="mt-3 ml-10">
                         <div className="flex items-center justify-between">
                           <p className="font-bold">{reply.user?.fullName ?? "Bạn"}</p>
-                          <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
+                          <span className="text-xs text-muted-foreground">{formatInstant(reply.createdAt)}</span>
                         </div>
-                        <p className="text-sm">{reply.content}</p>
+                        <p className={reply.deleted ? "text-sm italic text-muted-foreground" : "text-sm"}>{reply.content}</p>
                       </div>
                     ))}
                   </div>
@@ -535,42 +517,33 @@ export default function RecipeDetailPage() {
         </TabsContent>
       </Tabs>
 
-      <AlertDialog open={toggleStatusOpen} onOpenChange={setToggleStatusOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{nextStatus === "hidden" ? "Ẩn công thức này?" : "Đăng công thức này?"}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {nextStatus === "hidden" ? "Người dùng khác sẽ không còn thấy công thức này." : "Công thức sẽ hiển thị công khai trở lại."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction disabled={isUpdatingStatus} onClick={handleConfirmToggleStatus}>Xác nhận</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={toggleStatusOpen}
+        onOpenChange={setToggleStatusOpen}
+        title={nextStatus === "hidden" ? "Ẩn công thức này?" : "Đăng công thức này?"}
+        description={nextStatus === "hidden" ? "Người dùng khác sẽ không còn thấy công thức này." : "Công thức sẽ hiển thị công khai trở lại."}
+        confirmLabel="Xác nhận"
+        cancelLabel="Hủy"
+        isLoading={isUpdatingStatus}
+        onConfirm={() => void handleConfirmToggleStatus()}
+      />
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xóa "{recipe.title}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Công thức sẽ chuyển sang trạng thái <b>Ẩn</b> và không còn hiển thị với người dùng. Bạn vẫn xem được trong tab "Ẩn" và có
-              thể đăng lại bất cứ lúc nào.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isUpdatingStatus}
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={handleConfirmDelete}
-            >
-              Xóa
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Xóa vĩnh viễn "${recipe.title}"?`}
+        description={
+          <>
+            Công thức sẽ bị <b>xóa vĩnh viễn và không khôi phục được</b>, kèm toàn bộ bước làm, ảnh/video, bình luận, đánh giá và
+            lượt lưu. Nếu chỉ muốn tạm gỡ khỏi trang công khai, hãy dùng "Ẩn".
+          </>
+        }
+        confirmLabel="Xóa vĩnh viễn"
+        cancelLabel="Hủy"
+        destructive
+        isLoading={isUpdatingStatus}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   )
 }

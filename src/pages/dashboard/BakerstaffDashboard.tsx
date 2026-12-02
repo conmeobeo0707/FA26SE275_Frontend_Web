@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { fetchAllPages } from "@/services/pageParams";
-import type { ApiRecipe, ApiRecipeStatus } from "@/types";
+import type { ApiRecipeStatus, ApiRecipeSummary } from "@/types";
 
 const RECIPE_STATUS_LABEL: Record<ApiRecipeStatus, string> = {
   PUBLISHED: "đã xuất bản",
@@ -15,7 +15,7 @@ const RECIPE_STATUS_LABEL: Record<ApiRecipeStatus, string> = {
 
 export function BakerstaffDashboard() {
   const { user } = useAuth();
-  const [recipes, setRecipes] = useState<ApiRecipe[]>([]);
+  const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
 
   useEffect(() => {
     if (!user) return;

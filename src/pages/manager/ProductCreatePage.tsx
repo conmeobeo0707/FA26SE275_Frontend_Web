@@ -11,6 +11,7 @@ import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus } from "@/types"
 import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertRequest } from "@/types"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
@@ -18,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { ProductUnitPriceHistoryDialog } from "./ProductUnitPriceHistoryDialog"
 
 interface ProductUnitDraft {
   unitId?: string
@@ -87,6 +89,7 @@ function ProductForm({ productId }: { productId?: string }) {
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [priceHistoryUnit, setPriceHistoryUnit] = useState<{ unitId: string; unitName: string } | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -345,7 +348,7 @@ function ProductForm({ productId }: { productId?: string }) {
   if (productLoadError) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Cập nhật sản phẩm</h1>
+        <PageHeader title="Cập nhật sản phẩm" />
         <p role="alert" className="text-sm text-destructive">{productLoadError}</p>
         <Button variant="outline" asChild>
           <Link to={ROUTES.MANAGER.products}><ArrowLeft className="mr-2 size-4" />Quay lại danh sách</Link>
@@ -360,15 +363,15 @@ function ProductForm({ productId }: { productId?: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{isEditMode ? "Cập nhật sản phẩm" : "Tạo sản phẩm"}</h1>
-          <p className="text-sm text-muted-foreground">{isEditMode ? "Chỉnh sửa thông tin, ảnh và đơn vị bán của sản phẩm." : "Nhập thông tin theo cấu hình sản phẩm và đơn vị bán."}</p>
-        </div>
-        <Button variant="outline" asChild>
-          <Link to={ROUTES.MANAGER.products}><ArrowLeft className="mr-2 size-4" />Quay lại danh sách</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={isEditMode ? "Cập nhật sản phẩm" : "Tạo sản phẩm"}
+        description={isEditMode ? "Chỉnh sửa thông tin, ảnh và đơn vị bán của sản phẩm." : "Nhập thông tin theo cấu hình sản phẩm và đơn vị bán."}
+        actions={
+          <Button variant="outline" asChild>
+            <Link to={ROUTES.MANAGER.products}><ArrowLeft className="mr-2 size-4" />Quay lại danh sách</Link>
+          </Button>
+        }
+      />
 
       <form onSubmit={handleCreateProduct}>
         <Card>
@@ -575,6 +578,11 @@ function ProductForm({ productId }: { productId?: string }) {
                         ...currentForm,
                         units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sale } : currentUnit),
                       }))} /> Bán</label>
+                      {productId && unit.unitId && (
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setPriceHistoryUnit({ unitId: unit.unitId!, unitName: unit.unitName })}>
+                          Lịch sử giá
+                        </Button>
+                      )}
                       <Button type="button" size="sm" variant="ghost" disabled={form.units.length === 1} onClick={() => setForm((currentForm) => ({
                         ...currentForm,
                         units: currentForm.units.filter((_, unitIndex) => unitIndex !== index),
@@ -598,6 +606,13 @@ function ProductForm({ productId }: { productId?: string }) {
           </CardContent>
         </Card>
       </form>
+      {productId && (
+        <ProductUnitPriceHistoryDialog
+          productId={productId}
+          unit={priceHistoryUnit}
+          onOpenChange={(open) => !open && setPriceHistoryUnit(null)}
+        />
+      )}
     </div>
   )
 }

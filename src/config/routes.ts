@@ -27,7 +27,6 @@ export const ROUTES = {
   recipes: "/recipes",
   recipeDetails: (id: string) => `/recipes/${id}`,
   recipeDetailsPattern: "/recipes/:id",
-  reports: "/reports",
   support: "/support",
 
   // Admin
@@ -35,10 +34,9 @@ export const ROUTES = {
     dashboard: "/admin/dashboard",
     customers: "/admin/customers",
     staff: "/admin/staff",
-    reports: "/admin/reports",
-    moderation: "/admin/moderation",
     recommendationKnowledge: "/admin/recommendations/knowledge",
     recommendationTraining: "/admin/recommendations/train",
+    hobbies: "/admin/hobbies",
   },
 
   // Manager (was Store)
@@ -50,6 +48,7 @@ export const ROUTES = {
     productEditPattern: "/manager/products/:productId/edit",
     productCategories: "/manager/product-categories",
     orders: "/manager/orders",
+    vouchers: "/manager/vouchers",
     expenseVouchers: "/manager/expense-vouchers",
     cashFlow: "/manager/cash-flow",
     supplierDebt: "/manager/supplier-debt",

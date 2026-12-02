@@ -19,15 +19,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ROUTES } from "@/config/routes"
 import { useYearCashFlow } from "@/hooks/useYearCashFlow"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, formatVND } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
-import type { ApiOrderStatus, ApiOrderSummary } from "@/types"
+import type { ApiOrderSummary } from "@/types"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 
 // ─── INTERFACES ───
 interface TopProduct { id: string; name: string; image: string; category: string; soldQty: number; revenue: number }
 const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P"
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + " ₫"
 
 // ─── MOCK DATA ───
 const MOCK_TOP: TopProduct[] = [
@@ -41,25 +41,6 @@ const MOCK_TOP: TopProduct[] = [
 // (no sales-by-product report; `GET /api/warehouse/inventory/low-stock` exists but is outside this
 // integration's scope). They stay mock until wired.
 const MOCK_LOW_STOCK_COUNT = 5
-
-const ORDER_STATUS_BADGE_CLASS: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: STATUS_TONE_CLASS.neutral,
-  PENDING: STATUS_TONE_CLASS.warning,
-  CONFIRMED: STATUS_TONE_CLASS.info,
-  READY_TO_SHIP: STATUS_TONE_CLASS.progress,
-  SHIPPING: STATUS_TONE_CLASS.active,
-  DELIVERED: STATUS_TONE_CLASS.success,
-  CANCELLED: STATUS_TONE_CLASS.danger,
-}
-const ORDER_STATUS_LABEL: Record<ApiOrderStatus, string> = {
-  AWAITING_PAYMENT: "Chờ thanh toán",
-  PENDING: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  READY_TO_SHIP: "Sẵn sàng giao",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  CANCELLED: "Đã hủy",
-}
 
 type Period = "today" | "week" | "month"
 
@@ -259,7 +240,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span className="text-sm font-medium">{formatVND(order.total)}</span>
-                  <Badge className={ORDER_STATUS_BADGE_CLASS[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+                  <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[order.status]]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
                 </div>
               </div>
             ))}

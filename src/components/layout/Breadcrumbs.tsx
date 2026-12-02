@@ -19,7 +19,6 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.editProfile]: "Chỉnh sửa hồ sơ",
   [ROUTES.settings]: "Cài đặt",
   [ROUTES.notifications]: "Thông báo",
-  [ROUTES.reports]: "Báo cáo",
   [ROUTES.support]: "Hỗ trợ",
   [ROUTES.BAKERSTAFF.recipeCreate]: "Tạo công thức",
 };

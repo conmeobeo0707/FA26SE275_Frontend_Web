@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Users,
   UserCog,
-  ShieldAlert,
   FileWarning,
   Package,
   ShoppingCart,
@@ -27,6 +26,8 @@ import {
   BrainCircuit,
   GraduationCap,
   Carrot,
+  Heart,
+  TicketPercent,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavigationItem, UserRole } from "@/types";
@@ -88,20 +89,6 @@ export const navigationItems: NavigationItem[] = [
     section: "Quản lý",
   },
   {
-    label: "Báo cáo",
-    path: ROUTES.ADMIN.reports,
-    icon: FileWarning,
-    roles: ["ADMIN"],
-    section: "Báo cáo & kiểm duyệt",
-  },
-  {
-    label: "Kiểm duyệt AI",
-    path: ROUTES.ADMIN.moderation,
-    icon: ShieldAlert,
-    roles: ["ADMIN"],
-    section: "Báo cáo & kiểm duyệt",
-  },
-  {
     label: "Kho tri thức gợi ý",
     path: ROUTES.ADMIN.recommendationKnowledge,
     icon: BrainCircuit,
@@ -115,11 +102,19 @@ export const navigationItems: NavigationItem[] = [
     roles: ["ADMIN"],
     section: "Gợi ý món ăn",
   },
+  {
+    label: "Sở thích",
+    path: ROUTES.ADMIN.hobbies,
+    icon: Heart,
+    roles: ["ADMIN"],
+    section: "Gợi ý món ăn",
+  },
 
   // Manager — order below is the sidebar display order within each section.
   { label: "Sản phẩm", path: ROUTES.MANAGER.products, icon: Package, roles: ["MANAGER"], section: "Sản phẩm" },
   { label: "Đơn hàng", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["MANAGER"], section: "Đơn hàng" },
   { label: "Yêu cầu đặt sỉ", path: ROUTES.MANAGER.requestQuotes, icon: FileText, roles: ["MANAGER"], section: "Đơn hàng" },
+  { label: "Voucher khuyến mãi", path: ROUTES.MANAGER.vouchers, icon: TicketPercent, roles: ["MANAGER"], section: "Đơn hàng" },
   { label: "Phiếu thu", path: ROUTES.MANAGER.receiptVouchers, icon: Banknote, roles: ["MANAGER"], section: "Thu chi" },
   { label: "Phiếu chi", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["MANAGER"], section: "Thu chi" },
   { label: "Dòng tiền", path: ROUTES.MANAGER.cashFlow, icon: Wallet, roles: ["MANAGER"], section: "Thu chi" },

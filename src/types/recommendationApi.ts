@@ -55,7 +55,8 @@ export interface SkillFitEntry {
 }
 
 export interface LearnedHobbyCategory {
-  category: string;
+  /** null when the recipe category is unknown. */
+  category: string | null;
   likes: number;
   /** How many times the likes rate is vs. the average. */
   lift: number;
@@ -71,10 +72,9 @@ export interface LearnedHobby {
 
 /** `GET /api/v1/admin/recommendations/knowledge` (ADMIN only). Data lags up to 5 minutes. */
 export interface KnowledgeResponse {
-  activeCatalogIngredients: number;
+  /** Distinct ingredients across PUBLISHED recipes. */
+  ingredients: number;
   ingredientAliases: number;
-  /** Ratio of published recipes' ingredients already linked to the catalog. */
-  linkedIngredientRatio: number;
   publishedRecipes: number;
   /** Bookmarks + 4-5 star ratings. */
   likes: number;

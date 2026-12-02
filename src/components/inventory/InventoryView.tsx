@@ -2,8 +2,10 @@ import { useEffect, useState } from "react"
 import { AlertTriangle, ClipboardList, Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
+import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
@@ -125,9 +127,9 @@ export function InventoryView({ canManage }: InventoryViewProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{canManage ? "Quản lý tồn kho" : "Sản phẩm"}</h1>
-        {canManage ? (
+      <PageHeader
+        title={canManage ? "Quản lý tồn kho" : "Sản phẩm"}
+        actions={canManage ? (
           <Button variant="outline" onClick={sendLowStockAlerts} disabled={isSendingAlert || !canSendLowStockAlert}>
             {isSendingAlert ? "Đang gửi…" : "Gửi cảnh báo tồn thấp"}
           </Button>
@@ -136,7 +138,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
             <ClipboardList className="size-4" /> Xem phiếu kiểm kê
           </Button>
         )}
-      </div>
+      />
 
       {error && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={reload}>Thử lại</Button></div>}
       {canManage && alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}
@@ -300,12 +302,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           )}
         </CardContent>
       </Card>
-      {!canManage && !isLoading && !error && (totalPages > 1 || page > 0) && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1} / {Math.max(totalPages, 1)}</span>
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
-          <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage(page + 1)}>Sau</Button>
-        </div>
+      {!canManage && !isLoading && !error && (
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
     </div>
   )
