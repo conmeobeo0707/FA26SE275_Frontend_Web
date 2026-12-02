@@ -27,6 +27,7 @@ export interface ProductUnit {
   sellingPrice: number;
   status?: ApiProductStatus;
   weightGram?: number;
+  availableQuantity?: number;
 }
 
 export interface ProductUnitRequest {
