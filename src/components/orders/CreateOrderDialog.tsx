@@ -28,11 +28,21 @@ import type {
   ApiProduct,
   ApiRequestQuoteItem,
   ApiShippingRate,
+  ProductUnit,
   StaffCustomerSummaryResponse,
 } from "@/types"
 
 const PHONE_RE = /^[+0-9][0-9\s]{6,14}$/
 const NOTE_MAX = 500
+const MAX_ORDER_QUANTITY = 1000
+
+function availableQuantity(product: ApiProduct, unit: ProductUnit): number | undefined {
+  if (unit.availableQuantity !== undefined) return unit.availableQuantity
+  const scaledFactor = Math.round(unit.conversionFactor * 100)
+  if (product.saleableQuantity === undefined || scaledFactor <= 0) return undefined
+  const scaledStock = Math.round(product.saleableQuantity * 100)
+  return Math.max(0, Math.floor(scaledStock / scaledFactor))
+}
 
 interface Line {
   key: number
@@ -95,10 +105,17 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
   useEffect(() => {
     if (!open) return
+    let cancelled = false
+    setProducts([])
     productApiService
-      .list({ size: 100 })
-      .then((page) => setProducts(page.content.filter((p) => p.status === "ACTIVE")))
-      .catch(() => setError("Không tải được danh sách sản phẩm."))
+      .listAll({ status: "ACTIVE", sort: "name,asc" })
+      .then((list) => {
+        if (!cancelled) setProducts(list.filter((p) => p.status === "ACTIVE"))
+      })
+      .catch(() => {
+        if (!cancelled) setError("Không tải được danh sách sản phẩm.")
+      })
+    return () => { cancelled = true }
   }, [open])
 
   useEffect(() => {
@@ -197,8 +214,13 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     invalidateRates()
   }
 
-  const saleUnits = (productId: string) =>
-    products.find((p) => p.productId === productId)?.units.filter((u) => u.sale !== false && u.status !== "INACTIVE") ?? []
+  function saleUnits(productId: string) {
+    const product = products.find((p) => p.productId === productId)
+    if (!product) return []
+    return product.units
+      .filter((unit) => unit.sale !== false && (!unit.status || unit.status === "ACTIVE"))
+      .map((unit) => ({ ...unit, availableQuantity: availableQuantity(product, unit) }))
+  }
 
   const parsedItems = useMemo(
     () =>
@@ -214,8 +236,14 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     if (parsedItems.length === 0) return "Cần ít nhất một sản phẩm."
     for (const item of parsedItems) {
       if (!item.productUnitId) return "Mỗi dòng cần chọn sản phẩm và đơn vị."
-      if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000) {
+      if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_ORDER_QUANTITY) {
         return "Số lượng phải là số nguyên từ 1 đến 1000."
+      }
+      const unit = saleUnits(item.raw.productId).find((u) => u.unitId === item.productUnitId)
+      if (!unit) return "Có sản phẩm hoặc đơn vị không còn bán được. Hãy chọn lại."
+      if (unit.availableQuantity !== undefined && item.quantity > unit.availableQuantity) {
+        const name = products.find((p) => p.productId === item.raw.productId)?.name
+        return `${name} chỉ còn ${unit.availableQuantity} ${unit.unitName}.`
       }
     }
     const ids = parsedItems.map((i) => i.productUnitId)
@@ -399,54 +427,60 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 Thêm dòng
               </Button>
             </div>
-            {lines.map((line) => (
-              <div key={line.key} className="grid grid-cols-[1fr_8rem_6rem_auto] gap-2">
-                <Select value={line.productId} onValueChange={(v) => updateLine(line.key, { productId: v, unitId: "" })}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sản phẩm" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products.map((p) => (
-                      <SelectItem key={p.productId} value={p.productId}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={line.unitId} onValueChange={(v) => updateLine(line.key, { unitId: v })} disabled={!line.productId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Đơn vị" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {saleUnits(line.productId).map((u) => (
-                      <SelectItem key={u.unitId} value={u.unitId}>
-                        {u.unitName} · {formatVND(u.sellingPrice)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  type="number"
-                  min={1}
-                  max={1000}
-                  step={1}
-                  value={line.quantity}
-                  onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={lines.length === 1}
-                  onClick={() => {
-                    setLines((p) => p.filter((l) => l.key !== line.key))
-                    invalidateRates()
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </div>
-            ))}
+            {lines.map((line) => {
+              const units = saleUnits(line.productId)
+              const available = units.find((u) => u.unitId === line.unitId)?.availableQuantity
+              return (
+                <div key={line.key} className="grid grid-cols-[1fr_8rem_6rem_auto] gap-2">
+                  <Select value={line.productId} onValueChange={(v) => updateLine(line.key, { productId: v, unitId: "" })}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Sản phẩm" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {products.map((p) => (
+                        <SelectItem key={p.productId} value={p.productId}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={line.unitId} onValueChange={(v) => updateLine(line.key, { unitId: v })} disabled={!line.productId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Đơn vị" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {units.map((u) => (
+                        <SelectItem key={u.unitId} value={u.unitId} disabled={u.availableQuantity === 0}>
+                          {u.unitName} · {formatVND(u.sellingPrice)}
+                          {u.availableQuantity !== undefined &&
+                            (u.availableQuantity === 0 ? " · Hết hàng" : ` · Còn ${u.availableQuantity}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={Math.min(MAX_ORDER_QUANTITY, available ?? MAX_ORDER_QUANTITY)}
+                    step={1}
+                    value={line.quantity}
+                    onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={lines.length === 1}
+                    onClick={() => {
+                      setLines((p) => p.filter((l) => l.key !== line.key))
+                      invalidateRates()
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              )
+            })}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
