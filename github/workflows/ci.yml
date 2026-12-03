@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  enforce-flow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR vào main chỉ được đến từ dev
+        if: github.base_ref == 'main' && github.head_ref != 'dev'
+        run: |
+          echo "PR vào main chỉ được đến từ nhánh dev (hiện tại: ${{ github.head_ref }})"
+          exit 1
+
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: https://api.bakerhub.io.vn
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Build
+        run: npm run build
