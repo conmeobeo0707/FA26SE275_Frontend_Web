@@ -41,6 +41,18 @@ export const recipeApiService = {
   },
 
   /**
+   * `GET /recipes/{id}/export-pdf` — any signed-in account for PUBLISHED, owner only for PERSONAL.
+   * 404 also means "not allowed". Errors arrive as a Blob too: see `readBlobError`.
+   */
+  async exportPdf(recipeId: string): Promise<{ blob: Blob; fileName: string }> {
+    const res = await api.get<Blob>(`/api/v1/recipes/${recipeId}/export-pdf`, { responseType: "blob" });
+    const disposition = String(res.headers["content-disposition"] ?? "");
+    const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const plain = disposition.match(/filename="?([^";]+)"?/i);
+    return { blob: res.data, fileName: encoded ? decodeURIComponent(encoded[1]) : (plain?.[1] ?? "recipe.pdf") };
+  },
+
+  /**
    * `DELETE /recipes/{id}/permanent` — irreversible: removes the recipe with its steps, ingredients, tools,
    * images/videos, comments, ratings, bookmarks and interactions. ADMIN/MANAGER/BAKER_STAFF can delete any
    * recipe. (There is no soft delete — hiding is `updateStatus(id, HIDDEN)`.)

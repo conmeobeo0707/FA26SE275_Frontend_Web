@@ -3,8 +3,9 @@ import { useState } from "react"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getRecipeErrorMessage } from "@/lib/apiError"
-import type { ApiPageResponse, ApproveCatalogItemRequest, CatalogStatus, PageParams } from "@/types"
+import type { ApiPageResponse, ApproveCatalogItemRequest, CatalogImportResource, CatalogStatus, PageParams } from "@/types"
 import { catalogNameDialogCopy, type CatalogNameDialogMode } from "./catalogCopy"
+import { CatalogImportButton } from "./CatalogImportButton"
 import { CatalogListShell } from "./CatalogListShell"
 import { CatalogNameDialog } from "./CatalogNameDialog"
 import { CatalogNameCell, CatalogRowActions, CatalogStatusFilter } from "./CatalogRowParts"
@@ -36,6 +37,7 @@ interface NamedCatalogTabProps<T extends NamedItem> {
   noun: string
   /** Shown in the delete confirmation: what a delete can break. */
   usageHint: string
+  importResource: CatalogImportResource
 }
 
 /**
@@ -43,7 +45,7 @@ interface NamedCatalogTabProps<T extends NamedItem> {
  * has `approve`, the pending (AI_GENERATED) filter, approve action and usage column.
  * Used by the tools and recipe-category tabs.
  */
-export function NamedCatalogTab<T extends NamedItem>({ service, noun, usageHint }: NamedCatalogTabProps<T>) {
+export function NamedCatalogTab<T extends NamedItem>({ service, noun, usageHint, importResource }: NamedCatalogTabProps<T>) {
   const approvable = !!service.approve
   const list = useApprovableCatalogList(service.list, `Không thể tải danh sách ${noun}.`, approvable)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -107,6 +109,7 @@ export function NamedCatalogTab<T extends NamedItem>({ service, noun, usageHint 
         }
         skeletonColumns={approvable ? ["text", "text", "text", "actions"] : ["text", "text", "actions"]}
         filters={approvable && <CatalogStatusFilter value={list.status} onChange={list.changeStatus} />}
+        extraActions={<CatalogImportButton resource={importResource} onImported={list.reload} />}
       >
         <Table>
           <TableHeader>

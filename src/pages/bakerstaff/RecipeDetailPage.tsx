@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Clock, Eye, Heart, PlayCircle, Star, Trash2, Users, VideoOff } from "lucide-react"
+import { ArrowLeft, Clock, Download, Eye, Heart, PlayCircle, Star, Trash2, Users, VideoOff } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -11,6 +11,8 @@ import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
+import { useAuth } from "@/hooks/useAuth"
+import { downloadBlob } from "@/lib/download"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
@@ -20,7 +22,7 @@ import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatInstant } from "@/lib/format"
-import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage, readBlobError } from "@/lib/apiError"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, COMMENT_MAX_LENGTH, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
@@ -55,6 +57,8 @@ function Stars({ rating }: { rating: number }) {
 export default function RecipeDetailPage() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
+  const { user } = useAuth()
+  const [isExporting, setIsExporting] = useState(false)
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null)
   const [categoryName, setCategoryName] = useState<string | null>(null)
@@ -143,6 +147,21 @@ export default function RecipeDetailPage() {
     } finally {
       setIsUpdatingStatus(false)
       setToggleStatusOpen(false)
+    }
+  }
+
+  async function handleExportPdf() {
+    if (!recipe) return
+    setError(null)
+    setIsExporting(true)
+    try {
+      const { blob, fileName } = await recipeApiService.exportPdf(recipe.id)
+      downloadBlob(blob, fileName)
+    } catch (err) {
+      const parsed = await readBlobError(err)
+      setError(getRecipeErrorMessage(parsed, "Không thể tải PDF. Vui lòng thử lại."))
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -284,6 +303,11 @@ export default function RecipeDetailPage() {
         <div className="flex items-center gap-2">
           <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
           <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
+          {(recipe.recipeStatus !== ApiRecipeStatus.Personal || recipe.userId === user?.id) && (
+            <Button variant="outline" size="sm" disabled={isExporting} onClick={handleExportPdf}>
+              <Download className="size-4" /> {isExporting ? "Đang tạo PDF…" : "Tải PDF"}
+            </Button>
+          )}
           <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
             {status === "published" ? "Ẩn" : "Đăng"}
           </Button>

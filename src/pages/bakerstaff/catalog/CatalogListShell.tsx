@@ -32,6 +32,8 @@ interface CatalogListShellProps {
   skeletonColumns: ComponentProps<typeof TableRowsSkeleton>["columns"]
   /** Extra controls left of the count (e.g. a status filter). */
   filters?: ReactNode
+  /** Extra buttons left of the add button. */
+  extraActions?: ReactNode
   /** The populated table. */
   children: ReactNode
 }
@@ -48,6 +50,7 @@ export function CatalogListShell({
   emptyMessage,
   skeletonColumns,
   filters,
+  extraActions,
   children,
 }: CatalogListShellProps) {
   return (
@@ -62,6 +65,7 @@ export function CatalogListShell({
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {!list.isLoading && !list.loadError && <p className="text-sm text-muted-foreground">{countLabel}</p>}
+          {extraActions}
           <Button onClick={onAdd}>
             <Plus className="size-4" /> {addLabel}
           </Button>

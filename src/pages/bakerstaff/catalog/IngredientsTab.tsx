@@ -7,6 +7,7 @@ import { ingredientService } from "@/services/ingredientService"
 import type { Ingredient } from "@/types"
 import { catalogNameDialogCopy, type CatalogNameDialogMode } from "./catalogCopy"
 import { CatalogAliasDialog } from "./CatalogAliasDialog"
+import { CatalogImportButton } from "./CatalogImportButton"
 import { CatalogListShell } from "./CatalogListShell"
 import { CatalogNameDialog } from "./CatalogNameDialog"
 import { CatalogNameCell, CatalogRowActions, CatalogStatusFilter } from "./CatalogRowParts"
@@ -85,6 +86,7 @@ export function IngredientsTab() {
         }
         skeletonColumns={["text", "text", "text", "actions"]}
         filters={<CatalogStatusFilter value={list.status} onChange={list.changeStatus} />}
+        extraActions={<CatalogImportButton resource="ingredients" onImported={list.reload} />}
       >
         <Table>
           <TableHeader>

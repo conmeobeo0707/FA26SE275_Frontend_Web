@@ -7,6 +7,7 @@ export function ToolsTab() {
     <NamedCatalogTab
       service={toolService}
       noun="dụng cụ"
+      importResource="tools"
       usageHint="Đây là xóa vĩnh viễn. Nếu dụng cụ đang được dùng trong công thức, thao tác có thể thất bại — hãy cân nhắc đổi tên thay vì xóa."
     />
   )
