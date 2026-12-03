@@ -363,7 +363,7 @@ export default function RecommendationModelTraining() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="train-k">Top-k đánh giá</Label>
+              <Label htmlFor="train-k">Số món dùng để kiểm tra</Label>
               <Input
                 id="train-k"
                 type="number"
@@ -377,7 +377,7 @@ export default function RecommendationModelTraining() {
               />
               {isKValid ? (
                 <p className="text-xs text-muted-foreground">
-                  Số công thức đầu danh sách gợi ý dùng để chấm điểm (Hit@k). Mặc định 10.
+                  Kiểm tra món khách thích gần nhất có nằm trong N gợi ý đầu không (1–20, mặc định 10). Không đổi số món khách thấy. (Hit@k)
                 </p>
               ) : (
                 <p className="text-xs text-destructive">
