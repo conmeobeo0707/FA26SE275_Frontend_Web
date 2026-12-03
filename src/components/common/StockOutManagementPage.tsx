@@ -591,9 +591,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1">
-              <Label>Lý do</Label>
+              <Label htmlFor="stock-out-reason">Lý do</Label>
               <Select value={reason} onValueChange={setReason}>
-                <SelectTrigger>
+                <SelectTrigger id="stock-out-reason">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -604,8 +604,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
               </Select>
             </div>
             <div className="grid gap-1">
-              <Label>Ghi chú</Label>
+              <Label htmlFor="stock-out-note">Ghi chú</Label>
               <Input
+                id="stock-out-note"
                 value={noteText}
                 onChange={(event) => setNoteText(event.target.value)}
               />
@@ -634,14 +635,14 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                   className="grid gap-2 rounded border p-3 sm:grid-cols-4"
                 >
                   <div className="grid gap-1 sm:col-span-2">
-                    <Label>Sản phẩm</Label>
+                    <Label htmlFor={`stock-out-product-${index}`}>Sản phẩm</Label>
                     <Select
                       value={row.productId}
                       onValueChange={(value) =>
                         updateRow(index, { productId: value })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id={`stock-out-product-${index}`}>
                         <SelectValue placeholder="Chọn sản phẩm" />
                       </SelectTrigger>
                       <SelectContent>
@@ -657,7 +658,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     </Select>
                   </div>
                   <div className="grid gap-1">
-                    <Label>Lô</Label>
+                    <Label htmlFor={`stock-out-lot-${index}`}>Lô</Label>
                     <Select
                       value={row.lotId}
                       onValueChange={(value) =>
@@ -665,7 +666,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       }
                       disabled={!row.productId}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id={`stock-out-lot-${index}`}>
                         <SelectValue placeholder="Chọn lô" />
                       </SelectTrigger>
                       <SelectContent>
@@ -678,7 +679,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     </Select>
                   </div>
                   <div className="grid gap-1">
-                    <Label>Đơn vị</Label>
+                    <Label htmlFor={`stock-out-unit-${index}`}>Đơn vị</Label>
                     <Select
                       value={row.unitId}
                       onValueChange={(value) =>
@@ -686,7 +687,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       }
                       disabled={!product}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id={`stock-out-unit-${index}`}>
                         <SelectValue placeholder="Đơn vị" />
                       </SelectTrigger>
                       <SelectContent>
@@ -699,8 +700,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                     </Select>
                   </div>
                   <div className="grid gap-1">
-                    <Label>Số lượng</Label>
+                    <Label htmlFor={`stock-out-quantity-${index}`}>Số lượng</Label>
                     <Input
+                      id={`stock-out-quantity-${index}`}
                       type="number"
                       min="0.01"
                       step="0.01"

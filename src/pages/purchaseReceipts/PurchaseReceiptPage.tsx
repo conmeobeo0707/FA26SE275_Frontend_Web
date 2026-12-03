@@ -65,8 +65,10 @@ import type {
   ApiNoteStatus,
   StockInItemRequest,
 } from "@/types";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 
 const PAGE_SIZE = 10;
+const STATUS_TAB_VALUES = ["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const satisfies readonly (ApiNoteStatus | "ALL")[];
 // The stock-in API stores receipt dates in Vietnam wall-clock time.
 const receiptDateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -111,9 +113,10 @@ export default function PurchaseReceiptPage() {
   const [notes, setNotes] = useState<ApiStockInNote[]>([]);
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
-  const [page, setPage] = useState(0);
-  const [keyword, setKeyword] = useState("");
+  // Status tab, page and search keyword live in the URL (survive reload/Back, shareable).
+  const [status, setStatus] = useUrlState<ApiNoteStatus | "ALL">("status", "ALL", STATUS_TAB_VALUES);
+  const [page, setPage] = useUrlPage();
+  const [keyword, setKeyword] = useUrlState("q", "");
   const [totalPages, setTotalPages] = useState(0);
   const latestNotesRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -392,7 +395,7 @@ export default function PurchaseReceiptPage() {
           }}
         >
           <TabsList className="h-auto flex-wrap">
-            {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map(
+            {STATUS_TAB_VALUES.map(
               (tab) => (
                 <TabsTrigger key={tab} value={tab}>
                   {tab === "ALL" ? "Tất cả" : STOCK_IN_STATUS_LABEL[tab]}
@@ -661,16 +664,18 @@ export default function PurchaseReceiptPage() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label>Ngày nhập (giờ Việt Nam)</Label>
+                <Label htmlFor="receipt-date">Ngày nhập (giờ Việt Nam)</Label>
                 <DateTimePicker
+                  id="receipt-date"
                   value={receiptDate}
                   onChange={setReceiptDate}
                   maxDate={new Date(maxReceiptDate)}
                 />
               </div>
               <div className="grid gap-2">
-                <Label>Số tiền đã trả</Label>
+                <Label htmlFor="receipt-paid-amount">Số tiền đã trả</Label>
                 <Input
+                  id="receipt-paid-amount"
                   type="number"
                   min="0"
                   step="1000"
@@ -679,8 +684,9 @@ export default function PurchaseReceiptPage() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label>Ghi chú</Label>
+                <Label htmlFor="receipt-note">Ghi chú</Label>
                 <Textarea
+                  id="receipt-note"
                   className="min-h-9"
                   value={noteText}
                   onChange={(event) => setNoteText(event.target.value)}
@@ -709,14 +715,14 @@ export default function PurchaseReceiptPage() {
                     className="grid items-end gap-2 rounded-md border p-3 sm:grid-cols-6"
                   >
                     <div className="grid min-w-0 gap-1 sm:col-span-2">
-                      <Label>Sản phẩm*</Label>
+                      <Label htmlFor={`receipt-product-${index}`}>Sản phẩm*</Label>
                       <Select
                         value={row.productId}
                         onValueChange={(value) =>
                           updateRow(index, { productId: value })
                         }
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`receipt-product-${index}`} className="w-full">
                           <SelectValue placeholder="Chọn sản phẩm" />
                         </SelectTrigger>
                         <SelectContent>
@@ -736,7 +742,7 @@ export default function PurchaseReceiptPage() {
                       </Select>
                     </div>
                     <div className="grid min-w-0 gap-1">
-                      <Label>Đơn vị*</Label>
+                      <Label htmlFor={`receipt-unit-${index}`}>Đơn vị*</Label>
                       <Select
                         value={row.unitId}
                         onValueChange={(value) =>
@@ -744,7 +750,7 @@ export default function PurchaseReceiptPage() {
                         }
                         disabled={!product}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`receipt-unit-${index}`} className="w-full">
                           <SelectValue placeholder="Đơn vị" />
                         </SelectTrigger>
                         <SelectContent>
@@ -763,8 +769,9 @@ export default function PurchaseReceiptPage() {
                       </Select>
                     </div>
                     <div className="grid min-w-0 gap-1">
-                      <Label>Số lượng*</Label>
+                      <Label htmlFor={`receipt-quantity-${index}`}>Số lượng*</Label>
                       <Input
+                        id={`receipt-quantity-${index}`}
                         type="number"
                         min="0"
                         step="1"
@@ -776,8 +783,9 @@ export default function PurchaseReceiptPage() {
                       />
                     </div>
                     <div className="grid min-w-0 gap-1">
-                      <Label>Đơn giá*</Label>
+                      <Label htmlFor={`receipt-unit-price-${index}`}>Đơn giá*</Label>
                       <Input
+                        id={`receipt-unit-price-${index}`}
                         type="number"
                         min="0"
                         step="1000"
@@ -789,8 +797,9 @@ export default function PurchaseReceiptPage() {
                       />
                     </div>
                     <div className="grid min-w-0 gap-1 sm:col-span-2">
-                      <Label>Hạn sử dụng*</Label>
+                      <Label htmlFor={`receipt-expiry-${index}`}>Hạn sử dụng*</Label>
                       <DatePicker
+                        id={`receipt-expiry-${index}`}
                         value={row.expiryDate}
                         onChange={(value) =>
                           updateRow(index, { expiryDate: value })

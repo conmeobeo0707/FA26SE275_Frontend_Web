@@ -210,7 +210,7 @@ export default function DashboardPage() {
                     <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <img src={product.image} alt={product.name} className="size-8 rounded object-cover" />
+                        <img loading="lazy" src={product.image} alt={product.name} className="size-8 rounded object-cover" />
                         <span className="font-medium">{product.name}</span>
                       </div>
                     </TableCell>

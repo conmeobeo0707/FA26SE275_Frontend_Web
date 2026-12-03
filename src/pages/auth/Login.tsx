@@ -54,6 +54,7 @@ export default function Login() {
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    mode: "onTouched",
     defaultValues: (() => {
       const email = readRememberedEmail();
       return { email, password: "", rememberMe: email !== "" };

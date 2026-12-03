@@ -39,6 +39,7 @@ export default function Onboarding() {
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(schema),
+    mode: "onTouched",
     defaultValues: { name: user?.name ?? "", interests: [] },
   });
 

@@ -68,6 +68,7 @@ export default function Recipes() {
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          aria-label="Tìm công thức"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Tìm theo tên hoặc danh mục…"
@@ -84,11 +85,15 @@ export default function Recipes() {
           ))}
         </div>
       ) : !error && recipes.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {recipes.map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} />
-          ))}
-        </div>
+        <section aria-labelledby="all-recipes-heading">
+          {/* Visually hidden: gives the RecipeCard <h3> titles a parent <h2> under the page <h1>. */}
+          <h2 id="all-recipes-heading" className="sr-only">Tất cả công thức</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {recipes.map((recipe) => (
+              <RecipeCard key={recipe.id} recipe={recipe} />
+            ))}
+          </div>
+        </section>
       ) : !error ? (
         <p className="py-12 text-center text-sm text-muted-foreground">Không có công thức nào khớp với tìm kiếm của bạn.</p>
       ) : null}

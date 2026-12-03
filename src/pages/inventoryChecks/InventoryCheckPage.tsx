@@ -520,6 +520,7 @@ export default function InventoryCheckPage() {
           </DialogHeader>
           <div className="flex items-center gap-2 border-b pb-2">
             <Checkbox
+              id="inventory-check-select-all"
               checked={allProductsSelected}
               onCheckedChange={(checked) =>
                 setSelectedProductIds(
@@ -531,7 +532,7 @@ export default function InventoryCheckPage() {
                 )
               }
             />
-            <Label>Chọn tất cả sản phẩm ({countableProducts.length})</Label>
+            <Label htmlFor="inventory-check-select-all">Chọn tất cả sản phẩm ({countableProducts.length})</Label>
           </div>
           <div className="max-h-72 overflow-y-auto">
             {countableProducts.map((product) => (
@@ -624,6 +625,7 @@ export default function InventoryCheckPage() {
                                 <TableCell className="text-right">
                                   {canCount ? (
                                     <Input
+                                      aria-label="Số lượng thực tế"
                                       className="w-28 text-right"
                                       type="number"
                                       min="0"
@@ -684,6 +686,7 @@ export default function InventoryCheckPage() {
                                 <TableCell>
                                   {canCount ? (
                                     <Input
+                                      aria-label="Lý do chênh lệch"
                                       className="min-w-40"
                                       value={reasons[lot.itemId] ?? ""}
                                       onChange={(event) =>

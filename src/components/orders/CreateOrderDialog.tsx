@@ -404,7 +404,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                   invalidateRates()
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Địa chỉ giao hàng">
                   <SelectValue placeholder="Chọn địa chỉ giao hàng" />
                 </SelectTrigger>
                 <SelectContent>
@@ -433,7 +433,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
               return (
                 <div key={line.key} className="grid grid-cols-[1fr_8rem_6rem_auto] gap-2">
                   <Select value={line.productId} onValueChange={(v) => updateLine(line.key, { productId: v, unitId: "" })}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Sản phẩm">
                       <SelectValue placeholder="Sản phẩm" />
                     </SelectTrigger>
                     <SelectContent>
@@ -445,7 +445,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                     </SelectContent>
                   </Select>
                   <Select value={line.unitId} onValueChange={(v) => updateLine(line.key, { unitId: v })} disabled={!line.productId}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Đơn vị">
                       <SelectValue placeholder="Đơn vị" />
                     </SelectTrigger>
                     <SelectContent>
@@ -459,6 +459,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label="Số lượng"
                     type="number"
                     min={1}
                     max={Math.min(MAX_ORDER_QUANTITY, available ?? MAX_ORDER_QUANTITY)}
@@ -470,6 +471,8 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                     type="button"
                     variant="ghost"
                     size="icon"
+                    aria-label="Xóa dòng sản phẩm"
+                    title="Xóa dòng sản phẩm"
                     disabled={lines.length === 1}
                     onClick={() => {
                       setLines((p) => p.filter((l) => l.key !== line.key))
@@ -485,7 +488,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-2">
-              <Label>Phương thức thanh toán</Label>
+              <Label htmlFor="order-payment-method">Phương thức thanh toán</Label>
               <Select
                 value={paymentMethod}
                 onValueChange={(v) => {
@@ -493,7 +496,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                   invalidateRates()
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="order-payment-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -529,14 +532,14 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <Label>Vận chuyển</Label>
+              <Label htmlFor="order-shipping">Vận chuyển</Label>
               <Button type="button" variant="outline" size="sm" disabled={isLoadingRates} onClick={loadRates}>
                 Lấy phí vận chuyển
               </Button>
             </div>
             {rates.length > 0 && (
               <Select value={rateId} onValueChange={setRateId}>
-                <SelectTrigger>
+                <SelectTrigger id="order-shipping">
                   <SelectValue placeholder="Chọn đơn vị vận chuyển" />
                 </SelectTrigger>
                 <SelectContent>

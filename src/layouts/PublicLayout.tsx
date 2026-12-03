@@ -1,4 +1,7 @@
+import { Suspense } from "react";
 import { Link, Outlet } from "react-router-dom";
+import { RouteErrorBoundary } from "@/components/common/ErrorBoundary";
+import { PageLoading } from "@/components/common/PageLoading";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { Logo } from "@/components/common/Logo";
@@ -35,7 +38,11 @@ export function PublicLayout() {
         </div>
       </header>
       <main className="flex-1">
-        <Outlet />
+        <RouteErrorBoundary>
+          <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><PageLoading /></div>}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
       <footer className="border-t py-6">
         <div className="mx-auto max-w-6xl px-4 text-center text-sm text-muted-foreground sm:px-6">

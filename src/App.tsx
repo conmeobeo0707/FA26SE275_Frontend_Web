@@ -1,11 +1,15 @@
 import { AppRouter } from "@/routes/AppRouter";
 import { Toaster } from "@/components/ui/sonner";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 // import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 
 function App() {
   return (
     <>
-      <AppRouter />
+      {/* Last-resort boundary for errors outside a layout's own boundary (e.g. in a layout itself). */}
+      <ErrorBoundary>
+        <AppRouter />
+      </ErrorBoundary>
       <Toaster />
       {/* Single fixed instance shared by every page; out of flow so it never affects layouts. */}
       {/* Temporarily hidden */}

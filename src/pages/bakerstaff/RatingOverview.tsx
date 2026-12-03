@@ -133,9 +133,9 @@ export default function RatingOverview() {
                     className="h-24 w-24 shrink-0 rounded-lg object-cover"
                   />
                   <div className="min-w-0 flex-1 space-y-3">
-                    <h3 className="truncate text-base font-semibold" title={recipe.title}>
+                    <h2 className="truncate text-base font-semibold" title={recipe.title}>
                       {recipe.title}
-                    </h3>
+                    </h2>
                     {rating ? (
                       <>
                         <div className="flex items-center gap-3">

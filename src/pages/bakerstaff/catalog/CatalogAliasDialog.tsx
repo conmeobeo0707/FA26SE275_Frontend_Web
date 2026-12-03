@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError"
 
 interface AliasItem {
@@ -130,18 +131,22 @@ export function CatalogAliasDialog<A extends AliasItem>({ owner, onClose, servic
                 ))
               )}
             </div>
-            <div className="flex gap-2">
-              <Input
-                placeholder="Tên gọi khác..."
-                maxLength={maxLength}
-                value={newAlias}
-                onChange={(e) => setNewAlias(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && void handleAdd()}
-              />
-              {showLanguage && (
-                <Input className="w-20" placeholder="vi/en" maxLength={10} value={newLang} onChange={(e) => setNewLang(e.target.value)} />
-              )}
-              <Button disabled={isSubmitting || !newAlias.trim()} onClick={() => void handleAdd()}>Thêm</Button>
+            <div className="grid gap-2">
+              <Label htmlFor="catalog-new-alias">Thêm tên gọi khác</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="catalog-new-alias"
+                  placeholder="Tên gọi khác..."
+                  maxLength={maxLength}
+                  value={newAlias}
+                  onChange={(e) => setNewAlias(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void handleAdd()}
+                />
+                {showLanguage && (
+                  <Input aria-label="Ngôn ngữ (vi/en)" className="w-20" placeholder="vi/en" maxLength={10} value={newLang} onChange={(e) => setNewLang(e.target.value)} />
+                )}
+                <Button disabled={isSubmitting || !newAlias.trim()} onClick={() => void handleAdd()}>Thêm</Button>
+              </div>
             </div>
           </>
         )}

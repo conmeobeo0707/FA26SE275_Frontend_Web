@@ -35,6 +35,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataPagination } from "@/components/common/DataPagination"
 import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
@@ -77,19 +78,24 @@ const SORT_OPTIONS = [
 ] as const
 
 const ALL = "all"
+const STATUS_TAB_VALUES = STATUS_TABS.map((tab) => tab.value)
+const SORT_VALUES: string[] = SORT_OPTIONS.map((opt) => opt.value)
+const DIFFICULTY_FILTER_VALUES: (ApiRecipeDifficulty | typeof ALL)[] = [ALL, "EASY", "MEDIUM", "HARD"]
 
 export default function MyRecipesPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
   // ─── filters (all applied server-side by GET /recipes/search) ───
-  const [searchInput, setSearchInput] = useState("")
-  const [search, setSearch] = useState("")
-  const [statusTab, setStatusTab] = useState<StatusTab>("ALL")
-  const [difficulty, setDifficulty] = useState<ApiRecipeDifficulty | typeof ALL>(ALL)
-  const [categoryId, setCategoryId] = useState<string>(ALL)
-  const [sort, setSort] = useState<string>(SORT_OPTIONS[0].value)
-  const [page, setPage] = useState(0) // 0-based, like the BE's `currentPage`
+  // Filters, sort and page live in the URL (survive reload/Back, shareable). The search box
+  // keeps its own fast-changing text and only writes the debounced keyword to the URL.
+  const [search, setSearch] = useUrlState("q", "")
+  const [searchInput, setSearchInput] = useState(search)
+  const [statusTab, setStatusTab] = useUrlState<StatusTab>("status", "ALL", STATUS_TAB_VALUES)
+  const [difficulty, setDifficulty] = useUrlState<ApiRecipeDifficulty | typeof ALL>("difficulty", ALL, DIFFICULTY_FILTER_VALUES)
+  const [categoryId, setCategoryId] = useUrlState<string>("category", ALL)
+  const [sort, setSort] = useUrlState<string>("sort", SORT_OPTIONS[0].value, SORT_VALUES)
+  const [page, setPage] = useUrlPage() // 0-based, like the BE's `currentPage`
 
   // ─── data ───
   const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([])
@@ -113,11 +119,15 @@ export default function MyRecipesPage() {
   // Debounce the search box; any filter change goes back to the first page.
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchInput.trim())
+      const next = searchInput.trim()
+      // Only a real keyword change resets the page — not the first run on load,
+      // which would wipe a `?page=` restored from the URL.
+      if (next === search) return
+      setSearch(next)
       setPage(0)
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [searchInput])
+  }, [searchInput, search, setSearch, setPage])
 
   useEffect(() => {
     recipeCategoryService
@@ -192,7 +202,7 @@ export default function MyRecipesPage() {
     return () => {
       cancelled = true
     }
-  }, [user, search, statusTab, difficulty, categoryId, sort, page, reloadKey])
+  }, [user, search, statusTab, difficulty, categoryId, sort, page, reloadKey, setPage])
 
   const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
   const hasFilters = !!search || difficulty !== ALL || categoryId !== ALL
@@ -297,6 +307,7 @@ export default function MyRecipesPage() {
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Tìm công thức"
               className="pl-9"
               placeholder="Tìm theo tên công thức..."
               value={searchInput}
@@ -310,7 +321,7 @@ export default function MyRecipesPage() {
               setPage(0)
             }}
           >
-            <SelectTrigger className="w-full md:w-44"><SelectValue placeholder="Danh mục" /></SelectTrigger>
+            <SelectTrigger aria-label="Lọc theo danh mục" className="w-full md:w-44"><SelectValue placeholder="Danh mục" /></SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>Mọi danh mục</SelectItem>
               {categories.map((cat) => (
@@ -325,7 +336,7 @@ export default function MyRecipesPage() {
               setPage(0)
             }}
           >
-            <SelectTrigger className="w-full md:w-36"><SelectValue placeholder="Độ khó" /></SelectTrigger>
+            <SelectTrigger aria-label="Lọc theo độ khó" className="w-full md:w-36"><SelectValue placeholder="Độ khó" /></SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>Mọi độ khó</SelectItem>
               <SelectItem value="EASY">Dễ</SelectItem>
@@ -340,7 +351,7 @@ export default function MyRecipesPage() {
               setPage(0)
             }}
           >
-            <SelectTrigger className="w-full md:w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Sắp xếp" className="w-full md:w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               {SORT_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>

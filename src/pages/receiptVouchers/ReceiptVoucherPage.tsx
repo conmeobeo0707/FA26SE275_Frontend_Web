@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { receiptCategoryService } from "@/services/receiptCategoryService"
@@ -47,6 +48,8 @@ const SORT_ACCESSOR: Record<SortField, (v: ApiReceiptVoucher) => number> = {
  * Shared by Manager and Staff; creating/editing/deleting categories is MANAGER-only on the backend,
  * so those controls are not rendered for Staff.
  */
+const SECTION_VALUES = ["vouchers", "categories"] as const
+
 export default function ReceiptVoucherPage() {
   const { user } = useAuth()
   const isManager = user?.role === "MANAGER"
@@ -54,8 +57,10 @@ export default function ReceiptVoucherPage() {
   const [categories, setCategories] = useState<ApiReceiptCategory[]>([])
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
 
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
-  const [page, setPage] = useState(0)
+  // Section tab, category filter and page live in the URL (survive reload/Back, shareable).
+  const [section, setSection] = useUrlState<(typeof SECTION_VALUES)[number]>("tab", "vouchers", SECTION_VALUES)
+  const [categoryFilter, setCategoryFilter] = useUrlState("category", "all")
+  const [page, setPage] = useUrlPage()
   const [vouchers, setVouchers] = useState<ApiReceiptVoucher[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
@@ -214,7 +219,7 @@ export default function ReceiptVoucherPage() {
 
       <ReceiptVoucherSummaryCards />
 
-      <Tabs defaultValue="vouchers">
+      <Tabs value={section} onValueChange={(v) => setSection(v as (typeof SECTION_VALUES)[number])}>
         <TabsList>
           <TabsTrigger value="vouchers">Phiếu thu</TabsTrigger>
           <TabsTrigger value="categories">Danh mục thu</TabsTrigger>
@@ -230,7 +235,7 @@ export default function ReceiptVoucherPage() {
                 setPage(0)
               }}
             >
-              <SelectTrigger className="w-full sm:w-64">
+              <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-64">
                 <SelectValue placeholder="Danh mục" />
               </SelectTrigger>
               <SelectContent>
@@ -360,9 +365,9 @@ export default function ReceiptVoucherPage() {
           <div className="flex flex-col gap-4">
             {voucherError && <p className="text-sm text-destructive">{voucherError}</p>}
             <div className="flex flex-col gap-2">
-              <Label>Danh mục</Label>
+              <Label htmlFor="receipt-voucher-category">Danh mục</Label>
               <Select value={voucherForm.categoryId} onValueChange={(v) => setVoucherForm((f) => ({ ...f, categoryId: v }))}>
-                <SelectTrigger>
+                <SelectTrigger id="receipt-voucher-category">
                   <SelectValue placeholder="Chọn danh mục" />
                 </SelectTrigger>
                 <SelectContent>
@@ -423,9 +428,9 @@ export default function ReceiptVoucherPage() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>Loại</Label>
+              <Label htmlFor="receipt-category-type">Loại</Label>
               <Select value={categoryForm.type} onValueChange={(v) => setCategoryForm((f) => ({ ...f, type: v as ApiReceiptCategoryType }))}>
-                <SelectTrigger>
+                <SelectTrigger id="receipt-category-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

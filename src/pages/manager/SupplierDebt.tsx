@@ -267,6 +267,7 @@ export default function SupplierDebt() {
                       <TableCell>
                         <div className="flex gap-1">
                           <Input
+                            aria-label="Số tiền phân bổ"
                             type="number"
                             min={0}
                             step="0.01"

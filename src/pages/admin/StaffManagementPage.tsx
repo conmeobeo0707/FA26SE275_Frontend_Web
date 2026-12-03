@@ -258,6 +258,7 @@ export default function StaffManagementPage() {
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Tìm nhân viên"
             placeholder="Tìm theo tên hoặc email..."
             className="pl-9"
             value={search}
@@ -274,7 +275,7 @@ export default function StaffManagementPage() {
             setPage(1)
           }}
         >
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger aria-label="Lọc theo trạng thái" className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả trạng thái" />
           </SelectTrigger>
           <SelectContent>
@@ -411,7 +412,7 @@ export default function StaffManagementPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label>Vị trí*</Label>
+              <Label htmlFor="staff-position">Vị trí*</Label>
               <Select
                 value={form.role}
                 onValueChange={(value) => {
@@ -419,7 +420,7 @@ export default function StaffManagementPage() {
                   setFormErrors((errs) => ({ ...errs, role: undefined }))
                 }}
               >
-                <SelectTrigger className="w-full" aria-invalid={!!formErrors.role}><SelectValue /></SelectTrigger>
+                <SelectTrigger id="staff-position" className="w-full" aria-invalid={!!formErrors.role}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.values(StaffRole).map((role) => (
                     <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
@@ -532,6 +533,8 @@ function CopyableId({ label, value }: { label: string; value: string }) {
         variant="ghost"
         size="icon"
         className="size-7 shrink-0"
+        aria-label={copied ? `Đã sao chép ${label}` : `Sao chép ${label}`}
+        title={`Sao chép ${label}`}
         onClick={async () => {
           await copyToClipboard(value, label)
           setCopied(true)

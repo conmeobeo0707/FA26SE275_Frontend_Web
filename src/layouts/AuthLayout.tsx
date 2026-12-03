@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { Logo } from "@/components/common/Logo";
+import { RouteErrorBoundary } from "@/components/common/ErrorBoundary";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
 
 export function AuthLayout() {
@@ -11,7 +14,11 @@ export function AuthLayout() {
             <Logo />
           </Link>
         </div>
-        <Outlet />
+        <RouteErrorBoundary>
+          <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" aria-label="Đang tải trang" />}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </div>
     </div>
   );
