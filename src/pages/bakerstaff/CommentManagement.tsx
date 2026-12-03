@@ -227,6 +227,7 @@ export default function CommentManagement() {
                         {editingReplyParentId === comment.id ? (
                           <div className="mt-2 flex flex-col gap-2">
                             <Textarea
+                              aria-label="Sửa phản hồi"
                               rows={2}
                               maxLength={COMMENT_MAX_LENGTH}
                               value={editDraft}
@@ -254,6 +255,7 @@ export default function CommentManagement() {
                     // A deleted comment can't be replied to (BE: the parent must not be deleted).
                     <div className="ml-0 flex flex-col gap-2 sm:ml-12">
                       <Textarea
+                        aria-label="Viết phản hồi"
                         rows={2}
                         maxLength={COMMENT_MAX_LENGTH}
                         placeholder="Viết phản hồi..."

@@ -42,6 +42,7 @@ export default function ResetPassword() {
 
   const form = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
+    mode: "onTouched",
     defaultValues: { newPassword: "", confirmPassword: "" },
   });
 

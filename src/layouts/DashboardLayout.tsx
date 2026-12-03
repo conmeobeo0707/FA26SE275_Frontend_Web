@@ -1,4 +1,7 @@
+import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
+import { RouteErrorBoundary } from "@/components/common/ErrorBoundary";
+import { PageLoading } from "@/components/common/PageLoading";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { useAuth } from "@/hooks/useAuth";
@@ -19,7 +22,11 @@ export function DashboardLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header role={user.role} />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <Outlet />
+          <RouteErrorBoundary>
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>

@@ -19,8 +19,10 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
+import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
@@ -60,6 +62,8 @@ type TextDialog = "reject" | null
 
 type SortField = "itemCount" | "createdAt"
 
+const TAB_VALUES = TABS.map((tab) => tab.value)
+
 const SORT_ACCESSOR: Record<SortField, (r: ApiRequestQuoteSummary) => number> = {
   itemCount: (r) => r.itemCount,
   createdAt: (r) => new Date(r.createdAt).getTime(),
@@ -77,14 +81,15 @@ export default function RequestQuotesPage() {
   const { user } = useAuth()
   const isManager = user?.role === "MANAGER"
 
-  const [statusTab, setStatusTab] = useState<ApiRequestQuoteStatus | "all">("all")
-  const [page, setPage] = useState(0)
+  // Status tab, page and the open quote live in the URL (survive reload/Back, shareable).
+  const [statusTab, setStatusTab] = useUrlState<ApiRequestQuoteStatus | "all">("status", "all", TAB_VALUES)
+  const [page, setPage] = useUrlPage()
   const [rows, setRows] = useState<ApiRequestQuoteSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useUrlOptionalState("quote")
   const [quote, setQuote] = useState<ApiRequestQuote | null>(null)
   const [isDetailLoading, setIsDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
@@ -390,12 +395,16 @@ export default function RequestQuotesPage() {
             <DialogDescription>Lý do từ chối là bắt buộc và sẽ được gửi tới khách hàng.</DialogDescription>
           </DialogHeader>
           {textError && <p className="text-sm text-destructive">{textError}</p>}
-          <Textarea
-            maxLength={TEXT_MAX}
-            placeholder="Lý do từ chối (bắt buộc, tối đa 500 ký tự)"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <div className="grid gap-2">
+            <Label htmlFor="quote-reject-reason">Lý do từ chối *</Label>
+            <Textarea
+              id="quote-reject-reason"
+              maxLength={TEXT_MAX}
+              placeholder="Tối đa 500 ký tự"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
           <p className="text-right text-xs text-muted-foreground">
             {text.length}/{TEXT_MAX}
           </p>

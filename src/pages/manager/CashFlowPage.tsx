@@ -99,7 +99,7 @@ export default function CashFlowPage() {
         title="Báo cáo dòng tiền"
         actions={
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger aria-label="Năm" className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -171,7 +171,7 @@ export default function CashFlowPage() {
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">Giao dịch (phiếu thu / phiếu chi)</h2>
         <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger aria-label="Tháng" className="w-36">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

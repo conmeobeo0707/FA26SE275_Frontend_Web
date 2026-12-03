@@ -423,7 +423,7 @@ export default function RecipeDetailPage() {
                   <p className="text-sm text-muted-foreground">{step.instruction}</p>
                   {step.notes && <p className="text-sm italic text-muted-foreground">Ghi chú: {step.notes}</p>}
                   {step.imageUrls?.[0] && (
-                    <img src={step.imageUrls[0]} alt={`Bước ${step.stepNumber}`} className="aspect-4/3 w-full max-w-md rounded object-cover" />
+                    <img loading="lazy" src={step.imageUrls[0]} alt={`Bước ${step.stepNumber}`} className="aspect-4/3 w-full max-w-md rounded object-cover" />
                   )}
                   {(step.ingredients.length > 0 || step.tools.length > 0) && (
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -476,6 +476,7 @@ export default function RecipeDetailPage() {
                     {replyOpenFor === comment.id && !comment.deleted && (
                       <div className="mt-2 flex flex-col gap-2">
                         <Textarea
+                          aria-label="Viết phản hồi"
                           rows={2}
                           maxLength={COMMENT_MAX_LENGTH}
                           value={replyText}

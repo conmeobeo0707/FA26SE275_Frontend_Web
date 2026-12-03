@@ -400,9 +400,9 @@ function ProductForm({ productId }: { productId?: string }) {
                   <Input id="create-product-sku" maxLength={100} required value={form.sku} onChange={(event) => setForm((currentForm) => ({ ...currentForm, sku: event.target.value }))} />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Danh mục*</Label>
+                  <Label htmlFor="product-category">Danh mục*</Label>
                   <Select value={form.categoryId} onValueChange={(categoryId) => setForm((currentForm) => ({ ...currentForm, categoryId }))} disabled={isLoadingCategories || categories.length === 0}>
-                    <SelectTrigger className="w-full"><SelectValue placeholder={isLoadingCategories ? "Đang tải danh mục..." : "Chọn danh mục"} /></SelectTrigger>
+                    <SelectTrigger id="product-category" className="w-full"><SelectValue placeholder={isLoadingCategories ? "Đang tải danh mục..." : "Chọn danh mục"} /></SelectTrigger>
                     <SelectContent>
                       {categories.map((category) => <SelectItem key={category.productCategoryId} value={category.productCategoryId}>{category.categoryName}</SelectItem>)}
                     </SelectContent>
@@ -483,12 +483,12 @@ function ProductForm({ productId }: { productId?: string }) {
                     return (
                       <div key={`combo-component-${index}`} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[1fr_180px_auto] sm:items-end">
                         <div className="grid gap-1.5">
-                          <Label>Thành phần {index + 1}</Label>
+                          <Label htmlFor={`combo-component-${index}`}>Thành phần {index + 1}</Label>
                           <Select value={component.productId} onValueChange={(productId) => setForm((currentForm) => ({
                             ...currentForm,
                             comboComponents: currentForm.comboComponents.map((currentComponent, componentIndex) => componentIndex === index ? { ...currentComponent, productId } : currentComponent),
                           }))} disabled={isLoadingProducts || availableProducts.length === 0}>
-                            <SelectTrigger className="w-full"><SelectValue placeholder="Chọn sản phẩm" /></SelectTrigger>
+                            <SelectTrigger id={`combo-component-${index}`} className="w-full"><SelectValue placeholder="Chọn sản phẩm" /></SelectTrigger>
                             <SelectContent>
                               {selectableProducts.map((product) => <SelectItem key={product.productId} value={product.productId}>{product.name} · {product.sku}</SelectItem>)}
                             </SelectContent>

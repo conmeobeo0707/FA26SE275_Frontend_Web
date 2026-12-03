@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
@@ -26,6 +27,7 @@ import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
+import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 
@@ -70,6 +72,9 @@ const STATUS_TABS: { value: ApiOrderStatus | "all"; label: string }[] = [
 
 type SortField = "total" | "createdAt"
 
+const STATUS_TAB_VALUES = STATUS_TABS.map((tab) => tab.value)
+const PAYMENT_FILTER_VALUES: (ApiOrderPaymentMethod | "all")[] = ["all", ...(Object.keys(PAYMENT_METHOD_LABEL) as ApiOrderPaymentMethod[])]
+
 const SORT_ACCESSOR: Record<SortField, (o: ApiOrderSummary) => number> = {
   total: (o) => o.total,
   createdAt: (o) => new Date(o.createdAt).getTime(),
@@ -87,9 +92,11 @@ const SHIPMENT_STATUS_LABEL: Record<string, string> = {
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export function OrdersView() {
-  const [statusTab, setStatusTab] = useState<ApiOrderStatus | "all">("all")
-  const [paymentFilter, setPaymentFilter] = useState<ApiOrderPaymentMethod | "all">("all")
-  const [page, setPage] = useState(0)
+  // Tab, payment filter, page, date range and the open order live in the URL so they survive
+  // reload/Back and can be shared as a link.
+  const [statusTab, setStatusTab] = useUrlState<ApiOrderStatus | "all">("status", "all", STATUS_TAB_VALUES)
+  const [paymentFilter, setPaymentFilter] = useUrlState<ApiOrderPaymentMethod | "all">("payment", "all", PAYMENT_FILTER_VALUES)
+  const [page, setPage] = useUrlPage()
   const [orders, setOrders] = useState<ApiOrderSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
@@ -98,8 +105,8 @@ export function OrdersView() {
   // Search / date range only narrow the page that was already fetched — the backend list
   // endpoint filters by status + payment method only.
   const [search, setSearch] = useState("")
-  const [fromDate, setFromDateRaw] = useState("")
-  const [toDate, setToDateRaw] = useState("")
+  const [fromDate, setFromDateRaw] = useUrlState("from", "")
+  const [toDate, setToDateRaw] = useUrlState("to", "")
 
   const today = new Date()
 
@@ -114,7 +121,7 @@ export function OrdersView() {
     if (next && fromDate && next < fromDate) setFromDateRaw("")
   }
 
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useUrlOptionalState("order")
   const [order, setOrder] = useState<ApiOrder | null>(null)
   const [shipment, setShipment] = useState<ApiShipment | null>(null)
   const [shipmentMissing, setShipmentMissing] = useState(false)
@@ -286,6 +293,7 @@ export function OrdersView() {
           <div className="relative flex-1 min-w-48">
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Tìm đơn hàng"
               placeholder="Tìm theo mã đơn hoặc tên người nhận (trong trang hiện tại)..."
               className="pl-9"
               value={search}
@@ -299,7 +307,7 @@ export function OrdersView() {
               setPage(0)
             }}
           >
-            <SelectTrigger className="w-full sm:w-44">
+            <SelectTrigger aria-label="Lọc theo phương thức thanh toán" className="w-full sm:w-44">
               <SelectValue placeholder="PTTT" />
             </SelectTrigger>
             <SelectContent>
@@ -523,12 +531,16 @@ export function OrdersView() {
         isLoading={isActing}
         onConfirm={() => void handleCancel()}
       >
-        <Textarea
-          placeholder="Lý do hủy (tối đa 500 ký tự)"
-          maxLength={CANCEL_REASON_MAX}
-          value={cancelReason}
-          onChange={(e) => setCancelReason(e.target.value)}
-        />
+        <div className="grid gap-2">
+          <Label htmlFor="order-cancel-reason">Lý do hủy (không bắt buộc)</Label>
+          <Textarea
+            id="order-cancel-reason"
+            placeholder="Tối đa 500 ký tự"
+            maxLength={CANCEL_REASON_MAX}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+          />
+        </div>
         <p className="text-right text-xs text-muted-foreground">
           {cancelReason.length}/{CANCEL_REASON_MAX}
         </p>

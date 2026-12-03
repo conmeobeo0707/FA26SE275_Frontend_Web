@@ -234,6 +234,7 @@ function IngredientRowsEditor({
                 />
               </div>
               <Input
+                aria-label="Số lượng nguyên liệu"
                 type="number"
                 className="w-20"
                 disabled={hasSteps}
@@ -252,7 +253,7 @@ function IngredientRowsEditor({
                   )
                 }
               >
-                <SelectTrigger className="w-28"><SelectValue placeholder="Đơn vị" /></SelectTrigger>
+                <SelectTrigger aria-label="Đơn vị nguyên liệu" className="w-28"><SelectValue placeholder="Đơn vị" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_UNIT}>Không có đơn vị</SelectItem>
                   {units.map((unit) => (
@@ -264,11 +265,12 @@ function IngredientRowsEditor({
                   )}
                 </SelectContent>
               </Select>
-              <Button type="button" variant="ghost" size="icon-sm" onClick={() => onRemove(ingredient.localId)}>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Xóa nguyên liệu" title="Xóa nguyên liệu" onClick={() => onRemove(ingredient.localId)}>
                 <X className="size-4" />
               </Button>
             </div>
             <Input
+              aria-label="Ghi chú nguyên liệu"
               className="ml-8"
               placeholder="Ghi chú (không bắt buộc)"
               value={ingredient.note}
@@ -336,16 +338,18 @@ function ToolRowsEditor({
                 />
               </div>
               <Input
+                aria-label="Số lượng dụng cụ"
                 type="number"
                 className="w-20"
                 value={tool.quantity}
                 onChange={(e) => onUpdate(tool.localId, { quantity: Number(e.target.value) || 0 })}
               />
-              <Button type="button" variant="ghost" size="icon-sm" onClick={() => onRemove(tool.localId)}>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Xóa dụng cụ" title="Xóa dụng cụ" onClick={() => onRemove(tool.localId)}>
                 <X className="size-4" />
               </Button>
             </div>
             <Input
+              aria-label="Ghi chú dụng cụ"
               className="ml-8"
               placeholder="Ghi chú (không bắt buộc)"
               value={tool.note}
@@ -392,18 +396,18 @@ function StepIngredientChecklist({
         const match = selected.find((row) => row.ref === option.ref)
         return (
           <div key={option.localId} className="flex items-center gap-2">
-            <Checkbox checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
+            <Checkbox aria-label={`Dùng ${option.name} ở bước này`} checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
             <span className="flex-1 text-sm">{option.name}</span>
             {match && (
               <>
-                <Input
+                <Input aria-label={`Số lượng ${option.name}`}
                   type="number"
                   className="h-7 w-16"
                   value={match.quantity}
                   onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
                 />
                 <span className="w-10 text-xs text-muted-foreground">{option.unitName}</span>
-                <Input
+                <Input aria-label={`Ghi chú ${option.name}`}
                   className="h-7 w-32"
                   placeholder="Ghi chú"
                   value={match.note}
@@ -441,17 +445,17 @@ function StepToolChecklist({
         const match = selected.find((row) => row.ref === option.ref)
         return (
           <div key={option.localId} className="flex items-center gap-2">
-            <Checkbox checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
+            <Checkbox aria-label={`Dùng ${option.name} ở bước này`} checked={!!match} onCheckedChange={(checked) => onToggle(option, checked === true)} />
             <span className="flex-1 text-sm">{option.name}</span>
             {match && (
               <>
-                <Input
+                <Input aria-label={`Số lượng ${option.name}`}
                   type="number"
                   className="h-7 w-16"
                   value={match.quantity}
                   onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
                 />
-                <Input
+                <Input aria-label={`Ghi chú ${option.name}`}
                   className="h-7 w-32"
                   placeholder="Ghi chú"
                   value={match.note}
@@ -1319,19 +1323,22 @@ export default function RecipeEditorPage() {
                   <Badge variant="secondary">Bước {step.stepNumber}</Badge>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => moveStep(step.id, -1)}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Đưa bước lên" title="Đưa bước lên" disabled={index === 0} onClick={() => moveStep(step.id, -1)}>
                     <ArrowUp className="size-4" />
                   </Button>
-                  <Button type="button" variant="ghost" size="icon-sm" disabled={index === form.steps.length - 1} onClick={() => moveStep(step.id, 1)}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Đưa bước xuống" title="Đưa bước xuống" disabled={index === form.steps.length - 1} onClick={() => moveStep(step.id, 1)}>
                     <ArrowDown className="size-4" />
                   </Button>
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeStep(step.id)}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Xóa bước" title="Xóa bước" onClick={() => removeStep(step.id)}>
                     <X className="size-4" />
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
+                <Label htmlFor={`step-description-${step.id}`}>Hướng dẫn</Label>
                 <Textarea
+                  id={`step-description-${step.id}`}
+                  className="-mt-1"
                   rows={3}
                   placeholder="Hướng dẫn bước này..."
                   value={step.description}
@@ -1339,8 +1346,9 @@ export default function RecipeEditorPage() {
                 />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-2">
-                    <Label>Loại bước</Label>
+                    <Label id={`step-type-${step.id}`}>Loại bước</Label>
                     <RadioGroup
+                      aria-labelledby={`step-type-${step.id}`}
                       className="flex gap-4"
                       value={step.stepType}
                       onValueChange={(v) => updateStep(step.id, { stepType: v as StepType })}
@@ -1354,8 +1362,9 @@ export default function RecipeEditorPage() {
                     </RadioGroup>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Thời gian (phút)</Label>
+                    <Label htmlFor={`step-duration-${step.id}`}>Thời gian (phút)</Label>
                     <Input
+                      id={`step-duration-${step.id}`}
                       type="number"
                       min={0}
                       value={step.durationMinutes}
@@ -1364,8 +1373,9 @@ export default function RecipeEditorPage() {
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label>Ghi chú (tuỳ chọn)</Label>
+                  <Label htmlFor={`step-note-${step.id}`}>Ghi chú (tuỳ chọn)</Label>
                   <Textarea
+                    id={`step-note-${step.id}`}
                     rows={2}
                     value={step.notes}
                     onChange={(e) => updateStep(step.id, { notes: e.target.value })}
@@ -1425,13 +1435,20 @@ export default function RecipeEditorPage() {
             {form.tags.map((tag) => (
               <Badge key={tag} variant="secondary" className="gap-1">
                 {tag}
-                <button type="button" onClick={() => removeTag(tag)}>
-                  <X className="size-3" />
+                <button
+                  type="button"
+                  aria-label={`Xóa tag ${tag}`}
+                  title="Xóa tag"
+                  className="-m-1 rounded-sm p-1 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => removeTag(tag)}
+                >
+                  <X className="size-3" aria-hidden="true" />
                 </button>
               </Badge>
             ))}
           </div>
           <Input
+            aria-label="Thêm tag"
             placeholder="Nhập tag và nhấn Enter..."
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
@@ -1461,10 +1478,10 @@ export default function RecipeEditorPage() {
             <CardHeader className="font-semibold">Phân loại</CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="grid gap-2">
-                <Label>Danh mục</Label>
+                <Label htmlFor="recipe-category">Danh mục</Label>
                 <div className="flex gap-2">
                   <Select value={form.categoryId} onValueChange={(v) => patch({ categoryId: v })}>
-                    <SelectTrigger className="w-full"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
+                    <SelectTrigger id="recipe-category" className="w-full"><SelectValue placeholder="Chọn danh mục" /></SelectTrigger>
                     <SelectContent>
                       {categories.map((cat) => (
                         <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
@@ -1483,6 +1500,7 @@ export default function RecipeEditorPage() {
                       </DialogHeader>
                       {categoryError && <p className="text-sm text-destructive">{categoryError}</p>}
                       <Input
+                        aria-label="Tên danh mục mới"
                         placeholder="Tên danh mục..."
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
@@ -1498,8 +1516,9 @@ export default function RecipeEditorPage() {
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label>Độ khó</Label>
+                <Label id="recipe-difficulty">Độ khó</Label>
                 <RadioGroup
+                  aria-labelledby="recipe-difficulty"
                   className="grid grid-cols-3 gap-2"
                   value={form.difficulty}
                   onValueChange={(v) => patch({ difficulty: v as RecipeDifficulty })}

@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { AuthLayout } from "@/layouts/AuthLayout";
@@ -10,62 +11,59 @@ import { useAuth } from "@/hooks/useAuth";
 
 import Home from "@/pages/public/Home";
 import Login from "@/pages/auth/Login";
-import Register from "@/pages/auth/Register";
-import ForgotPassword from "@/pages/auth/ForgotPassword";
-import ResetPassword from "@/pages/auth/ResetPassword";
-import VerifyEmail from "@/pages/auth/VerifyEmail";
-import Onboarding from "@/pages/auth/Onboarding";
-import Unauthorized from "@/pages/errors/Unauthorized";
 import NotFound from "@/pages/errors/NotFound";
-import CustomerNotice from "@/pages/errors/CustomerNotice";
 
-import Dashboard from "@/pages/dashboard/Dashboard";
-import Settings from "@/pages/dashboard/Settings";
-import Notifications from "@/pages/dashboard/Notifications";
-import Profile from "@/pages/profile/Profile";
-import EditProfile from "@/pages/profile/EditProfile";
-
-import Recipes from "@/pages/recipes/Recipes";
-import RecipeDetails from "@/pages/recipes/RecipeDetails";
-import Support from "@/pages/support/Support";
-
-import UserManagement from "@/pages/admin/UserManagementPage";
-import StaffManagement from "@/pages/admin/StaffManagementPage";
-import RecommendationKnowledge from "@/pages/admin/RecommendationKnowledge";
-import RecommendationModelTraining from "@/pages/admin/RecommendationModelTraining";
-import HobbyManagement from "@/pages/admin/HobbyManagementPage";
-
-import ProductManagement from "@/pages/manager/ProductManagementPage";
-import ProductCreatePage from "@/pages/manager/ProductCreatePage";
-import ProductCategoryManagement from "@/pages/manager/ProductCategoryManagementPage";
-import ManagerOrderManagement from "@/pages/manager/OrderManagementPage";
-import ManagerVoucherManagement from "@/pages/manager/VoucherManagementPage";
-import ExpenseVouchers from "@/pages/expenseVouchers/ExpenseVoucherPage";
-import CashFlow from "@/pages/manager/CashFlowPage";
-import SupplierDebt from "@/pages/manager/SupplierDebt";
-import ManagerSupplierManagement from "@/pages/manager/SupplierManagementPage";
-import ManagerInventoryManagement from "@/pages/manager/InventoryPage";
-import DamagedGoods from "@/pages/manager/DamagedGoodsPage";
-import FinancialReportPage from "@/pages/manager/FinancialReportPage";
-
-import StaffOrderManagement from "@/pages/staff/StaffOrdersPage";
-import RequestQuotes from "@/pages/requestQuotes/RequestQuotesPage";
-import ReceiptVouchers from "@/pages/receiptVouchers/ReceiptVoucherPage";
-import PurchaseReceipt from "@/pages/purchaseReceipts/PurchaseReceiptPage";
-import StaffSupplierManagement from "@/pages/staff/StaffSupplierPage";
-import InventoryCheck from "@/pages/inventoryChecks/InventoryCheckPage";
-import BatchManagement from "@/pages/staff/BatchManagementPage";
-import StaffInventoryManagement from "@/pages/staff/StaffInventoryPage";
-import StaffDamagedGoods from "@/pages/staff/StaffDamagedGoodsPage";
-
-import MyRecipes from "@/pages/bakerstaff/MyRecipesPage";
-import RecipeEditor from "@/pages/bakerstaff/RecipeEditorPage";
-import RecipeDetail from "@/pages/bakerstaff/RecipeDetailPage";
-import AIVideoGeneration from "@/pages/bakerstaff/AIVideoGeneration";
-import CommentManagement from "@/pages/bakerstaff/CommentManagement";
-import RatingOverview from "@/pages/bakerstaff/RatingOverview";
-import StockTransactionHistoryPage from "@/components/common/StockTransactionHistoryPage";
-import IngredientCatalogPage from "@/pages/bakerstaff/IngredientCatalogPage";
+// Every other page is code-split: its JS downloads the first time the route is opened,
+// so the initial bundle only carries the shell plus the landing/login/404 pages.
+const Register = lazy(() => import("@/pages/auth/Register"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
+const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
+const Onboarding = lazy(() => import("@/pages/auth/Onboarding"));
+const Unauthorized = lazy(() => import("@/pages/errors/Unauthorized"));
+const CustomerNotice = lazy(() => import("@/pages/errors/CustomerNotice"));
+const Dashboard = lazy(() => import("@/pages/dashboard/Dashboard"));
+const Settings = lazy(() => import("@/pages/dashboard/Settings"));
+const Notifications = lazy(() => import("@/pages/dashboard/Notifications"));
+const Profile = lazy(() => import("@/pages/profile/Profile"));
+const EditProfile = lazy(() => import("@/pages/profile/EditProfile"));
+const Recipes = lazy(() => import("@/pages/recipes/Recipes"));
+const RecipeDetails = lazy(() => import("@/pages/recipes/RecipeDetails"));
+const Support = lazy(() => import("@/pages/support/Support"));
+const UserManagement = lazy(() => import("@/pages/admin/UserManagementPage"));
+const StaffManagement = lazy(() => import("@/pages/admin/StaffManagementPage"));
+const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledge"));
+const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTraining"));
+const HobbyManagement = lazy(() => import("@/pages/admin/HobbyManagementPage"));
+const ProductManagement = lazy(() => import("@/pages/manager/ProductManagementPage"));
+const ProductCreatePage = lazy(() => import("@/pages/manager/ProductCreatePage"));
+const ProductCategoryManagement = lazy(() => import("@/pages/manager/ProductCategoryManagementPage"));
+const ManagerOrderManagement = lazy(() => import("@/pages/manager/OrderManagementPage"));
+const ManagerVoucherManagement = lazy(() => import("@/pages/manager/VoucherManagementPage"));
+const ExpenseVouchers = lazy(() => import("@/pages/expenseVouchers/ExpenseVoucherPage"));
+const CashFlow = lazy(() => import("@/pages/manager/CashFlowPage"));
+const SupplierDebt = lazy(() => import("@/pages/manager/SupplierDebt"));
+const ManagerSupplierManagement = lazy(() => import("@/pages/manager/SupplierManagementPage"));
+const ManagerInventoryManagement = lazy(() => import("@/pages/manager/InventoryPage"));
+const DamagedGoods = lazy(() => import("@/pages/manager/DamagedGoodsPage"));
+const FinancialReportPage = lazy(() => import("@/pages/manager/FinancialReportPage"));
+const StaffOrderManagement = lazy(() => import("@/pages/staff/StaffOrdersPage"));
+const RequestQuotes = lazy(() => import("@/pages/requestQuotes/RequestQuotesPage"));
+const ReceiptVouchers = lazy(() => import("@/pages/receiptVouchers/ReceiptVoucherPage"));
+const PurchaseReceipt = lazy(() => import("@/pages/purchaseReceipts/PurchaseReceiptPage"));
+const StaffSupplierManagement = lazy(() => import("@/pages/staff/StaffSupplierPage"));
+const InventoryCheck = lazy(() => import("@/pages/inventoryChecks/InventoryCheckPage"));
+const BatchManagement = lazy(() => import("@/pages/staff/BatchManagementPage"));
+const StaffInventoryManagement = lazy(() => import("@/pages/staff/StaffInventoryPage"));
+const StaffDamagedGoods = lazy(() => import("@/pages/staff/StaffDamagedGoodsPage"));
+const MyRecipes = lazy(() => import("@/pages/bakerstaff/MyRecipesPage"));
+const RecipeEditor = lazy(() => import("@/pages/bakerstaff/RecipeEditorPage"));
+const RecipeDetail = lazy(() => import("@/pages/bakerstaff/RecipeDetailPage"));
+const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGeneration"));
+const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagement"));
+const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverview"));
+const StockTransactionHistoryPage = lazy(() => import("@/components/common/StockTransactionHistoryPage"));
+const IngredientCatalogPage = lazy(() => import("@/pages/bakerstaff/IngredientCatalogPage"));
 
 function DashboardRedirect() {
   const { user } = useAuth();

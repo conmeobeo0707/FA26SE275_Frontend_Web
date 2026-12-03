@@ -137,34 +137,34 @@ export default function StockTransactionHistoryPage() {
 
     <Card><CardContent className="p-4">
       <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" onSubmit={applyFilters}>
-        <div className="grid gap-2"><Label>Sản phẩm</Label>
+        <div className="grid gap-2"><Label htmlFor="stx-product">Sản phẩm</Label>
           <Select value={filters.productId} onValueChange={(value) => { updateFilter("productId", value); updateFilter("stockLotId", "ALL"); }} disabled={isLoadingProducts}>
-            <SelectTrigger><SelectValue placeholder={isLoadingProducts ? "Đang tải sản phẩm…" : "Tất cả sản phẩm"} /></SelectTrigger>
+            <SelectTrigger id="stx-product"><SelectValue placeholder={isLoadingProducts ? "Đang tải sản phẩm…" : "Tất cả sản phẩm"} /></SelectTrigger>
             <SelectContent><SelectItem value="ALL">Tất cả sản phẩm</SelectItem>{products.map((product) => <SelectItem key={product.productId} value={product.productId}>{product.name} · {product.sku}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2"><Label>Lô hàng</Label>
+        <div className="grid gap-2"><Label htmlFor="stx-lot">Lô hàng</Label>
           <Select value={filters.stockLotId} onValueChange={(value) => updateFilter("stockLotId", value)} disabled={filters.productId === "ALL" || isLoadingLots}>
-            <SelectTrigger><SelectValue placeholder={filters.productId === "ALL" ? "Chọn sản phẩm trước" : isLoadingLots ? "Đang tải lô…" : "Tất cả lô"} /></SelectTrigger>
+            <SelectTrigger id="stx-lot"><SelectValue placeholder={filters.productId === "ALL" ? "Chọn sản phẩm trước" : isLoadingLots ? "Đang tải lô…" : "Tất cả lô"} /></SelectTrigger>
             <SelectContent><SelectItem value="ALL">Tất cả lô</SelectItem>{lots.map((lot) => <SelectItem key={lot.lotId} value={lot.lotId}>{lot.lotCode}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2"><Label>Loại giao dịch</Label>
+        <div className="grid gap-2"><Label htmlFor="stx-type">Loại giao dịch</Label>
           <Select value={filters.transactionType} onValueChange={(value) => updateFilter("transactionType", value)}>
-            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại</SelectItem>{STOCK_TRANSACTION_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_TYPE_LABEL[type]}</SelectItem>)}</SelectContent>
+            <SelectTrigger id="stx-type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại</SelectItem>{STOCK_TRANSACTION_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_TYPE_LABEL[type]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2"><Label>Loại phiếu tham chiếu</Label>
+        <div className="grid gap-2"><Label htmlFor="stx-ref-type">Loại phiếu tham chiếu</Label>
           <Select value={filters.refType} onValueChange={(value) => updateFilter("refType", value)}>
-            <SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{STOCK_TRANSACTION_REF_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_REF_LABEL[type]}</SelectItem>)}</SelectContent>
+            <SelectTrigger id="stx-ref-type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{STOCK_TRANSACTION_REF_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_REF_LABEL[type]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2"><Label>Từ thời điểm</Label><Input type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
-        <div className="grid gap-2"><Label>Đến thời điểm</Label><Input type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
-        <div className="grid gap-2 sm:col-span-2"><Label>Mã phiếu tham chiếu</Label><Input value={filters.refCode} onChange={(event) => updateFilter("refCode", event.target.value)} placeholder="Ví dụ STK-A1B2C3D4" /></div>
+        <div className="grid gap-2"><Label htmlFor="stx-from">Từ thời điểm</Label><Input id="stx-from" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
+        <div className="grid gap-2"><Label htmlFor="stx-to">Đến thời điểm</Label><Input id="stx-to" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
+        <div className="grid gap-2 sm:col-span-2"><Label htmlFor="stx-ref-code">Mã phiếu tham chiếu</Label><Input id="stx-ref-code" value={filters.refCode} onChange={(event) => updateFilter("refCode", event.target.value)} placeholder="Ví dụ STK-A1B2C3D4" /></div>
         <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 xl:col-span-4">
           <Button type="button" variant="outline" onClick={clearFilters}>Xóa bộ lọc</Button>
-          <Button type="submit">Tìm giao dịch</Button>
+          <Button type="submit" disabled={isLoading}>{isLoading ? "Đang tìm…" : "Tìm giao dịch"}</Button>
         </div>
       </form>
     </CardContent></Card>

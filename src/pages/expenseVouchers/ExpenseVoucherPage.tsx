@@ -45,6 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useAuth } from "@/hooks/useAuth"
+import { useUrlNumberState, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
@@ -65,6 +66,8 @@ const STATUS_TABS: { value: VoucherStatus | "all"; label: string }[] = [
   { value: "active", label: "Hoạt động" },
   { value: "cancelled", label: "Đã hủy" },
 ]
+const STATUS_TAB_VALUES = STATUS_TABS.map((tab) => tab.value)
+
 const STATUS_BADGE_CLASS: Record<VoucherStatus, string> = {
   active: STATUS_TONE_CLASS.success,
   cancelled: STATUS_TONE_CLASS.danger,
@@ -97,6 +100,8 @@ const STAFF_CAN_VIEW_SUMMARY = false
 const MANAGER_ONLY_CATEGORY_TYPES: ReadonlySet<ExpenseCategoryType> = new Set<ExpenseCategoryType>(["SALARY"])
 
 type FilterMode = "year" | "month" | "week"
+const FILTER_MODES: FilterMode[] = ["year", "month", "week"]
+const SECTION_VALUES = ["vouchers", "categories"] as const
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
 
@@ -139,11 +144,13 @@ export default function ExpenseVoucherPage() {
   const { user } = useAuth()
   const isManager = user?.role === "MANAGER"
 
-  const [filterMode, setFilterMode] = useState<FilterMode>("year")
-  const [month, setMonth] = useState(new Date().getMonth() + 1)
-  const [year, setYear] = useState(new Date().getFullYear())
-  const [weekValue, setWeekValue] = useState(() => toIsoWeekValue(new Date()))
-  const [statusTab, setStatusTab] = useState<VoucherStatus | "all">("all")
+  // Section tab, period filter and status tab live in the URL (survive reload/Back, shareable).
+  const [section, setSection] = useUrlState<(typeof SECTION_VALUES)[number]>("tab", "vouchers", SECTION_VALUES)
+  const [filterMode, setFilterMode] = useUrlState<FilterMode>("period", "year", FILTER_MODES)
+  const [month, setMonth] = useUrlNumberState("month", new Date().getMonth() + 1)
+  const [year, setYear] = useUrlNumberState("year", new Date().getFullYear())
+  const [weekValue, setWeekValue] = useUrlState("week", toIsoWeekValue(new Date()))
+  const [statusTab, setStatusTab] = useUrlState<VoucherStatus | "all">("status", "all", STATUS_TAB_VALUES)
 
   const [categories, setCategories] = useState<ApiExpenseCategory[]>([])
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
@@ -376,7 +383,7 @@ export default function ExpenseVoucherPage() {
         />
       )}
 
-      <Tabs defaultValue="vouchers">
+      <Tabs value={section} onValueChange={(v) => setSection(v as (typeof SECTION_VALUES)[number])}>
         <TabsList>
           <TabsTrigger value="vouchers">Phiếu chi</TabsTrigger>
           <TabsTrigger value="categories">Danh mục chi</TabsTrigger>
@@ -386,7 +393,7 @@ export default function ExpenseVoucherPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Select value={filterMode} onValueChange={(v) => setFilterMode(v as FilterMode)}>
-                <SelectTrigger className="w-full sm:w-32">
+                <SelectTrigger aria-label="Kiểu lọc thời gian" className="w-full sm:w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -398,7 +405,7 @@ export default function ExpenseVoucherPage() {
 
               {filterMode === "month" && (
                 <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-                  <SelectTrigger className="w-full sm:w-32">
+                  <SelectTrigger aria-label="Tháng" className="w-full sm:w-32">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -415,7 +422,7 @@ export default function ExpenseVoucherPage() {
 
               {filterMode !== "week" && (
                 <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-                  <SelectTrigger className="w-full sm:w-28">
+                  <SelectTrigger aria-label="Năm" className="w-full sm:w-28">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -547,9 +554,9 @@ export default function ExpenseVoucherPage() {
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label>Danh mục*</Label>
+              <Label htmlFor="expense-voucher-category">Danh mục*</Label>
               <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="expense-voucher-category" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {categories.map((cat) => {
                     const locked = !isManager && MANAGER_ONLY_CATEGORY_TYPES.has(cat.type)
@@ -589,12 +596,16 @@ export default function ExpenseVoucherPage() {
         destructive
         onConfirm={() => void handleConfirmCancel()}
       >
-        <Textarea
-          placeholder="Lý do hủy (tối đa 500 ký tự)"
-          maxLength={CANCEL_REASON_MAX}
-          value={cancelReason}
-          onChange={(e) => setCancelReason(e.target.value)}
-        />
+        <div className="grid gap-2">
+          <Label htmlFor="expense-cancel-reason">Lý do hủy (không bắt buộc)</Label>
+          <Textarea
+            id="expense-cancel-reason"
+            placeholder="Tối đa 500 ký tự"
+            maxLength={CANCEL_REASON_MAX}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+          />
+        </div>
         <p className="text-right text-xs text-muted-foreground">
           {cancelReason.length}/{CANCEL_REASON_MAX}
         </p>
@@ -665,9 +676,9 @@ export default function ExpenseVoucherPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label>Loại</Label>
+              <Label htmlFor="expense-category-type">Loại</Label>
               <Select value={categoryForm.type} onValueChange={(v) => setCategoryForm((f) => ({ ...f, type: v as ExpenseCategoryType }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="expense-category-type" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(CATEGORY_TYPE_LABEL) as ExpenseCategoryType[]).map((t) => (
                     <SelectItem key={t} value={t}>{CATEGORY_TYPE_LABEL[t]}</SelectItem>

@@ -165,7 +165,7 @@ export default function FinancialReportPage() {
             <label htmlFor="report-month" className="text-sm font-medium">Tháng báo cáo</label>
             <MonthPicker id="report-month" value={month} onChange={setMonth} className="h-9 w-40" />
           </div>
-          <Button type="submit">Xem báo cáo</Button>
+          <Button type="submit" disabled={isLoading}>Xem báo cáo</Button>
         </form>
 
         {error && (

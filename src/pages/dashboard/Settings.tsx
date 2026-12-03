@@ -31,16 +31,16 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Họ và tên</Label>
-                <Input defaultValue={user.name} disabled />
+                <Label htmlFor="settings-name">Họ và tên</Label>
+                <Input id="settings-name" defaultValue={user.name} disabled />
               </div>
               <div className="space-y-2">
-                <Label>Email</Label>
-                <Input defaultValue={user.email} disabled />
+                <Label htmlFor="settings-email">Email</Label>
+                <Input id="settings-email" defaultValue={user.email} disabled />
               </div>
               <div className="space-y-2">
-                <Label>Vai trò</Label>
-                <Input defaultValue={user.role} disabled className="capitalize" />
+                <Label htmlFor="settings-role">Vai trò</Label>
+                <Input id="settings-role" defaultValue={user.role} disabled className="capitalize" />
               </div>
             </CardContent>
           </Card>

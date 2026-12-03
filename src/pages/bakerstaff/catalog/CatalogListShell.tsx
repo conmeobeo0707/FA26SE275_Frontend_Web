@@ -59,7 +59,7 @@ export function CatalogListShell({
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full sm:max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" placeholder={searchPlaceholder} value={list.searchInput} onChange={(e) => list.setSearchInput(e.target.value)} />
+            <Input aria-label={searchPlaceholder} className="pl-9" placeholder={searchPlaceholder} value={list.searchInput} onChange={(e) => list.setSearchInput(e.target.value)} />
           </div>
           {filters}
         </div>

@@ -381,7 +381,7 @@ export default function BatchManagementPage() {
       )}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <Select value={selectedProductId || "ALL"} onValueChange={(value) => { setSelectedProductId(value === "ALL" ? "" : value); setLotPage(0); }}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Lọc theo sản phẩm">
             <SelectValue placeholder="Chọn sản phẩm" />
           </SelectTrigger>
           <SelectContent>
@@ -406,7 +406,7 @@ export default function BatchManagementPage() {
         <Input aria-label="Tìm mã lô" placeholder="Tìm theo mã lô..." maxLength={100} className="sm:max-w-sm"
           value={lotKeyword} onChange={(event) => { setLotKeyword(event.target.value); setLotPage(0); }} />
         <Select value={expiryFilter} onValueChange={(value) => { setExpiryFilter(value); setLotPage(0); }}>
-          <SelectTrigger className="sm:w-52"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Lọc theo hạn sử dụng" className="sm:w-52"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Tất cả hạn sử dụng</SelectItem>
             <SelectItem value="EXPIRED">Đã hết hạn</SelectItem>

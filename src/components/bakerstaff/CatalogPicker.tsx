@@ -98,6 +98,7 @@ export function CatalogPicker({ value, placeholder, onSearch, onSelect, onCreate
   return (
     <div ref={containerRef} className="relative">
       <Input
+        aria-label={placeholder}
         placeholder={placeholder}
         value={query}
         onChange={(e) => handleChange(e.target.value)}

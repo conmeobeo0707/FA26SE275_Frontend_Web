@@ -26,14 +26,17 @@ import {
 } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
 import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
-import type { ApiProductStatus, ApiStockLot } from "@/types"
+import { ApiProductStatus, type ApiStockLot } from "@/types"
 
 type StockStatus = "normal" | "low" | "out"
+const STOCK_FILTER_VALUES: ("all" | StockStatus)[] = ["all", "normal", "low", "out"]
+const PRODUCT_STATUS_FILTER_VALUES: (ApiProductStatus | "all")[] = ["all", ...Object.values(ApiProductStatus)]
 
 const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
   normal: STATUS_TONE_CLASS.success,
@@ -63,12 +66,14 @@ interface InventoryViewProps {
 
 export function InventoryView({ canManage }: InventoryViewProps) {
   const navigate = useNavigate()
-  const [search, setSearch] = useState("")
-  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all")
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
-  const [productStatus, setProductStatus] = useState<ApiProductStatus | "all">("all")
-  const [keyword, setKeyword] = useState("")
-  const [page, setPage] = useState(0)
+  // Filters and page live in the URL (survive reload/Back, shareable); the search box keeps
+  // its own fast-changing text and only the debounced keyword goes to the URL.
+  const [categoryFilter, setCategoryFilter] = useUrlState<CategoryFilter>("category", "all")
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("stock", "all", STOCK_FILTER_VALUES)
+  const [productStatus, setProductStatus] = useUrlState<ApiProductStatus | "all">("productStatus", "all", PRODUCT_STATUS_FILTER_VALUES)
+  const [keyword, setKeyword] = useUrlState("q", "")
+  const [search, setSearch] = useState(keyword)
+  const [page, setPage] = useUrlPage()
   const { items, categories, isLoading, error, totalPages, totalElements, reload } = useInventoryProducts(canManage ? undefined : {
     page,
     size: 20,
@@ -102,7 +107,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       setPage(0)
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [search, keyword, canManage])
+  }, [search, keyword, canManage, setKeyword, setPage])
 
   const term = search.trim().toLowerCase()
   const filteredItems = canManage ? items.filter((item) => {
@@ -147,7 +152,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
         <button
           type="button"
           onClick={() => setStatusFilter("out")}
-          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive"
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-left text-sm text-destructive transition-colors hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
         >
           <AlertTriangle className="size-4" />
           {outCount} sản phẩm đã hết hàng
@@ -157,7 +162,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
         <button
           type="button"
           onClick={() => setStatusFilter("low")}
-          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning"
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left text-sm text-warning transition-colors hover:bg-warning/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/50"
         >
           <AlertTriangle className="size-4" />
           {lowCount} sản phẩm sắp hết
@@ -167,10 +172,10 @@ export function InventoryView({ canManage }: InventoryViewProps) {
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
-          <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
+          <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả danh mục</SelectItem>
             {categories.map((cat) => (
@@ -179,7 +184,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           </SelectContent>
         </Select>
         {canManage ? <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-          <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
+          <SelectTrigger aria-label="Lọc theo trạng thái" className="w-full sm:w-48"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tất cả trạng thái</SelectItem>
             <SelectItem value="normal">Bình thường</SelectItem>
@@ -279,7 +284,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                 {filteredItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <img src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
+                      <img loading="lazy" src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
                     </TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">{item.sku}</TableCell>

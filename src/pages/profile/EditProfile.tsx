@@ -36,6 +36,7 @@ export default function EditProfile() {
 
   const form = useForm<EditProfileValues>({
     resolver: zodResolver(editProfileSchema),
+    mode: "onTouched",
     defaultValues: {
       fullName: user?.name ?? "",
       phone: user?.phone ?? "",

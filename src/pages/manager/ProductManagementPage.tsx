@@ -167,11 +167,11 @@ export default function ProductManagementPage() {
         title="Quản lý sản phẩm"
         actions={
           <>
-            <div className="inline-flex rounded-md border p-1">
-              <Button type="button" size="icon-sm" variant={view === "grid" ? "default" : "ghost"} onClick={() => setView("grid")}>
+            <div className="inline-flex rounded-md border p-1" role="group" aria-label="Kiểu hiển thị">
+              <Button type="button" size="icon-sm" variant={view === "grid" ? "default" : "ghost"} aria-label="Dạng lưới" title="Dạng lưới" aria-pressed={view === "grid"} onClick={() => setView("grid")}>
                 <LayoutGrid className="size-4" />
               </Button>
-              <Button type="button" size="icon-sm" variant={view === "table" ? "default" : "ghost"} onClick={() => setView("table")}>
+              <Button type="button" size="icon-sm" variant={view === "table" ? "default" : "ghost"} aria-label="Dạng bảng" title="Dạng bảng" aria-pressed={view === "table"} onClick={() => setView("table")}>
                 <List className="size-4" />
               </Button>
             </div>
@@ -184,10 +184,10 @@ export default function ProductManagementPage() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả danh mục" />
           </SelectTrigger>
           <SelectContent>
@@ -198,7 +198,7 @@ export default function ProductManagementPage() {
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as StatusFilter); setPage(0) }}>
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger aria-label="Lọc theo trạng thái" className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả trạng thái" />
           </SelectTrigger>
           <SelectContent>
@@ -232,7 +232,7 @@ export default function ProductManagementPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (
             <Card key={product.id} className="overflow-hidden py-0">
-              <img src={product.image} alt={product.name} className="aspect-square w-full rounded-none object-cover" />
+              <img loading="lazy" src={product.image} alt={product.name} className="aspect-square w-full rounded-none object-cover" />
               <CardContent className="flex flex-col gap-2 p-4">
                 <p className="truncate font-semibold">{product.name}</p>
                 <p className="text-xs text-muted-foreground">{product.sku}</p>
@@ -289,7 +289,7 @@ export default function ProductManagementPage() {
                 {products.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
-                      <img src={product.image} alt={product.name} className="size-8 rounded object-cover" />
+                      <img loading="lazy" src={product.image} alt={product.name} className="size-8 rounded object-cover" />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{product.sku}</TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>

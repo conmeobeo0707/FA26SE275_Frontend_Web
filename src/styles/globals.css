@@ -200,4 +200,10 @@
   body {
     @apply bg-background text-foreground font-sans;
   }
+  /* Tailwind v4 preflight resets buttons to `cursor: default`; restore the hand cursor
+     so every clickable control (Button, Select/Tabs triggers, menu items) reads as clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }

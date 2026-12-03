@@ -39,6 +39,7 @@ export default function Register() {
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
     defaultValues: { name: "", email: "", password: "", confirmPassword: "", acceptTerms: false },
   });
 
