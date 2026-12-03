@@ -7,6 +7,7 @@ import { unitService } from "@/services/unitService"
 import type { MeasurementUnit } from "@/types"
 import { catalogNameDialogCopy, type CatalogNameDialogMode } from "./catalogCopy"
 import { CatalogAliasDialog } from "./CatalogAliasDialog"
+import { CatalogImportButton } from "./CatalogImportButton"
 import { CatalogListShell } from "./CatalogListShell"
 import { CatalogNameDialog } from "./CatalogNameDialog"
 import { CatalogNameCell, CatalogRowActions, CatalogStatusFilter } from "./CatalogRowParts"
@@ -83,6 +84,7 @@ export function UnitsTab() {
         }
         skeletonColumns={["text", "text", "text", "actions"]}
         filters={<CatalogStatusFilter value={list.status} onChange={list.changeStatus} />}
+        extraActions={<CatalogImportButton resource="units" onImported={list.reload} />}
       >
         <Table>
           <TableHeader>

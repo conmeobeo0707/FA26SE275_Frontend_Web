@@ -31,6 +31,21 @@ export function getApiErrorMessage(
   return fallback;
 }
 
+/**
+ * With `responseType: "blob"` the error body is a Blob as well. Parses it in place so the helpers here can
+ * read `code`/`message`, and returns the same error.
+ */
+export async function readBlobError(error: unknown): Promise<unknown> {
+  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+    try {
+      error.response.data = JSON.parse(await error.response.data.text());
+    } catch {
+      // Not JSON (e.g. a proxy error page): the status alone decides the message.
+    }
+  }
+  return error;
+}
+
 export function getApiErrorStatus(error: unknown): number | undefined {
   return axios.isAxiosError(error) ? error.response?.status : undefined;
 }
@@ -80,6 +95,7 @@ const NAME_ERRORS: Record<string, string> = {
 const STATIC_ERRORS: Record<string, string> = {
   ...NAME_ERRORS,
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
+  RECIPE_PDF_EXPORT_FAILED: "Không tạo được file PDF, vui lòng thử lại.",
   RECIPE_ACCESS_DENIED: "Bạn không có quyền chỉnh sửa hoặc xóa công thức này.",
   PERSONAL_STATUS_LOCKED: "Chỉ chủ sở hữu mới đặt được trạng thái Cá nhân.",
   INVALID_RECIPE_STATUS: "Chỉ đổi được trạng thái công thức sang Đã đăng, Ẩn hoặc Nháp.",

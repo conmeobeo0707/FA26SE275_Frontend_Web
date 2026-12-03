@@ -352,6 +352,21 @@ export interface RecipeImportResult {
   recipes: ApiRecipe[];
 }
 
+export type CatalogImportResource = "ingredients" | "units" | "tools" | "recipe-categories";
+
+/** `PUBLISHED`: an AI_GENERATED item got approved. `SKIPPED` rows can still gain aliases. */
+export type CatalogImportAction = "CREATED" | "PUBLISHED" | "SKIPPED";
+
+/** `POST /api/v1/{resource}/import` response body. Errors reuse `RecipeImportRowError` (column A name, B alias). */
+export interface CatalogImportResult {
+  dryRun: boolean;
+  createdCount: number;
+  publishedCount: number;
+  skippedCount: number;
+  aliasesAddedCount: number;
+  rows: { rowNumber: number; name: string; action: CatalogImportAction; aliasesAdded?: string[] }[];
+}
+
 export interface RecipeSearchParams {
   userId?: string;
   categoryId?: string;

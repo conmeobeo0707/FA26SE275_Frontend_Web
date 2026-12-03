@@ -7,6 +7,7 @@ export function RecipeCategoriesTab() {
     <NamedCatalogTab
       service={recipeCategoryService}
       noun="danh mục"
+      importResource="recipe-categories"
       usageHint="Đây là xóa vĩnh viễn. Nếu danh mục đang được gán cho công thức, thao tác có thể thất bại — hãy cân nhắc đổi tên thay vì xóa."
     />
   )
