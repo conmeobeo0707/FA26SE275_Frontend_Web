@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CheckCheck, FileText, MessageCircle, Package, Star, Video } from "lucide-react";
+import { Bell, CheckCheck, FileText, MessageCircle, Package, PackageMinus, Star, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   RATING: Star,
   REQUEST_QUOTE: FileText,
   RECIPE_VIDEO: Video,
+  PRODUCT: PackageMinus,
 };
 
 const PREVIEW_SIZE = 8;

@@ -141,6 +141,10 @@ const STATIC_ERRORS: Record<string, string> = {
   VOUCHER_INVALID_DISCOUNT_VALUE: "Giá trị giảm không hợp lệ.",
   VOUCHER_ALREADY_USED_BY_USAGE: "Voucher đã có lượt sử dụng nên không thể đổi trường này.",
   VOUCHER_QUANTITY_BELOW_USED: "Tổng số lượng không được nhỏ hơn số lượt đã dùng.",
+  REQUEST_QUOTE_NOT_FOUND: "Không tìm thấy yêu cầu đặt sỉ.",
+  REQUEST_QUOTE_CUSTOMER_MISMATCH: "Yêu cầu đặt sỉ thuộc về khách hàng khác.",
+  REQUEST_QUOTE_INVALID_STATUS_TRANSITION: "Trạng thái hiện tại của yêu cầu không cho phép thao tác này.",
+  REQUEST_QUOTE_NOT_HANDLER: "Chỉ người đã nhận xử lý hoặc Manager mới được thao tác trên yêu cầu đang xử lý.",
 };
 
 const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };

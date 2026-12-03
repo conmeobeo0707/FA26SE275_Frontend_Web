@@ -11,6 +11,8 @@ let client: Client | null = null;
 
 function handleNotification(message: IMessage) {
   const notification = JSON.parse(message.body) as ApiNotification;
+  // BE pushes before the transaction commits, so `createdAt` can arrive null (BE_REQUESTS.md §9).
+  notification.createdAt ??= new Date().toISOString();
   useNotificationStore.getState().receiveNotification(notification);
   toast(notification.title, { description: notification.content });
 }

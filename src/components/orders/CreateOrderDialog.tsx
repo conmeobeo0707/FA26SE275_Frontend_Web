@@ -59,6 +59,8 @@ interface SelectedCustomer {
 
 /** Prefill source when opening the dialog from an already-claimed wholesale quote. */
 export interface CreateOrderInitialQuote {
+  /** Sent as `requestQuoteId` so BE links the order and moves the quote to ORDERED. */
+  requestQuoteId: string
   customerId: string
   contactName: string | null
   contactPhone: string
@@ -312,6 +314,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       const created = await staffOrderService.create({
         customerId: selectedCustomer.customerId,
         discountPercent: discountNumber || undefined,
+        requestQuoteId: initialQuote?.requestQuoteId,
         order: {
           paymentMethod,
           note: note.trim() || undefined,

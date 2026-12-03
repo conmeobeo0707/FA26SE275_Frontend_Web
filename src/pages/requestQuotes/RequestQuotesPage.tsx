@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { Link } from "react-router-dom"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { PageHeader } from "@/components/common/PageHeader"
@@ -22,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
+import { ROUTES } from "@/config/routes"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
@@ -160,6 +162,7 @@ export default function RequestQuotesPage() {
   }, [rows, sortField, sortDir])
 
   const isHandler = !!quote && !!user && quote.handledBy?.id === user.id
+  const ordersPath = user?.role === "MANAGER" ? ROUTES.MANAGER.orders : ROUTES.STAFF.orders
   /** Mirrors the backend rule so the button is disabled instead of producing a 403. */
   const canActOnInProgress = isManager || isHandler
 
@@ -218,12 +221,19 @@ export default function RequestQuotesPage() {
     }
   }
 
-  /** Called after `CreateOrderDialog` creates the real order; links it back to the quote. */
+  /**
+   * Called after `CreateOrderDialog` created the order with `requestQuoteId`: BE links it and moves the
+   * quote to ORDERED itself. Fallback for a BE without that support (it silently ignores the field):
+   * if the quote is still not ORDERED, mark it by hand as before. Remove once BE 2026-12-04 is live.
+   */
   async function handleOrderCreated(order: ApiOrder) {
     if (!quote) return
     setIsCreateOrderOpen(false)
     try {
-      const updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
+      let updated = await requestQuoteService.get(quote.id)
+      if (updated.status !== "ORDERED") {
+        updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
+      }
       setQuote(updated)
       await loadList()
     } catch (e) {
@@ -283,6 +293,11 @@ export default function RequestQuotesPage() {
                     <TableCell className="text-right">{r.itemCount}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                      {r.rejectReason && (
+                        <p className="mt-1 max-w-56 truncate text-xs text-destructive" title={r.rejectReason}>
+                          {r.rejectReason}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {r.handledBy ? (r.handledBy.id === user?.id ? "Bạn" : r.handledBy.fullName ?? "Nhân viên khác") : "—"}
@@ -351,6 +366,17 @@ export default function RequestQuotesPage() {
                 {quote.handledAt && (
                   <p className="text-sm text-muted-foreground">
                     {quote.handledBy?.id === user?.id ? "Bạn" : quote.handledBy?.fullName ?? "Nhân viên khác"} nhận lúc {formatDateTime(quote.handledAt)}
+                  </p>
+                )}
+                {quote.orderId && quote.orderCode && (
+                  <p className="text-sm">
+                    Đơn hàng:{" "}
+                    <Link
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                      to={`${ordersPath}?order=${encodeURIComponent(quote.orderId)}`}
+                    >
+                      {quote.orderCode}
+                    </Link>
                   </p>
                 )}
                 {quote.resultNote && <p className="text-sm text-muted-foreground italic">Ghi chú: {quote.resultNote}</p>}
@@ -425,6 +451,7 @@ export default function RequestQuotesPage() {
           onOpenChange={setIsCreateOrderOpen}
           onCreated={handleOrderCreated}
           initialQuote={{
+            requestQuoteId: quote.id,
             customerId: quote.customerId,
             contactName: quote.contactName,
             contactPhone: quote.contactPhone,

@@ -150,6 +150,11 @@ export interface StaffCreateOrderRequest {
   customerId: string;
   discountPercent?: number;
   order: CreateOrderRequest;
+  /**
+   * Wholesale quote this order fulfils. The quote must be IN_PROGRESS, belong to `customerId`, and the
+   * caller must be its handler or a manager; on success BE moves it to ORDERED and links the order.
+   */
+  requestQuoteId?: string;
 }
 
 export interface UpdateOrderStatusRequest {

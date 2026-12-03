@@ -1,3 +1,6 @@
+import { BellOff } from "lucide-react";
+import { RouteErrorBoundary } from "@/components/common/ErrorBoundary";
+import { Button } from "@/components/ui/button";
 import { MobileSidebar } from "./MobileSidebar";
 import { NotificationButton } from "./NotificationButton";
 import { UserDropdown } from "./UserDropdown";
@@ -12,7 +15,15 @@ export function Header({ role }: { role: UserRole }) {
         <Breadcrumbs />
       </div>
       <div className="flex items-center gap-1">
-        <NotificationButton />
+        <RouteErrorBoundary
+          fallback={
+            <Button variant="ghost" size="icon" disabled aria-label="Thông báo tạm thời không hiển thị được">
+              <BellOff className="h-5 w-5" />
+            </Button>
+          }
+        >
+          <NotificationButton />
+        </RouteErrorBoundary>
         <UserDropdown />
       </div>
     </header>
