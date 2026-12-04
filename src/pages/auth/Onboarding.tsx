@@ -1,9 +1,7 @@
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { TFunction } from "i18next";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,25 +15,37 @@ import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced", "professional"] as const;
 const INTEREST_OPTIONS = ["bread", "pastry", "cakes", "cookies", "sourdough", "chocolate", "glutenFree", "vegan"] as const;
+const EXPERIENCE_LABELS: Record<(typeof EXPERIENCE_LEVELS)[number], string> = {
+  beginner: "Mới bắt đầu",
+  intermediate: "Trung bình",
+  advanced: "Nâng cao",
+  professional: "Chuyên nghiệp",
+};
+const INTEREST_LABELS: Record<(typeof INTEREST_OPTIONS)[number], string> = {
+  bread: "Bánh mì",
+  pastry: "Bánh ngọt",
+  cakes: "Bánh kem",
+  cookies: "Bánh quy",
+  sourdough: "Bánh mì men tự nhiên",
+  chocolate: "Sô-cô-la",
+  glutenFree: "Không gluten",
+  vegan: "Thuần chay",
+};
 const MAX_AVATAR_BYTES = 1024 * 1024;
 
-const createOnboardingSchema = (t: TFunction<"onboarding">) =>
-  z.object({
-    name: z.string().min(2, t("validation.nameTooShort")),
-    experience: z.enum(EXPERIENCE_LEVELS, { message: t("validation.experienceRequired") }),
-    interests: z.array(z.string()),
-  });
+const schema = z.object({
+  name: z.string().min(2, "Tên quá ngắn."),
+  experience: z.enum(EXPERIENCE_LEVELS, { message: "Vui lòng chọn kinh nghiệm làm bánh." }),
+  interests: z.array(z.string()),
+});
 
-type OnboardingFormValues = z.infer<ReturnType<typeof createOnboardingSchema>>;
+type OnboardingFormValues = z.infer<typeof schema>;
 
 export default function Onboarding() {
-  const { t } = useTranslation("onboarding");
   const { user, completeOnboarding } = useAuth();
   const navigate = useNavigate();
   const [avatar, setAvatar] = useState<string | undefined>(user?.avatar);
   const [formError, setFormError] = useState<string | null>(null);
-
-  const schema = useMemo(() => createOnboardingSchema(t), [t]);
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(schema),
@@ -55,7 +65,7 @@ export default function Onboarding() {
   }
 
   function handleAvatarError() {
-    setFormError("avatarTooLarge");
+    setFormError("Ảnh phải nhỏ hơn 1 MB.");
   }
 
   async function finish(payload: Parameters<typeof completeOnboarding>[0]) {
@@ -64,7 +74,7 @@ export default function Onboarding() {
       const updatedUser = await completeOnboarding(payload);
       navigate(dashboardPathForRole(updatedUser.role), { replace: true });
     } catch {
-      setFormError("errors.saveFailed");
+      setFormError("Không thể lưu hồ sơ của bạn.");
     }
   }
 
@@ -74,8 +84,8 @@ export default function Onboarding() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
+        <CardTitle>Hoàn thiện hồ sơ</CardTitle>
+        <CardDescription>Hãy cho chúng tôi biết đôi điều về bạn. Bạn có thể thay đổi sau.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -87,9 +97,9 @@ export default function Onboarding() {
               onRemove={avatar ? () => setAvatar(undefined) : undefined}
               onError={handleAvatarError}
               maxSizeBytes={MAX_AVATAR_BYTES}
-              uploadLabel={t("avatarUpload")}
-              changeLabel={t("avatarChange")}
-              removeLabel={t("avatarRemove")}
+              uploadLabel="Tải ảnh lên"
+              changeLabel="Đổi ảnh"
+              removeLabel="Xóa ảnh"
             />
 
             <FormField
@@ -97,9 +107,9 @@ export default function Onboarding() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
+                  <FormLabel>Tên hiển thị</FormLabel>
                   <FormControl>
-                    <Input placeholder={t("namePlaceholder")} autoComplete="nickname" className="placeholder:text-muted-foreground/70" {...field} />
+                    <Input placeholder="Chúng tôi nên gọi bạn là gì?" autoComplete="nickname" className="placeholder:text-muted-foreground/70" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -111,17 +121,17 @@ export default function Onboarding() {
               name="experience"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("experience")}</FormLabel>
+                  <FormLabel>Kinh nghiệm làm bánh</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder={t("experiencePlaceholder")} />
+                        <SelectValue placeholder="Chọn trình độ của bạn" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {EXPERIENCE_LEVELS.map((level) => (
                         <SelectItem key={level} value={level}>
-                          {t(`experienceLevels.${level}`)}
+                          {EXPERIENCE_LABELS[level]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -136,7 +146,7 @@ export default function Onboarding() {
               name="interests"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("interests")}</FormLabel>
+                  <FormLabel>Sở thích</FormLabel>
                   <div className="flex flex-wrap gap-2">
                     {INTEREST_OPTIONS.map((interest) => {
                       const selected = field.value.includes(interest);
@@ -155,7 +165,7 @@ export default function Onboarding() {
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
-                          {t(`interestOptions.${interest}`)}
+                          {INTEREST_LABELS[interest]}
                         </button>
                       );
                     })}
@@ -165,17 +175,13 @@ export default function Onboarding() {
               )}
             />
 
-            {formError && (
-              <p className="text-sm text-destructive">
-                {formError === "avatarTooLarge" ? t("avatarTooLarge") : t("errors.saveFailed")}
-              </p>
-            )}
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
 
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? t("submitting") : t("submit")}
+              {form.formState.isSubmitting ? "Đang lưu…" : "Tiếp tục"}
             </Button>
             <Button type="button" variant="ghost" className="w-full" onClick={onSkip} disabled={form.formState.isSubmitting}>
-              {t("skip")}
+              Bỏ qua
             </Button>
           </form>
         </Form>

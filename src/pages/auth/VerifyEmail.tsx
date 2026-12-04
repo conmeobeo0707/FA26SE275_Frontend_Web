@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate } from "react-router-dom";
 import { CheckCircle2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,6 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 export default function VerifyEmail() {
-  const { t } = useTranslation("auth");
   const navigate = useNavigate();
   const { verifyEmail, resendVerificationCode, cancelRegistration, getPendingVerification } = useAuth();
 
@@ -34,7 +32,7 @@ export default function VerifyEmail() {
   // screen must not bounce back to /register while it is showing.
   const [pending, setPending] = useState(getPendingVerification);
   const [code, setCode] = useState("");
-  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -61,28 +59,27 @@ export default function VerifyEmail() {
       <Card>
         <CardHeader className="items-center text-center">
           <CheckCircle2 className="mb-2 size-12 justify-self-center text-primary" aria-hidden="true" />
-          <CardTitle>{t("verify.successTitle")}</CardTitle>
-          <CardDescription>{t("verify.successDescription")}</CardDescription>
+          <CardTitle>Đã xác minh email!</CardTitle>
+          <CardDescription>Tài khoản của bạn đã sẵn sàng. Vui lòng đăng nhập để tiếp tục…</CardDescription>
         </CardHeader>
       </Card>
     );
   }
 
   const secondsUntilResend = pending ? Math.max(0, Math.ceil((pending.resendAvailableAt - now) / 1000)) : 0;
-  const displayedError = errorKey;
   const canVerify = code.length === OTP_LENGTH && !isVerifying;
 
   async function handleVerify(event: React.FormEvent) {
     event.preventDefault();
     if (!canVerify) return;
-    setErrorKey(null);
+    setErrorMessage(null);
     setResent(false);
     setIsVerifying(true);
     try {
       await verifyEmail(code);
       setIsSuccess(true);
     } catch (error) {
-      setErrorKey(getAuthErrorMessage(error, t, "errors.verifyFailed"));
+      setErrorMessage(getAuthErrorMessage(error, "Không thể xác minh email."));
       setCode("");
     } finally {
       setIsVerifying(false);
@@ -90,7 +87,7 @@ export default function VerifyEmail() {
   }
 
   async function handleResend() {
-    setErrorKey(null);
+    setErrorMessage(null);
     setResent(false);
     setIsResending(true);
     try {
@@ -99,7 +96,7 @@ export default function VerifyEmail() {
       setNow(Date.now());
       setResent(true);
     } catch (error) {
-      setErrorKey(getAuthErrorMessage(error, t, "errors.verifyFailed"));
+      setErrorMessage(getAuthErrorMessage(error, "Không thể xác minh email."));
     } finally {
       setIsResending(false);
     }
@@ -114,8 +111,8 @@ export default function VerifyEmail() {
     <Card>
       <CardHeader className="items-center text-center">
         <IconCircle icon={Mail} size="lg" tone="mutedPrimary" className="mb-2 justify-self-center" />
-        <CardTitle>{t("verify.title")}</CardTitle>
-        <CardDescription>{t("verify.description", { email: maskEmail(pending?.email ?? "") })}</CardDescription>
+        <CardTitle>Xác minh email của bạn</CardTitle>
+        <CardDescription>Chúng tôi đã gửi mã gồm 6 chữ số tới {maskEmail(pending?.email ?? "")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleVerify} className="space-y-4">
@@ -123,33 +120,33 @@ export default function VerifyEmail() {
             value={code}
             onChange={(next) => {
               setCode(next);
-              setErrorKey(null);
+              setErrorMessage(null);
             }}
             length={OTP_LENGTH}
-            invalid={displayedError !== null}
+            invalid={errorMessage !== null}
             disabled={isVerifying}
             autoFocus
-            ariaLabel={t("verify.codeLabel")}
+            ariaLabel="Mã xác minh"
           />
 
           <div className="min-h-5 text-center text-sm" aria-live="polite">
-            {displayedError && <p className="text-destructive">{displayedError}</p>}
-            {!displayedError && resent && <p className="text-muted-foreground">{t("verify.resent")}</p>}
+            {errorMessage && <p className="text-destructive">{errorMessage}</p>}
+            {!errorMessage && resent && <p className="text-muted-foreground">Đã gửi mã mới.</p>}
           </div>
 
           <Button type="submit" className="w-full" disabled={!canVerify}>
-            {isVerifying ? t("verify.submitting") : t("verify.submit")}
+            {isVerifying ? "Đang xác minh…" : "Xác minh email"}
           </Button>
         </form>
 
         <div className="mt-4 flex flex-col items-center gap-1 text-sm">
           {secondsUntilResend > 0 ? (
             <span className="text-muted-foreground">
-              {t("verify.resendIn", { time: formatCountdown(secondsUntilResend) })}
+              Gửi lại mã sau {formatCountdown(secondsUntilResend)}
             </span>
           ) : (
             <Button type="button" variant="link" className="h-auto p-0" onClick={handleResend} disabled={isResending}>
-              {isResending ? t("verify.resending") : t("verify.resend")}
+              {isResending ? "Đang gửi…" : "Gửi lại mã"}
             </Button>
           )}
           <Button
@@ -158,7 +155,7 @@ export default function VerifyEmail() {
             className="h-auto p-0 text-muted-foreground"
             onClick={handleChangeEmail}
           >
-            {t("verify.changeEmail")}
+            Đổi email
           </Button>
         </div>
       </CardContent>
