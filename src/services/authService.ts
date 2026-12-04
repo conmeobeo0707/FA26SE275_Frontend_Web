@@ -109,7 +109,7 @@ export const authService = {
     // Customers use the mobile app; don't keep a web session for them.
     if (user.role === "CUSTOMER") {
       authService.clearLocalSession();
-      throw new Error("errors.customerNotAllowed");
+      throw new Error("Tài khoản khách hàng không thể đăng nhập trên web. Vui lòng sử dụng ứng dụng di động.");
     }
     persistUser(user, rememberMe);
     return user;
@@ -134,14 +134,14 @@ export const authService = {
 
   async resendVerificationCode(): Promise<PendingVerification> {
     const pending = readPending();
-    if (!pending) throw new Error("errors.noPendingRegistration");
+    if (!pending) throw new Error("Không có đăng ký nào đang chờ. Vui lòng đăng ký lại.");
     await api.post("/api/v1/auth/resend-verification", { email: pending.email });
     return writePending({ ...pending, resendAvailableAt: Date.now() + RESEND_COOLDOWN_MS });
   },
 
   async verifyEmail(code: string): Promise<void> {
     const pending = readPending();
-    if (!pending) throw new Error("errors.noPendingRegistration");
+    if (!pending) throw new Error("Không có đăng ký nào đang chờ. Vui lòng đăng ký lại.");
     await api.post("/api/v1/auth/verify-email", { email: pending.email, code });
     sessionStorage.removeItem(PENDING_STORAGE_KEY);
   },
@@ -153,7 +153,7 @@ export const authService = {
   async completeOnboarding(payload: OnboardingPayload): Promise<User> {
     await delay(MOCK_DELAY_MS);
     const current = authService.getStoredUser();
-    if (!current) throw new Error("errors.notAuthenticated");
+    if (!current) throw new Error("Bạn cần đăng nhập trước.");
     const user: User = { ...current, ...payload, onboardingCompleted: true };
     updateStoredUser(user);
     return user;
