@@ -13,10 +13,11 @@ export interface ApiNotification {
   id: string;
   title: string;
   content: string;
-  refType: NotificationRefType;
-  refId: string;
+  /** Either can be null (BE notification with nothing to open). */
+  refType: NotificationRefType | null;
+  refId: string | null;
   read: boolean;
-  readAt?: string;
+  readAt: string | null;
   createdAt: string;
 }
 

@@ -15,13 +15,15 @@ interface ExpenseVoucherSummaryCardsProps {
   to: string;
   /** Period label shown on the "Tổng chi" card, e.g. "năm 2026". */
   periodLabel: string;
+  /** Bump after creating / editing / cancelling a voucher, so the totals are reloaded. */
+  refreshKey?: number;
 }
 
 /**
  * Expense voucher stat cards for the selected period (`/manager/expense-vouchers`).
  * All counting/summing is done by the backend — see `EXPENSE_VOUCHER_SUMMARY_API_SPEC.md`.
  */
-export function ExpenseVoucherSummaryCards({ from, to, periodLabel }: ExpenseVoucherSummaryCardsProps) {
+export function ExpenseVoucherSummaryCards({ from, to, periodLabel, refreshKey = 0 }: ExpenseVoucherSummaryCardsProps) {
   const [summary, setSummary] = useState<ExpenseVoucherSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +31,7 @@ export function ExpenseVoucherSummaryCards({ from, to, periodLabel }: ExpenseVou
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setError(null);
     expenseVoucherService
       .summary(from, to)
       .then((data) => {
@@ -43,7 +46,7 @@ export function ExpenseVoucherSummaryCards({ from, to, periodLabel }: ExpenseVou
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, refreshKey]);
 
   return (
     <div className="flex flex-col gap-3">

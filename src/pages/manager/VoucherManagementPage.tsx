@@ -636,7 +636,7 @@ export default function VoucherManagementPage() {
                 disabled={Boolean(editing?.usedQuantity)}
                 onValueChange={(value) => updateForm("discountType", value as VoucherDiscountType)}
               >
-                <SelectTrigger id="voucher-discount-type">
+                <SelectTrigger id="voucher-discount-type" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

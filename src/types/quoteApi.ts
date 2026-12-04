@@ -24,12 +24,13 @@ export interface ApiRequestQuoteSummary {
   resultNote?: string | null;
 }
 
+/** Product fields are null when the product or unit was deleted after the customer sent the request. */
 export interface ApiRequestQuoteItem {
   productUnitId: string;
-  productId: string;
-  productName: string;
-  sku: string;
-  unitName: string;
+  productId: string | null;
+  productName: string | null;
+  sku: string | null;
+  unitName: string | null;
   quantity: number;
 }
 

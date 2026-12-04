@@ -7,14 +7,20 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { requestQuoteService } from "@/services/requestQuoteService"
 import type { ApiRequestQuoteStaffSummary } from "@/types"
 
+interface RequestQuoteSummaryCardsProps {
+  /** Bump after claim / reject / ordered so the snapshot is reloaded. */
+  refreshKey?: number
+}
+
 /** Request quote summary cards (`/api/v1/staff/request-quotes/summary`), shared by the Manager and Staff pages. No time filter, no click-to-filter. */
-export function RequestQuoteSummaryCards() {
+export function RequestQuoteSummaryCards({ refreshKey = 0 }: RequestQuoteSummaryCardsProps) {
   const [summary, setSummary] = useState<ApiRequestQuoteStaffSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    setError(null)
     requestQuoteService
       .summary()
       .then((data) => {
@@ -29,7 +35,7 @@ export function RequestQuoteSummaryCards() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refreshKey])
 
   return (
     <div className="flex flex-col gap-3">
@@ -41,9 +47,9 @@ export function RequestQuoteSummaryCards() {
         ) : (
           <>
             <StatCard label="Tổng yêu cầu" value={summary.totalRequests} icon={ListTodo} />
-            <StatCard label="Đang chờ người nhận" value={summary.waitingClaim} icon={Clock} />
+            <StatCard label="Chờ tiếp nhận" value={summary.waitingClaim} icon={Clock} />
             <StatCard label="Bạn đã xử lý" value={summary.handledByMe} icon={UserCheck} />
-            <StatCard label="Đã lên đơn" value={summary.ordered} icon={CheckCircle2} />
+            <StatCard label="Đã tạo đơn" value={summary.ordered} icon={CheckCircle2} />
           </>
         )}
       </div>

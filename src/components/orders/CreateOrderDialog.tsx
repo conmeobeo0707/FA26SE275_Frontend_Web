@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { getApiErrorMessage } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
 import { formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { shippingService } from "@/services/shippingService"
@@ -78,7 +78,7 @@ let lineKey = 0
 const newLine = (): Line => ({ key: ++lineKey, productId: "", unitId: "", quantity: "1" })
 const lineFromQuoteItem = (item: ApiRequestQuoteItem): Line => ({
   key: ++lineKey,
-  productId: item.productId,
+  productId: item.productId ?? "",
   unitId: item.productUnitId,
   quantity: String(item.quantity),
 })
@@ -129,8 +129,12 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     })
     setLines(initialQuote.items.length > 0 ? initialQuote.items.map(lineFromQuoteItem) : [newLine()])
     loadAddressesFor(initialQuote.customerId)
+    // Keyed on the quote id: the parent passes a fresh object each render, which would otherwise re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialQuote])
+  }, [open, initialQuote?.requestQuoteId])
+
+  /** Lines come from the customer's wholesale quote and must be ordered exactly as requested. */
+  const isFromQuote = Boolean(initialQuote)
 
   function reset() {
     setCustomerQuery("")
@@ -234,18 +238,26 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     [lines],
   )
 
-  function validateItems(): string | null {
+  /** `checkStock: false` skips the sellable/stock checks, so a quote order can still be quoted for shipping and only fails at submit. */
+  function validateItems({ checkStock = true }: { checkStock?: boolean } = {}): string | null {
     if (parsedItems.length === 0) return "Cần ít nhất một sản phẩm."
     for (const item of parsedItems) {
       if (!item.productUnitId) return "Mỗi dòng cần chọn sản phẩm và đơn vị."
       if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_ORDER_QUANTITY) {
         return "Số lượng phải là số nguyên từ 1 đến 1000."
       }
+      if (!checkStock) continue
       const unit = saleUnits(item.raw.productId).find((u) => u.unitId === item.productUnitId)
-      if (!unit) return "Có sản phẩm hoặc đơn vị không còn bán được. Hãy chọn lại."
+      if (!unit) {
+        return isFromQuote
+          ? "Có sản phẩm trong yêu cầu không còn bán được. Hãy liên hệ khách hoặc từ chối yêu cầu."
+          : "Có sản phẩm hoặc đơn vị không còn bán được. Hãy chọn lại."
+      }
       if (unit.availableQuantity !== undefined && item.quantity > unit.availableQuantity) {
         const name = products.find((p) => p.productId === item.raw.productId)?.name
-        return `${name} chỉ còn ${unit.availableQuantity} ${unit.unitName}.`
+        return isFromQuote
+          ? `${name} chỉ còn ${unit.availableQuantity} ${unit.unitName}, không đủ cho yêu cầu. Hãy liên hệ khách hoặc từ chối yêu cầu.`
+          : `${name} chỉ còn ${unit.availableQuantity} ${unit.unitName}.`
       }
     }
     const ids = parsedItems.map((i) => i.productUnitId)
@@ -258,7 +270,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       setError("Hãy chọn địa chỉ giao hàng trước.")
       return
     }
-    const itemsError = validateItems()
+    const itemsError = validateItems({ checkStock: !isFromQuote })
     if (itemsError) {
       setError(itemsError)
       return
@@ -277,7 +289,12 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       setRateId(result[0]?.id ?? "")
       if (result.length === 0) setError("Không có đơn vị vận chuyển nào cho địa chỉ này.")
     } catch (e) {
-      setError(getApiErrorMessage(e, "Không lấy được phí vận chuyển."))
+      // BE `resolveLines` rejects inactive / not-for-sale units before quoting shipping.
+      setError(
+        getApiErrorCode(e) === "PRODUCT_NOT_AVAILABLE"
+          ? "Không thể lấy phí vận chuyển vì có sản phẩm trong đơn hiện không còn bán."
+          : getApiErrorMessage(e, "Không lấy được phí vận chuyển."),
+      )
     } finally {
       setIsLoadingRates(false)
     }
@@ -333,6 +350,14 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       onCreated(created)
       handleOpenChange(false)
     } catch (e) {
+      if (getApiErrorCode(e) === "PRODUCT_NOT_AVAILABLE") {
+        setError(
+          isFromQuote
+            ? "Không thể tạo đơn vì có sản phẩm trong yêu cầu hiện không còn bán. Hãy liên hệ khách hoặc từ chối yêu cầu."
+            : "Không thể tạo đơn vì có sản phẩm trong đơn hiện không còn bán.",
+        )
+        return
+      }
       setError(
         getApiErrorMessage(e, "Không tạo được đơn hàng.", {
           404: "Không tìm thấy khách hàng hoặc sản phẩm.",
@@ -362,9 +387,13 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 <span>
                   {selectedCustomer.fullName} · {selectedCustomer.phone}
                 </span>
-                <Button type="button" variant="ghost" size="sm" onClick={changeCustomer} disabled={isLoadingAddresses}>
-                  Đổi khách
-                </Button>
+                {isFromQuote ? (
+                  <span className="text-xs text-muted-foreground">Theo yêu cầu đặt sỉ</span>
+                ) : (
+                  <Button type="button" variant="ghost" size="sm" onClick={changeCustomer} disabled={isLoadingAddresses}>
+                    Đổi khách
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="flex gap-2">
@@ -407,7 +436,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                   invalidateRates()
                 }}
               >
-                <SelectTrigger aria-label="Địa chỉ giao hàng">
+                <SelectTrigger aria-label="Địa chỉ giao hàng" className="w-full">
                   <SelectValue placeholder="Chọn địa chỉ giao hàng" />
                 </SelectTrigger>
                 <SelectContent>
@@ -425,18 +454,58 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label>Sản phẩm</Label>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, newLine()])}>
-                <Plus className="size-4" />
-                Thêm dòng
-              </Button>
+              {!isFromQuote && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, newLine()])}>
+                  <Plus className="size-4" />
+                  Thêm dòng
+                </Button>
+              )}
             </div>
-            {lines.map((line) => {
+            {isFromQuote && initialQuote && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Sản phẩm lấy đúng theo yêu cầu đặt sỉ của khách, không thể chỉnh sửa.
+                </p>
+                <ul className="divide-y rounded-md border text-sm">
+                  {initialQuote.items.map((item) => {
+                    const unit = saleUnits(item.productId ?? "").find((u) => u.unitId === item.productUnitId)
+                    const notSellable = products.length > 0 && !unit
+                    const shortage =
+                      unit?.availableQuantity !== undefined && item.quantity > unit.availableQuantity
+                    return (
+                      <li key={item.productUnitId} className="flex items-start justify-between gap-4 p-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{item.productName ?? "Sản phẩm không còn tồn tại"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {[item.sku, item.unitName].filter(Boolean).join(" · ") || "—"}
+                            {unit && ` · ${formatVND(unit.sellingPrice)}`}
+                          </p>
+                          {notSellable && <p className="text-xs text-destructive">Đơn vị này không còn bán.</p>}
+                          {shortage && (
+                            <p className="text-xs text-destructive">
+                              Chỉ còn {unit.availableQuantity} {unit.unitName} trong kho.
+                            </p>
+                          )}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-medium">× {item.quantity}</p>
+                          {unit && (
+                            <p className="text-xs text-muted-foreground">{formatVND(unit.sellingPrice * item.quantity)}</p>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+            {!isFromQuote && lines.map((line) => {
               const units = saleUnits(line.productId)
               const available = units.find((u) => u.unitId === line.unitId)?.availableQuantity
               return (
-                <div key={line.key} className="grid grid-cols-[1fr_8rem_6rem_auto] gap-2">
+                <div key={line.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,13rem)_5rem_auto] gap-2">
                   <Select value={line.productId} onValueChange={(v) => updateLine(line.key, { productId: v, unitId: "" })}>
-                    <SelectTrigger aria-label="Sản phẩm">
+                    <SelectTrigger aria-label="Sản phẩm" className="w-full">
                       <SelectValue placeholder="Sản phẩm" />
                     </SelectTrigger>
                     <SelectContent>
@@ -448,7 +517,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                     </SelectContent>
                   </Select>
                   <Select value={line.unitId} onValueChange={(v) => updateLine(line.key, { unitId: v })} disabled={!line.productId}>
-                    <SelectTrigger aria-label="Đơn vị">
+                    <SelectTrigger aria-label="Đơn vị" className="w-full">
                       <SelectValue placeholder="Đơn vị" />
                     </SelectTrigger>
                     <SelectContent>
@@ -499,7 +568,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                   invalidateRates()
                 }}
               >
-                <SelectTrigger id="order-payment-method">
+                <SelectTrigger id="order-payment-method" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -542,7 +611,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             </div>
             {rates.length > 0 && (
               <Select value={rateId} onValueChange={setRateId}>
-                <SelectTrigger id="order-shipping">
+                <SelectTrigger id="order-shipping" className="w-full">
                   <SelectValue placeholder="Chọn đơn vị vận chuyển" />
                 </SelectTrigger>
                 <SelectContent>
