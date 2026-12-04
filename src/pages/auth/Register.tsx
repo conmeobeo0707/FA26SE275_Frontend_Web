@@ -1,9 +1,7 @@
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,29 +11,25 @@ import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
-const createRegisterSchema = (t: TFunction<"auth">) =>
-  z
-    .object({
-      name: z.string().min(2, t("validation.nameTooShort")),
-      email: z.string().email(t("validation.emailInvalid")),
-      password: z.string().min(6, t("validation.passwordMin")),
-      confirmPassword: z.string(),
-      acceptTerms: z.boolean().refine((accepted) => accepted, t("validation.termsRequired")),
-    })
-    .refine((data) => data.password === data.confirmPassword, {
-      message: t("validation.passwordMismatch"),
-      path: ["confirmPassword"],
-    });
+const registerSchema = z
+  .object({
+    name: z.string().min(2, "Tên quá ngắn."),
+    email: z.string().email("Vui lòng nhập địa chỉ email hợp lệ."),
+    password: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự."),
+    confirmPassword: z.string(),
+    acceptTerms: z.boolean().refine((accepted) => accepted, "Bạn cần đồng ý với điều khoản để tiếp tục."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Mật khẩu không khớp.",
+    path: ["confirmPassword"],
+  });
 
-type RegisterFormValues = z.infer<ReturnType<typeof createRegisterSchema>>;
+type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export default function Register() {
-  const { t } = useTranslation("auth");
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
-
-  const registerSchema = useMemo(() => createRegisterSchema(t), [t]);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -49,15 +43,15 @@ export default function Register() {
       await registerUser(values);
       navigate(ROUTES.verifyEmail, { replace: true });
     } catch (error) {
-      setFormError(getAuthErrorMessage(error, t, "errors.registerFailed"));
+      setFormError(getAuthErrorMessage(error, "Không thể tạo tài khoản."));
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("register.title")}</CardTitle>
-        <CardDescription>{t("register.description")}</CardDescription>
+        <CardTitle>Tạo tài khoản</CardTitle>
+        <CardDescription>Tham gia CrumbTrail. Chúng tôi sẽ gửi mã qua email để xác minh địa chỉ của bạn.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>
@@ -67,10 +61,10 @@ export default function Register() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("register.name")}</FormLabel>
+                  <FormLabel>Họ và tên</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder={t("register.namePlaceholder")}
+                      placeholder="Nguyễn Văn A"
                       autoComplete="name"
                       className="placeholder:text-muted-foreground/70"
                       {...field}
@@ -85,7 +79,7 @@ export default function Register() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("register.email")}</FormLabel>
+                  <FormLabel>Email</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
@@ -104,7 +98,7 @@ export default function Register() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("register.password")}</FormLabel>
+                  <FormLabel>Mật khẩu</FormLabel>
                   <FormControl>
                     <Input type="password" autoComplete="new-password" {...field} />
                   </FormControl>
@@ -117,7 +111,7 @@ export default function Register() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("register.confirmPassword")}</FormLabel>
+                  <FormLabel>Xác nhận mật khẩu</FormLabel>
                   <FormControl>
                     <Input type="password" autoComplete="new-password" {...field} />
                   </FormControl>
@@ -141,23 +135,23 @@ export default function Register() {
                         ref={field.ref}
                       />
                     </FormControl>
-                    <FormLabel className="font-normal">{t("register.terms")}</FormLabel>
+                    <FormLabel className="font-normal">Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật</FormLabel>
                   </div>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            {formError && <p className="text-sm text-destructive">{t(formError, { defaultValue: formError })}</p>}
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? t("register.submitting") : t("register.submit")}
+              {form.formState.isSubmitting ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
             </Button>
           </form>
         </Form>
 
         <p className="text-center text-sm text-muted-foreground">
-          {t("register.haveAccount")}{" "}
+          Đã có tài khoản?{" "}
           <Link to={ROUTES.login} className="text-primary hover:underline">
-            {t("register.logIn")}
+            Đăng nhập
           </Link>
         </p>
       </CardContent>

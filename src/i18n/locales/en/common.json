@@ -1,9 +1,0 @@
-{
-  "language": "Language",
-  "nav": {
-    "login": "Log in",
-    "signUp": "Sign up",
-    "dashboard": "Dashboard"
-  },
-  "footer": "© {{year}} CrumbTrail. AI-driven recipe & ingredient marketplace for bakers."
-}

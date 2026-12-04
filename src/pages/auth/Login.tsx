@@ -1,10 +1,8 @@
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { TFunction } from "i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,14 +12,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { ROUTES, dashboardPathForRole } from "@/config/routes";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
-const createLoginSchema = (t: TFunction<"auth">) =>
-  z.object({
-    email: z.string().email(t("validation.emailInvalid")),
-    password: z.string().min(1, t("validation.passwordRequired")),
-    rememberMe: z.boolean(),
-  });
+const loginSchema = z.object({
+  email: z.string().email("Vui lòng nhập địa chỉ email hợp lệ."),
+  password: z.string().min(1, "Vui lòng nhập mật khẩu."),
+  rememberMe: z.boolean(),
+});
 
-type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>;
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 const REMEMBERED_EMAIL_KEY = "remembered_email";
 
@@ -43,14 +40,11 @@ function writeRememberedEmail(email: string | null): void {
 }
 
 export default function Login() {
-  const { t } = useTranslation("auth");
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-
-  const loginSchema = useMemo(() => createLoginSchema(t), [t]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -70,15 +64,15 @@ export default function Login() {
       writeRememberedEmail(values.rememberMe ? values.email : null);
       navigate(from ?? dashboardPathForRole(loggedInUser.role), { replace: true });
     } catch (error) {
-      setFormError(getAuthErrorMessage(error, t, "errors.loginFailed"));
+      setFormError(getAuthErrorMessage(error, "Không thể đăng nhập."));
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("login.title")}</CardTitle>
-        <CardDescription>{t("login.description")}</CardDescription>
+        <CardTitle>Chào mừng trở lại</CardTitle>
+        <CardDescription>Đăng nhập vào tài khoản CrumbTrail của bạn.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>
@@ -88,7 +82,7 @@ export default function Login() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("login.email")}</FormLabel>
+                  <FormLabel>Email</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
@@ -108,9 +102,9 @@ export default function Login() {
               render={({ field }) => (
                 <FormItem>
                   <div className="flex items-center justify-between">
-                    <FormLabel>{t("login.password")}</FormLabel>
+                    <FormLabel>Mật khẩu</FormLabel>
                     <Link to={ROUTES.forgotPassword} className="text-xs text-primary hover:underline">
-                      {t("login.forgotPassword")}
+                      Quên mật khẩu?
                     </Link>
                   </div>
                   <FormControl>
@@ -125,7 +119,7 @@ export default function Login() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
+                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                         className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
                       >
                         {!showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -151,21 +145,21 @@ export default function Login() {
                       ref={field.ref}
                     />
                   </FormControl>
-                  <FormLabel className="font-normal">{t("login.rememberMe")}</FormLabel>
+                  <FormLabel className="font-normal">Ghi nhớ đăng nhập trong 30 ngày</FormLabel>
                 </FormItem>
               )}
             />
             {formError && <p className="text-sm text-destructive">{formError}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? t("login.submitting") : t("login.submit")}
+              {form.formState.isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
             </Button>
           </form>
         </Form>
 
         <p className="text-center text-sm text-muted-foreground">
-          {t("login.noAccount")}{" "}
+          Chưa có tài khoản?{" "}
           <Link to={ROUTES.register} className="text-primary hover:underline">
-            {t("login.signUp")}
+            Đăng ký
           </Link>
         </p>
       </CardContent>
