@@ -381,7 +381,7 @@ export default function BatchManagementPage() {
       )}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <Select value={selectedProductId || "ALL"} onValueChange={(value) => { setSelectedProductId(value === "ALL" ? "" : value); setLotPage(0); }}>
-          <SelectTrigger aria-label="Lọc theo sản phẩm">
+          <SelectTrigger aria-label="Lọc theo sản phẩm" className="w-full">
             <SelectValue placeholder="Chọn sản phẩm" />
           </SelectTrigger>
           <SelectContent>

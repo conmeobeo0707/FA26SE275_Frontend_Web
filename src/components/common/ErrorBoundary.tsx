@@ -8,6 +8,8 @@ interface ErrorBoundaryProps {
   children: ReactNode;
   /** When this value changes (e.g. the route), a caught error is cleared and children re-render. */
   resetKey?: unknown;
+  /** Replaces the full-page message, for small areas such as a header widget. */
+  fallback?: ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -39,7 +41,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   private reset = () => this.setState({ error: null });
 
   render() {
-    if (this.state.error) return <ErrorFallback onRetry={this.reset} />;
+    if (this.state.error) {
+      return this.props.fallback !== undefined ? this.props.fallback : <ErrorFallback onRetry={this.reset} />;
+    }
     return this.props.children;
   }
 }
@@ -67,7 +71,11 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
 }
 
 /** ErrorBoundary that clears itself when the user navigates to another route. */
-export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+export function RouteErrorBoundary({ children, fallback }: Omit<ErrorBoundaryProps, "resetKey">) {
   const { pathname } = useLocation();
-  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+  return (
+    <ErrorBoundary resetKey={pathname} fallback={fallback}>
+      {children}
+    </ErrorBoundary>
+  );
 }

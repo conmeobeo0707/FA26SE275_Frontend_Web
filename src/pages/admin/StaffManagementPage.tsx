@@ -4,7 +4,8 @@ import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
 import { getApiErrorCode } from "@/lib/apiError"
-import { formatDate, formatDateTimeUtc } from "@/lib/format"
+import { copyToClipboard } from "@/lib/clipboard"
+import { formatDate, initialsOf, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
@@ -82,24 +83,6 @@ const ROLE_BADGE_CLASS: Record<StaffRole, string> = {
   [StaffRole.Staff]: STATUS_TONE_CLASS.info,
   [StaffRole.Manager]: STATUS_TONE_CLASS.active,
   [StaffRole.BakerStaff]: STATUS_TONE_CLASS.progress,
-}
-
-/** Initials for the avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
-function initialsOf(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/)
-  if (parts.length === 0) return "?"
-  const first = parts[0][0] ?? ""
-  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
-  return (first + last).toUpperCase()
-}
-
-async function copyToClipboard(value: string, label: string) {
-  try {
-    await navigator.clipboard.writeText(value)
-    toast.success(`Đã sao chép ${label}`)
-  } catch {
-    toast.error(`Không thể sao chép ${label}`)
-  }
 }
 
 type StatusFilter = AccountStatus | "all"

@@ -183,6 +183,7 @@ export default function AIVideoGeneration() {
       if (notification.refType !== NotificationRefType.RecipeVideo) continue;
       if (handledNotificationIds.current.has(notification.id)) continue;
       const recipeId = notification.refId;
+      if (!recipeId) continue;
       const startedAt = processingSince[recipeId];
       // Ignore notifications for renders we aren't tracking, or ones sent before the current render began.
       if (!startedAt || new Date(notification.createdAt).getTime() < startedAt - 60_000) continue;

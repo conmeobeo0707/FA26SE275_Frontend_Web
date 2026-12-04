@@ -1,33 +1,25 @@
-import { useEffect, useState } from "react";
-import { Bell, CheckCheck, FileText, MessageCircle, Package, Star, Video } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Bell, CheckCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconCircle } from "@/components/common/IconCircle";
-import { formatRelativeTime } from "@/lib/format";
+import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { ROUTES } from "@/config/routes";
-import type { ApiNotification, NotificationRefType } from "@/types";
-
-const ICONS: Record<NotificationRefType, typeof Bell> = {
-  ORDER: Package,
-  COMMENT: MessageCircle,
-  RATING: Star,
-  REQUEST_QUOTE: FileText,
-  RECIPE_VIDEO: Video,
-};
+import { notificationIcon, useOpenNotification } from "@/hooks/useOpenNotification";
+import type { ApiNotification } from "@/types";
 
 const PREVIEW_SIZE = 8;
 
 export function NotificationButton() {
   const navigate = useNavigate();
   const unreadCount = useNotificationStore((state) => state.unreadCount);
-  const setUnreadCount = useNotificationStore((state) => state.setUnreadCount);
+  const refreshUnreadCount = useNotificationStore((state) => state.refreshUnreadCount);
   const liveNotifications = useNotificationStore((state) => state.recent);
-  const decrementUnread = useNotificationStore((state) => state.decrementUnread);
   const markAllReadInStore = useNotificationStore((state) => state.markAllRead);
 
   const [open, setOpen] = useState(false);
@@ -35,13 +27,10 @@ export function NotificationButton() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Baseline from REST; live updates after this come from the WebSocket
-    // push in notificationSocket.ts via the store.
-    notificationService
-      .unreadCount()
-      .then(({ unreadCount: count }) => setUnreadCount(count))
-      .catch(() => setUnreadCount(0));
-  }, [setUnreadCount]);
+    // Baseline from REST; after this the WebSocket pushes keep it live, and every socket
+    // (re)connect / return to the tab resyncs it (notificationSocket.ts).
+    void refreshUnreadCount();
+  }, [refreshUnreadCount]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,18 +53,13 @@ export function NotificationButton() {
     });
   }, [liveNotifications]);
 
+  const replaceItem = useCallback((updated: ApiNotification) => {
+    setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+  }, []);
+  const openNotification = useOpenNotification(replaceItem);
+
   async function handleItemClick(notification: ApiNotification) {
-    if (!notification.read) {
-      try {
-        const updated = await notificationService.markRead(notification.id);
-        setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-        decrementUnread();
-      } catch {
-        // Ignore — the item still navigates even if marking as read failed.
-      }
-    }
-    setOpen(false);
-    navigate(ROUTES.notifications);
+    if (await openNotification(notification)) setOpen(false);
   }
 
   async function handleMarkAllRead() {
@@ -125,28 +109,36 @@ export function NotificationButton() {
           )}
           {!loading &&
             items.map((notification) => {
-              const Icon = ICONS[notification.refType] ?? Bell;
+              const Icon = notificationIcon(notification.refType);
               return (
                 <button
                   key={notification.id}
                   type="button"
                   onClick={() => handleItemClick(notification)}
                   className={cn(
-                    "flex w-full items-start gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/15",
+                    "relative flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/15 focus-visible:bg-accent/15 focus-visible:outline-none",
                     !notification.read && "bg-primary/5",
                   )}
                 >
-                  <IconCircle icon={Icon} size="sm" tone="muted" />
+                  {/* Same unread cues as the notifications page: left bar, primary icon, bold title. */}
+                  {!notification.read && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary" />}
+                  <IconCircle icon={Icon} size="sm" tone={notification.read ? "muted" : "primary"} />
+                  {/* Every line is single-line (truncated, full text on hover) so all rows share one height. */}
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="truncate text-sm font-medium">{notification.title}</p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{notification.content}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p
+                      className={cn("truncate text-sm", notification.read ? "font-medium" : "font-semibold")}
+                      title={notification.title}
+                    >
+                      {notification.title}
+                      {!notification.read && <span className="sr-only"> (chưa đọc)</span>}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground" title={notification.content}>
+                      {notification.content}
+                    </p>
+                    <p className="text-xs text-muted-foreground" title={formatDateTime(notification.createdAt)}>
                       {formatRelativeTime(notification.createdAt)}
                     </p>
                   </div>
-                  {!notification.read && (
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  )}
                 </button>
               );
             })}

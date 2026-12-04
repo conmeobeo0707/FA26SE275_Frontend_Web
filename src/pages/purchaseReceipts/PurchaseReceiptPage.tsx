@@ -120,6 +120,8 @@ export default function PurchaseReceiptPage() {
   const [totalPages, setTotalPages] = useState(0);
   const latestNotesRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
+  /** Bumped after a successful action so the KPI cards reload. */
+  const [summaryKey, setSummaryKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -329,6 +331,7 @@ export default function PurchaseReceiptPage() {
       if (editingId) await stockInService.update(editingId, payload);
       else await stockInService.create(payload);
       setDialogOpen(false);
+      setSummaryKey((k) => k + 1);
       await loadNotes();
     } catch (saveError) {
       setFormError(
@@ -352,6 +355,7 @@ export default function PurchaseReceiptPage() {
         await stockInService.complete(stockInNote.noteId);
       else await stockInService.cancel(stockInNote.noteId);
       setPendingStatusChange(null);
+      setSummaryKey((k) => k + 1);
       await loadNotes();
     } catch {
       setStatusChangeError(
@@ -378,7 +382,7 @@ export default function PurchaseReceiptPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Phiếu nhập hàng" />
 
-      <PurchaseReceiptSummaryCards />
+      <PurchaseReceiptSummaryCards refreshKey={summaryKey} />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

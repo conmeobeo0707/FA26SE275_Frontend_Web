@@ -141,6 +141,77 @@ const STATIC_ERRORS: Record<string, string> = {
   VOUCHER_INVALID_DISCOUNT_VALUE: "Giá trị giảm không hợp lệ.",
   VOUCHER_ALREADY_USED_BY_USAGE: "Voucher đã có lượt sử dụng nên không thể đổi trường này.",
   VOUCHER_QUANTITY_BELOW_USED: "Tổng số lượng không được nhỏ hơn số lượt đã dùng.",
+  REQUEST_QUOTE_NOT_FOUND: "Không tìm thấy yêu cầu đặt sỉ.",
+  REQUEST_QUOTE_CUSTOMER_MISMATCH: "Yêu cầu đặt sỉ thuộc về khách hàng khác.",
+  REQUEST_QUOTE_INVALID_STATUS_TRANSITION: "Trạng thái yêu cầu đã thay đổi, vui lòng tải lại.",
+  REQUEST_QUOTE_NOT_HANDLER: "Chỉ người đã nhận xử lý hoặc Manager mới được thao tác trên yêu cầu đang xử lý.",
+  REQUEST_QUOTE_ALREADY_HANDLED: "Yêu cầu đã được xử lý hoặc không còn khả dụng.",
+  REQUEST_QUOTE_CANNOT_EDIT: "Chỉ sửa được yêu cầu đặt sỉ khi đang chờ nhận.",
+  REQUEST_QUOTE_CANNOT_CANCEL: "Trạng thái hiện tại của yêu cầu không cho phép hủy.",
+  DUPLICATE_ITEM: "Có sản phẩm bị lặp trong yêu cầu.",
+
+  // Codes below are shared by several BE modules with the same meaning (Order / RequestQuote /
+  // CustomerAddress / Warehouse / Product), so one message fits all of them.
+  CUSTOMER_NOT_FOUND: "Không tìm thấy khách hàng.",
+  PRODUCT_UNIT_NOT_FOUND: "Không tìm thấy đơn vị sản phẩm — có thể đã bị xóa.",
+  PRODUCT_NOT_AVAILABLE: "Có sản phẩm hoặc đơn vị hiện không còn bán.",
+  INSUFFICIENT_STOCK: "Tồn kho không đủ cho số lượng yêu cầu.",
+  EMAIL_ALREADY_EXISTS: "Đã có tài khoản dùng email này.",
+  NOT_FOUND: "Không tìm thấy dữ liệu, có thể đã bị xóa. Hãy tải lại trang.",
+  CONFLICT: "Dữ liệu đã thay đổi hoặc trạng thái hiện tại không cho phép thao tác này. Hãy tải lại trang và thử lại.",
+  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
+  UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+
+  // Orders (BE `OrderErrorCode`)
+  ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
+  ORDER_INVALID_STATUS_TRANSITION: "Không thể chuyển đơn hàng sang trạng thái này từ trạng thái hiện tại.",
+  ORDER_USE_CANCEL_ENDPOINT: "Hãy dùng chức năng Hủy đơn để hủy đơn hàng.",
+  ORDER_CANNOT_CANCEL: "Không thể hủy đơn hàng ở trạng thái hiện tại.",
+  ORDER_NOT_DELIVERED: "Đơn hàng chưa được giao.",
+  ORDER_PAYMENT_REQUIRED: "Đơn hàng chưa được thanh toán.",
+  INVALID_DATE_RANGE: "Khoảng thời gian không hợp lệ.",
+  PRODUCT_WEIGHT_MISSING: "Có đơn vị sản phẩm chưa khai báo khối lượng nên chưa tính được phí vận chuyển.",
+
+  // Shipping (BE `ShipmentErrorCode`)
+  SHIPMENT_NOT_FOUND: "Không tìm thấy vận đơn.",
+  GOSHIP_UNAVAILABLE: "Đơn vị vận chuyển đang không phản hồi. Vui lòng thử lại sau.",
+  GOSHIP_CREATE_FAILED: "Không tạo được vận đơn ở đơn vị vận chuyển. Vui lòng thử lại sau.",
+  SHIPPING_RATE_NOT_FOUND: "Gói vận chuyển đã chọn không còn khả dụng. Hãy lấy phí vận chuyển và chọn lại.",
+
+  // Products
+  DUPLICATE_SKU: "Mã SKU này đã được dùng.",
+
+  // Expense / receipt vouchers and their categories
+  EXPENSE_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu chi.",
+  EXPENSE_VOUCHER_ALREADY_CANCELLED: "Phiếu chi này đã được hủy.",
+  EXPENSE_VOUCHER_CANNOT_UPDATE: "Không thể cập nhật phiếu chi này.",
+  REQUIRE_MANAGER_ROLE: "Danh mục này chỉ Manager mới được dùng.",
+  EXPENSE_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục chi.",
+  EXPENSE_CATEGORY_NAME_EXISTED: "Tên danh mục chi đã tồn tại.",
+  EXPENSE_CATEGORY_IN_USE: "Danh mục chi đang được dùng trong phiếu chi nên không thể xóa.",
+  RECEIPT_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu thu.",
+  RECEIPT_CATEGORY_NOT_MANUAL: "Phiếu thu tạo tay chỉ được dùng danh mục Khác.",
+  SYSTEM_RECEIPT_CATEGORY_MISSING: "Hệ thống chưa cấu hình danh mục phiếu thu mặc định. Vui lòng liên hệ quản trị viên.",
+  RECEIPT_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục thu.",
+  RECEIPT_CATEGORY_NAME_EXISTED: "Tên danh mục thu đã tồn tại.",
+  RECEIPT_CATEGORY_IN_USE: "Danh mục thu đang được dùng trong phiếu thu nên không thể xóa.",
+
+  // Accounts, profile, customers
+  FULL_NAME_REQUIRED: "Họ tên không được để trống.",
+  ACCOUNT_NOT_FOUND: "Không tìm thấy tài khoản nhân viên.",
+  INVALID_STAFF_ROLE: "Chỉ hỗ trợ vai trò Staff, Manager và Baker Staff.",
+  INVALID_PAGE_REQUEST: "Tham số phân trang không hợp lệ.",
+  AVATAR_REQUIRED: "Hãy chọn ảnh đại diện.",
+  INVALID_AVATAR_TYPE: "Ảnh đại diện phải là JPEG, PNG hoặc WebP.",
+  AVATAR_TOO_LARGE: "Ảnh đại diện không được vượt quá 5 MB.",
+  AVATAR_STORAGE_FAILED: "Không lưu được ảnh đại diện. Vui lòng thử lại.",
+  CUSTOMER_PROFILE_NOT_FOUND: "Không tìm thấy hồ sơ khách hàng.",
+  INVALID_HOBBY_SELECTION: "Có sở thích đã chọn không hợp lệ.",
+  ADDRESS_NOT_FOUND: "Không tìm thấy địa chỉ.",
+  ADDRESS_LIMIT_REACHED: "Khách hàng đã đạt số địa chỉ tối đa.",
+  HOBBY_NOT_FOUND: "Không tìm thấy sở thích.",
+  HOBBY_NAME_ALREADY_EXISTS: "Tên sở thích này đã tồn tại.",
+  NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo.",
 };
 
 const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };

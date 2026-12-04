@@ -19,14 +19,18 @@ export interface ApiRequestQuoteSummary {
   itemCount: number;
   handledBy: ApiActorSummary | null;
   createdAt: string;
+  /** Added to the list response by BE 2026-12-04; absent on older BE. */
+  rejectReason?: string | null;
+  resultNote?: string | null;
 }
 
+/** Product fields are null when the product or unit was deleted after the customer sent the request. */
 export interface ApiRequestQuoteItem {
   productUnitId: string;
-  productId: string;
-  productName: string;
-  sku: string;
-  unitName: string;
+  productId: string | null;
+  productName: string | null;
+  sku: string | null;
+  unitName: string | null;
   quantity: number;
 }
 
@@ -43,6 +47,13 @@ export interface ApiRequestQuote {
   resultNote: string | null;
   createdAt: string;
   items: ApiRequestQuoteItem[];
+  /**
+   * Order created with `requestQuoteId` (BE 2026-12-04; absent on older BE). Null for quotes marked
+   * ORDERED via `/ordered`, for older ones, and after the linked order is cancelled (the quote then
+   * goes back to IN_PROGRESS).
+   */
+  orderId?: string | null;
+  orderCode?: string | null;
 }
 
 /** `PATCH /api/v1/staff/request-quotes/{id}/ordered` — body is optional; `resultNote` max 500 chars. */

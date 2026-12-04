@@ -50,3 +50,12 @@ export function formatDateTimeUtc(s: string): string {
 export function formatRelativeTimeUtc(s: string): string {
   return formatDistanceToNow(parseUtcLocalDateTime(s), { addSuffix: true, locale: vi });
 }
+
+/** Initials for an avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
+export function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+  const first = parts[0][0] ?? ""
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
+  return (first + last).toUpperCase()
+}
