@@ -100,6 +100,8 @@ export function OrdersView() {
   const [orders, setOrders] = useState<ApiOrderSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  /** Bumped after a successful action so the KPI cards reload. */
+  const [summaryKey, setSummaryKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   // Search / date range only narrow the page that was already fetched — the backend list
@@ -227,6 +229,7 @@ export function OrdersView() {
     setDetailError(null)
     try {
       await staffOrderService.updateStatus(order.id, { status: step.next })
+      setSummaryKey((k) => k + 1)
       await Promise.all([loadDetail(order.id), loadOrders()])
     } catch (e) {
       setDetailError(
@@ -248,6 +251,7 @@ export function OrdersView() {
       await staffOrderService.cancel(order.id, reason ? { reason } : undefined)
       setCancelOpen(false)
       setCancelReason("")
+      setSummaryKey((k) => k + 1)
       await Promise.all([loadDetail(order.id), loadOrders()])
     } catch (e) {
       setDetailError(
@@ -268,7 +272,7 @@ export function OrdersView() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Quản lý đơn hàng" />
 
-      <OrderSummaryCards />
+      <OrderSummaryCards refreshKey={summaryKey} />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -553,6 +557,7 @@ export function OrdersView() {
           setPage(0)
           setStatusTab("all")
           loadOrders()
+          setSummaryKey((k) => k + 1)
           setSelectedId(created.id)
         }}
       />

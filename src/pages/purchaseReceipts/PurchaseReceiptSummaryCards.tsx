@@ -8,13 +8,19 @@ import { formatVND } from "@/lib/format";
 import { stockInService, type StockInStatusSummary } from "@/services/stockInService";
 
 /** Receipt (stock-in) note status summary cards for the staff purchase receipt page. Snapshot, no time filter. */
-export function PurchaseReceiptSummaryCards() {
+interface PurchaseReceiptSummaryCardsProps {
+  /** Bump after an action that changes the numbers, so the snapshot is reloaded. */
+  refreshKey?: number;
+}
+
+export function PurchaseReceiptSummaryCards({ refreshKey = 0 }: PurchaseReceiptSummaryCardsProps) {
   const [summary, setSummary] = useState<StockInStatusSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
     stockInService
       .summary()
       .then((data) => {
@@ -29,7 +35,7 @@ export function PurchaseReceiptSummaryCards() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   return (
     <div className="flex flex-col gap-3">

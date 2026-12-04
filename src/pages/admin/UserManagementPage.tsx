@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, BadgeCheck, Check, Copy, Search, UserX } from "lucide-react"
-import { toast } from "sonner"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { CustomerLoyaltyPanel } from "./CustomerLoyaltyPanel"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
-import { formatDate, formatDateTimeUtc } from "@/lib/format"
+import { copyToClipboard } from "@/lib/clipboard"
+import { formatDate, initialsOf, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
@@ -82,24 +82,6 @@ const SKILL_BADGE_CLASS: Record<SkillLevel, string> = {
   [SkillLevel.Beginner]: STATUS_TONE_CLASS.info,
   [SkillLevel.Intermediate]: STATUS_TONE_CLASS.progress,
   [SkillLevel.Advanced]: STATUS_TONE_CLASS.success,
-}
-
-/** Initials for the avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
-function initialsOf(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/)
-  if (parts.length === 0) return "?"
-  const first = parts[0][0] ?? ""
-  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
-  return (first + last).toUpperCase()
-}
-
-async function copyToClipboard(value: string, label: string) {
-  try {
-    await navigator.clipboard.writeText(value)
-    toast.success(`Đã sao chép ${label}`)
-  } catch {
-    toast.error(`Không thể sao chép ${label}`)
-  }
 }
 
 const PAGE_SIZE = 10

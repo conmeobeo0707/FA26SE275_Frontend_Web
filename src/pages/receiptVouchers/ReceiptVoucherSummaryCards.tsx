@@ -9,13 +9,19 @@ import { receiptVoucherService } from "@/services/receiptVoucherService";
 import type { ReceiptVoucherSummary } from "@/types";
 
 /** Receipt voucher stat cards (`/manager|staff/receipt-vouchers`). Snapshot, no time filter — see `RECEIPT_VOUCHER_SUMMARY_API_SPEC.md`. */
-export function ReceiptVoucherSummaryCards() {
+interface ReceiptVoucherSummaryCardsProps {
+  /** Bump after an action that changes the numbers, so the snapshot is reloaded. */
+  refreshKey?: number;
+}
+
+export function ReceiptVoucherSummaryCards({ refreshKey = 0 }: ReceiptVoucherSummaryCardsProps) {
   const [summary, setSummary] = useState<ReceiptVoucherSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
     receiptVoucherService
       .summary()
       .then((data) => {
@@ -30,7 +36,7 @@ export function ReceiptVoucherSummaryCards() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   return (
     <div className="flex flex-col gap-3">

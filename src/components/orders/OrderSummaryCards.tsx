@@ -8,13 +8,19 @@ import { staffOrderService } from "@/services/staffOrderService"
 import type { OrderStatusSummary } from "@/types"
 
 /** Order status summary cards (`/api/v1/staff/orders/summary`), shared by the Manager and Staff order pages. Snapshot, no time filter. */
-export function OrderSummaryCards() {
+interface OrderSummaryCardsProps {
+  /** Bump after an action that changes the numbers, so the snapshot is reloaded. */
+  refreshKey?: number
+}
+
+export function OrderSummaryCards({ refreshKey = 0 }: OrderSummaryCardsProps) {
   const [summary, setSummary] = useState<OrderStatusSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    setError(null)
     staffOrderService
       .summary()
       .then((data) => {
@@ -29,7 +35,7 @@ export function OrderSummaryCards() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refreshKey])
 
   return (
     <div className="flex flex-col gap-3">

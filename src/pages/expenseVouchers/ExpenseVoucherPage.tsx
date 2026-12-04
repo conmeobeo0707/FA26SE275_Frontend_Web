@@ -156,6 +156,8 @@ export default function ExpenseVoucherPage() {
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
   const [vouchers, setVouchers] = useState<ApiExpenseVoucher[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  /** Bumped after a successful action so the KPI cards reload. */
+  const [summaryKey, setSummaryKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -292,6 +294,7 @@ export default function ExpenseVoucherPage() {
         await expenseVoucherService.create(payload)
       }
       setDialogOpen(false)
+      setSummaryKey((k) => k + 1)
       await loadPeriod()
     } catch (err) {
       const data = (err as AxiosError<ApiErrorBody>)?.response?.data
@@ -299,10 +302,8 @@ export default function ExpenseVoucherPage() {
     if (data?.code === 'REQUIRE_MANAGER_ROLE') {
     setDialogOpen(false)
     setError('Bạn cần quyền Manager để tạo phiếu chi cho danh mục này.')
-  } else if (data?.message) {
-    setError(data.message)
   } else {
-    setError('Không thể lưu phiếu chi. Vui lòng thử lại.')
+    setError(getApiErrorMessage(err, 'Không thể lưu phiếu chi. Vui lòng thử lại.'))
   }
     } finally {
       setIsSaving(false)
@@ -321,6 +322,7 @@ export default function ExpenseVoucherPage() {
       const reason = cancelReason.trim()
       await expenseVoucherService.cancel(cancelTarget.id, reason ? { cancelReason: reason } : undefined)
       setCancelTarget(null)
+      setSummaryKey((k) => k + 1)
       await loadPeriod()
     } catch {
       setError("Không thể hủy phiếu chi. Vui lòng thử lại.")
@@ -380,6 +382,7 @@ export default function ExpenseVoucherPage() {
           from={toIsoDate(periodRange().from)}
           to={toIsoDate(periodRange().to)}
           periodLabel={periodRange().label}
+          refreshKey={summaryKey}
         />
       )}
 

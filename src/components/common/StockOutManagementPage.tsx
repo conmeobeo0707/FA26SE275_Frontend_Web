@@ -593,7 +593,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
             <div className="grid gap-1">
               <Label htmlFor="stock-out-reason">Lý do</Label>
               <Select value={reason} onValueChange={setReason}>
-                <SelectTrigger id="stock-out-reason">
+                <SelectTrigger id="stock-out-reason" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -642,7 +642,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                         updateRow(index, { productId: value })
                       }
                     >
-                      <SelectTrigger id={`stock-out-product-${index}`}>
+                      <SelectTrigger id={`stock-out-product-${index}`} className="w-full">
                         <SelectValue placeholder="Chọn sản phẩm" />
                       </SelectTrigger>
                       <SelectContent>
@@ -666,7 +666,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       }
                       disabled={!row.productId}
                     >
-                      <SelectTrigger id={`stock-out-lot-${index}`}>
+                      <SelectTrigger id={`stock-out-lot-${index}`} className="w-full">
                         <SelectValue placeholder="Chọn lô" />
                       </SelectTrigger>
                       <SelectContent>
@@ -687,7 +687,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       }
                       disabled={!product}
                     >
-                      <SelectTrigger id={`stock-out-unit-${index}`}>
+                      <SelectTrigger id={`stock-out-unit-${index}`} className="w-full">
                         <SelectValue placeholder="Đơn vị" />
                       </SelectTrigger>
                       <SelectContent>

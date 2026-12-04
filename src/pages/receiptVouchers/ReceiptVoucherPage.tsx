@@ -64,6 +64,8 @@ export default function ReceiptVoucherPage() {
   const [vouchers, setVouchers] = useState<ApiReceiptVoucher[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  /** Bumped after a successful action so the KPI cards reload. */
+  const [summaryKey, setSummaryKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const [voucherOpen, setVoucherOpen] = useState(false)
@@ -154,6 +156,7 @@ export default function ReceiptVoucherPage() {
         note: voucherForm.note.trim() || undefined,
       })
       setVoucherOpen(false)
+      setSummaryKey((k) => k + 1)
       if (page === 0) await loadVouchers()
       else setPage(0)
     } catch (e) {
@@ -217,7 +220,7 @@ export default function ReceiptVoucherPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Phiếu thu" />
 
-      <ReceiptVoucherSummaryCards />
+      <ReceiptVoucherSummaryCards refreshKey={summaryKey} />
 
       <Tabs value={section} onValueChange={(v) => setSection(v as (typeof SECTION_VALUES)[number])}>
         <TabsList>
@@ -367,7 +370,7 @@ export default function ReceiptVoucherPage() {
             <div className="flex flex-col gap-2">
               <Label htmlFor="receipt-voucher-category">Danh mục</Label>
               <Select value={voucherForm.categoryId} onValueChange={(v) => setVoucherForm((f) => ({ ...f, categoryId: v }))}>
-                <SelectTrigger id="receipt-voucher-category">
+                <SelectTrigger id="receipt-voucher-category" className="w-full">
                   <SelectValue placeholder="Chọn danh mục" />
                 </SelectTrigger>
                 <SelectContent>
@@ -430,7 +433,7 @@ export default function ReceiptVoucherPage() {
             <div className="flex flex-col gap-2">
               <Label htmlFor="receipt-category-type">Loại</Label>
               <Select value={categoryForm.type} onValueChange={(v) => setCategoryForm((f) => ({ ...f, type: v as ApiReceiptCategoryType }))}>
-                <SelectTrigger id="receipt-category-type">
+                <SelectTrigger id="receipt-category-type" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

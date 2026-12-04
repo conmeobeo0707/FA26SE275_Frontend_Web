@@ -748,7 +748,7 @@ export default function InventoryCheckPage() {
                 {isManager && detail.note.status === "DRAFT" && (
                   <>
                     <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-                      <SelectTrigger aria-label="Nhân viên phụ trách"><SelectValue placeholder="Chọn nhân viên" /></SelectTrigger>
+                      <SelectTrigger aria-label="Nhân viên phụ trách" className="w-56"><SelectValue placeholder="Chọn nhân viên" /></SelectTrigger>
                       <SelectContent>
                         {assignees.map((staff) => <SelectItem key={staff.userId} value={staff.userId}>{staff.fullName}</SelectItem>)}
                       </SelectContent>

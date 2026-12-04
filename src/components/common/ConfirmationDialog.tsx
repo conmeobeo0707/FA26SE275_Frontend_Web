@@ -10,6 +10,8 @@ interface ConfirmationDialogProps {
   cancelLabel?: string;
   destructive?: boolean;
   isLoading?: boolean;
+  /** Disables the confirm button, e.g. while a required field inside `children` is empty. */
+  confirmDisabled?: boolean;
   error?: string | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -24,6 +26,7 @@ export function ConfirmationDialog({
   cancelLabel = "Quay lại",
   destructive = false,
   isLoading = false,
+  confirmDisabled = false,
   error,
   onOpenChange,
   onConfirm,
@@ -40,7 +43,7 @@ export function ConfirmationDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={isLoading}
+            disabled={isLoading || confirmDisabled}
             onClick={(event) => { event.preventDefault(); onConfirm(); }}
             className={destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
           >

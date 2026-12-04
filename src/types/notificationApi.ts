@@ -4,6 +4,7 @@ export const NotificationRefType = {
   Rating: "RATING",
   RequestQuote: "REQUEST_QUOTE",
   RecipeVideo: "RECIPE_VIDEO",
+  Product: "PRODUCT",
 } as const;
 
 export type NotificationRefType = (typeof NotificationRefType)[keyof typeof NotificationRefType];
@@ -12,10 +13,11 @@ export interface ApiNotification {
   id: string;
   title: string;
   content: string;
-  refType: NotificationRefType;
-  refId: string;
+  /** Either can be null (BE notification with nothing to open). */
+  refType: NotificationRefType | null;
+  refId: string | null;
   read: boolean;
-  readAt?: string;
+  readAt: string | null;
   createdAt: string;
 }
 

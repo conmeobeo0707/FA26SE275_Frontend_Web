@@ -11,6 +11,8 @@ let client: Client | null = null;
 
 function handleNotification(message: IMessage) {
   const notification = JSON.parse(message.body) as ApiNotification;
+  // BE pushes before the transaction commits, so `createdAt` can arrive null (BE_REQUESTS.md §9).
+  notification.createdAt ??= new Date().toISOString();
   useNotificationStore.getState().receiveNotification(notification);
   toast(notification.title, { description: notification.content });
 }
@@ -34,12 +36,30 @@ export function connectNotificationSocket(): void {
     reconnectDelay: 5000,
     onConnect: () => {
       client?.subscribe("/user/queue/notifications", handleNotification);
+      // The broker never replays pushes missed while disconnected: resync badge + open lists.
+      useNotificationStore.getState().markSynced();
     },
   });
   client.activate();
+  if (!visibilityListenerAdded) {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    visibilityListenerAdded = true;
+  }
+}
+
+let visibilityListenerAdded = false;
+
+/** Back on the tab after it was hidden: the socket may have dropped in the meantime, fix the badge now. */
+function handleVisibilityChange() {
+  if (document.visibilityState === "visible" && client) {
+    void useNotificationStore.getState().refreshUnreadCount();
+  }
 }
 
 export function disconnectNotificationSocket(): void {
   client?.deactivate();
   client = null;
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  visibilityListenerAdded = false;
+  useNotificationStore.getState().reset();
 }
