@@ -304,7 +304,7 @@ export default function Notifications() {
             totalPages={totalPages}
             onPageChange={(p) => {
               setPage(p - 1);
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className="mx-0 w-auto"
           />
