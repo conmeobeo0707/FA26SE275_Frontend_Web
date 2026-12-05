@@ -72,7 +72,7 @@ export default function Login() {
     <Card>
       <CardHeader>
         <CardTitle>Chào mừng trở lại</CardTitle>
-        <CardDescription>Đăng nhập vào tài khoản CrumbTrail của bạn.</CardDescription>
+        <CardDescription>Đăng nhập vào tài khoản BakeAI của bạn.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>
