@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { DataPagination } from "@/components/common/DataPagination";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ import { stockOutService } from "@/services/stockOutService";
 import { formatDate, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 const PENDING_DISPOSALS_QUERY_KEY = ["pending-expired-lot-disposals"] as const;
 
@@ -175,7 +177,7 @@ export default function BatchManagementPage() {
     setLoading(true);
     setError(null);
     inventoryService
-      .searchLots({ productId: selectedProductId || undefined, keyword: lotKeyword, expiry: expiryFilter, page: lotPage, size: 20 })
+      .searchLots({ productId: selectedProductId || undefined, keyword: lotKeyword, expiry: expiryFilter, page: lotPage, size: LIST_PAGE_SIZE })
       .then((result) => { if (active) { setLots(result.content); setLotPages(result.totalPages); } })
       .catch((err) => {
         if (!active) return;
@@ -499,16 +501,12 @@ export default function BatchManagementPage() {
           )}
         </CardContent>
       </Card>
+      <DataPagination page={lotPage + 1} totalPages={lotPages} onPageChange={(p) => setLotPage(p - 1)} />
       <Sheet
         open={!!selectedLot}
         onOpenChange={(open) => !open && setSelectedLot(null)}
       >
         <SheetContent>
-          <div className="flex items-center justify-end gap-3">
-        <span>Trang {lotPage + 1} / {Math.max(lotPages, 1)}</span>
-        <Button variant="outline" disabled={loading || lotPage === 0} onClick={() => setLotPage(lotPage - 1)}>Trước</Button>
-        <Button variant="outline" disabled={loading || lotPage + 1 >= lotPages} onClick={() => setLotPage(lotPage + 1)}>Sau</Button>
-      </div>
       {selectedLot && (
             <>
               <SheetHeader>

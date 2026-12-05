@@ -64,6 +64,11 @@ export const recipeCommentService = {
     recipeId: string,
   ): Promise<{ roots: ApiRecipeComment[]; repliesByParentId: Record<string, ApiRecipeComment[]> }> {
     const roots = await fetchAllPages((params) => recipeCommentService.listByRecipe(recipeId, undefined, params));
+    return { roots, repliesByParentId: await recipeCommentService.listRepliesByRoots(roots) };
+  },
+
+  /** Replies of the given roots, oldest-first — only roots with `replyCount > 0` are requested. */
+  async listRepliesByRoots(roots: ApiRecipeComment[]): Promise<Record<string, ApiRecipeComment[]>> {
     const replyLists = await Promise.all(
       roots
         .filter((root) => root.replyCount > 0)
@@ -73,7 +78,7 @@ export const recipeCommentService = {
     for (const [parentId, replies] of replyLists) {
       repliesByParentId[parentId] = replies.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
     }
-    return { roots, repliesByParentId };
+    return repliesByParentId;
   },
 
   async create(payload: RecipeCommentRequest): Promise<ApiRecipeComment> {

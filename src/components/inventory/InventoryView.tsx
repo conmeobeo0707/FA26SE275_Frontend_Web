@@ -33,6 +33,7 @@ import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
 import { ApiProductStatus, type ApiStockLot } from "@/types"
+import { useResetPage } from "@/hooks/useResetPage"
 
 type StockStatus = "normal" | "low" | "out"
 const STOCK_FILTER_VALUES: ("all" | StockStatus)[] = ["all", "normal", "low", "out"]
@@ -58,6 +59,8 @@ function stockTextClass(item: InventoryProductRow) {
 type CategoryFilter = string | "all"
 type StatusFilter = StockStatus | "all"
 
+const INVENTORY_PAGE_SIZE = 12
+
 interface InventoryViewProps {
   /** Manager sees warehouse alerts. Staff sees the product catalog and assigned stocktakes. */
   canManage: boolean
@@ -74,9 +77,11 @@ export function InventoryView({ canManage }: InventoryViewProps) {
   const [keyword, setKeyword] = useUrlState("q", "")
   const [search, setSearch] = useState(keyword)
   const [page, setPage] = useUrlPage()
+  // BE-FALLBACK(#5): the BE can't filter by stock level, so the manager view loads every product
+  // and filters/pages it here.
   const { items, categories, isLoading, error, totalPages, totalElements, reload } = useInventoryProducts(canManage ? undefined : {
     page,
-    size: 20,
+    size: INVENTORY_PAGE_SIZE,
     sort: "name,asc",
     keyword: keyword || undefined,
     categoryId: categoryFilter === "all" ? undefined : categoryFilter,
@@ -116,6 +121,13 @@ export function InventoryView({ canManage }: InventoryViewProps) {
     const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
     return matchesTerm && matchesCategory && matchesStatus
   }) : items
+
+  useResetPage(canManage ? [term, categoryFilter, statusFilter].join("|") : "", setPage)
+  const clientTotalPages = Math.ceil(filteredItems.length / INVENTORY_PAGE_SIZE)
+  const shownPage = canManage ? Math.max(0, Math.min(page, clientTotalPages - 1)) : page
+  const pageItems = canManage
+    ? filteredItems.slice(shownPage * INVENTORY_PAGE_SIZE, (shownPage + 1) * INVENTORY_PAGE_SIZE)
+    : filteredItems
 
   async function sendLowStockAlerts() {
     setIsSendingAlert(true)
@@ -281,7 +293,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.map((item) => (
+                {pageItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <img loading="lazy" src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
@@ -307,8 +319,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
           )}
         </CardContent>
       </Card>
-      {!canManage && !isLoading && !error && (
-        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
+      {!isLoading && !error && (
+        <DataPagination page={shownPage + 1} totalPages={canManage ? clientTotalPages : totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
     </div>
   )

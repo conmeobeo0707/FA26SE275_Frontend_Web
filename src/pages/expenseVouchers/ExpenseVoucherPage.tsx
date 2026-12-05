@@ -45,7 +45,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useAuth } from "@/hooks/useAuth"
-import { useUrlNumberState, useUrlState } from "@/hooks/useUrlState"
+import { useUrlNumberState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
+import { useResetPage } from "@/hooks/useResetPage"
+import { DataPagination } from "@/components/common/DataPagination"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
+import { fetchAllPages } from "@/services/pageParams"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
@@ -211,11 +215,15 @@ export default function ExpenseVoucherPage() {
     setError(null)
     try {
       const { from, to } = periodRange()
-      const pages = await Promise.all(
-        monthKeysInRange(from, to).map((key) => expenseVoucherService.reportDetail(key, undefined, { size: 200 })),
+      // BE-FALLBACK(#2): report-detail filters by one month only (no date range, no status),
+      // so every page of every month is fetched and the table is filtered/paged here.
+      const months = await Promise.all(
+        monthKeysInRange(from, to).map((key) =>
+          fetchAllPages((params) => expenseVoucherService.reportDetail(key, undefined, params)),
+        ),
       )
       const merged = new Map<string, ApiExpenseVoucher>()
-      pages.forEach((p) => p.content.forEach((v) => merged.set(v.id, v)))
+      months.forEach((list) => list.forEach((v) => merged.set(v.id, v)))
       const inRange = [...merged.values()].filter((v) => {
         const createdAt = new Date(v.createdAt)
         return createdAt >= from && createdAt < to
@@ -257,6 +265,12 @@ export default function ExpenseVoucherPage() {
     const sorted = [...filteredVouchers].sort((a, b) => accessor(a) - accessor(b))
     return sortDir === "asc" ? sorted : sorted.reverse()
   }, [filteredVouchers, sortField, sortDir])
+
+  const [page, setPage] = useUrlPage()
+  useResetPage([filterMode, year, month, weekValue, statusTab, sortField, sortDir].join("|"), setPage)
+  const totalPages = Math.ceil(sortedVouchers.length / LIST_PAGE_SIZE)
+  const shownPage = Math.max(0, Math.min(page, totalPages - 1))
+  const pageVouchers = sortedVouchers.slice(shownPage * LIST_PAGE_SIZE, (shownPage + 1) * LIST_PAGE_SIZE)
 
   function handleSort(field: SortField) {
     if (sortField !== field) {
@@ -473,7 +487,7 @@ export default function ExpenseVoucherPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sortedVouchers.map((voucher) => {
+                    {pageVouchers.map((voucher) => {
                       const status = toUiStatus(voucher.status)
                       return (
                         <TableRow key={voucher.id}>
@@ -499,6 +513,9 @@ export default function ExpenseVoucherPage() {
               )}
             </CardContent>
           </Card>
+          {!isLoading && (
+            <DataPagination page={shownPage + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
+          )}
         </TabsContent>
 
         <TabsContent value="categories" className="mt-4 flex flex-col gap-4">

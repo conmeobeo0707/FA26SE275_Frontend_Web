@@ -42,6 +42,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
+const PRODUCT_PAGE_SIZE = 12
+
 // ─── INTERFACES ───
 interface Category { id: string; name: string }
 type ProductUnit = "kg" | "gói" | "hộp" | "cái" | "lít" | "chai" | "bộ"
@@ -86,8 +88,6 @@ function stockClass(qty: number) {
 
 type StatusFilter = Product["status"] | "all"
 type ViewMode = "grid" | "table"
-const PAGE_SIZE = 20
-
 export default function ProductManagementPage() {
   const { user } = useAuth()
   const canManage = user?.role === "MANAGER"
@@ -120,7 +120,7 @@ export default function ProductManagementPage() {
     queryKey: ["manager-products", page, keyword, categoryFilter, statusFilter],
     queryFn: () => productApiService.list({
       page,
-      size: PAGE_SIZE,
+      size: PRODUCT_PAGE_SIZE,
       sort: "createdAt,desc",
       keyword: keyword || undefined,
       categoryId: categoryFilter === "all" ? undefined : categoryFilter,

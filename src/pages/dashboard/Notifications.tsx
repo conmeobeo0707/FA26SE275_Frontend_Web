@@ -19,8 +19,7 @@ import { cn } from "@/lib/utils";
 import { notificationService } from "@/services/notificationService";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { ApiNotification, NotificationRefType } from "@/types";
-
-const PAGE_SIZE = 15;
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 type ReadTab = "all" | "unread" | "read";
 const TAB_VALUES: readonly ReadTab[] = ["all", "unread", "read"];
@@ -104,7 +103,7 @@ export default function Notifications() {
     let cancelled = false;
     setIsLoading(true);
     notificationService
-      .list({ read: READ_FILTER[tab], page, size: PAGE_SIZE })
+      .list({ read: READ_FILTER[tab], page, size: LIST_PAGE_SIZE })
       .then((result) => {
         if (cancelled) return;
         setNotifications(result.content);
@@ -137,7 +136,7 @@ export default function Notifications() {
     setNotifications((current) => {
       const existing = new Set(current.map((item) => item.id));
       const newOnes = fresh.filter((item) => !existing.has(item.id));
-      return [...newOnes, ...current].slice(0, PAGE_SIZE);
+      return [...newOnes, ...current].slice(0, LIST_PAGE_SIZE);
     });
     setTotalElements((total) => total + fresh.length);
   }, [liveNotifications, page, tab]);
@@ -161,8 +160,8 @@ export default function Notifications() {
 
   const groups = useMemo(() => groupByDay(notifications), [notifications]);
   const empty = EMPTY_STATE[tab];
-  const rangeStart = page * PAGE_SIZE + 1;
-  const rangeEnd = page * PAGE_SIZE + notifications.length;
+  const rangeStart = page * LIST_PAGE_SIZE + 1;
+  const rangeEnd = page * LIST_PAGE_SIZE + notifications.length;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">

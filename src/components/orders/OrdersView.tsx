@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Plus, Search } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
@@ -30,8 +30,10 @@ import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
+import { useResetPage } from "@/hooks/useResetPage"
+import { fetchAllPages } from "@/services/pageParams"
 
-const PAGE_SIZE = 20
 const CANCEL_REASON_MAX = 500
 
 const PAYMENT_METHOD_LABEL: Record<ApiOrderPaymentMethod, string> = {
@@ -104,8 +106,7 @@ export function OrdersView() {
   const [summaryKey, setSummaryKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  // Search / date range only narrow the page that was already fetched — the backend list
-  // endpoint filters by status + payment method only.
+  // BE-FALLBACK(#1): the list endpoint only filters by status + payment method. See `needsAll`.
   const [search, setSearch] = useState("")
   const [fromDate, setFromDateRaw] = useUrlState("from", "")
   const [toDate, setToDateRaw] = useUrlState("to", "")
@@ -140,6 +141,15 @@ export function OrdersView() {
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>("asc")
 
+  // BE-FALLBACK(#1): search, date range and sort can't be done by the BE, so while any of them is
+  // active every order is fetched and filtered/paged here. Otherwise the server pages as usual.
+  const term = search.trim().toLowerCase()
+  const needsAll = Boolean(term || fromDate || toDate || sortField)
+  const serverPage = needsAll ? 0 : page
+  /** Drops responses of superseded requests (a full fetch can outlive a later one). */
+  const requestId = useRef(0)
+  useResetPage([term, fromDate, toDate, sortField, sortDir].join("|"), setPage)
+
   function handleSort(field: SortField) {
     if (sortField !== field) {
       setSortField(field)
@@ -150,23 +160,30 @@ export function OrdersView() {
   }
 
   const loadOrders = useCallback(async () => {
+    const id = ++requestId.current
     setIsLoading(true)
     setError(null)
-    try {
-      const result = await staffOrderService.list({
-        status: statusTab === "all" ? undefined : statusTab,
-        paymentMethod: paymentFilter === "all" ? undefined : paymentFilter,
-        page,
-        size: PAGE_SIZE,
-      })
-      setOrders(result.content)
-      setTotalPages(result.totalPages)
-    } catch (e) {
-      setError(getApiErrorMessage(e, "Không tải được danh sách đơn hàng. Vui lòng thử lại."))
-    } finally {
-      setIsLoading(false)
+    const filters = {
+      status: statusTab === "all" ? undefined : statusTab,
+      paymentMethod: paymentFilter === "all" ? undefined : paymentFilter,
     }
-  }, [statusTab, paymentFilter, page])
+    try {
+      if (needsAll) {
+        const all = await fetchAllPages((params) => staffOrderService.list({ ...filters, ...params }))
+        if (id !== requestId.current) return
+        setOrders(all)
+      } else {
+        const result = await staffOrderService.list({ ...filters, page: serverPage, size: LIST_PAGE_SIZE })
+        if (id !== requestId.current) return
+        setOrders(result.content)
+        setTotalPages(result.totalPages)
+      }
+    } catch (e) {
+      if (id === requestId.current) setError(getApiErrorMessage(e, "Không tải được danh sách đơn hàng. Vui lòng thử lại."))
+    } finally {
+      if (id === requestId.current) setIsLoading(false)
+    }
+  }, [statusTab, paymentFilter, serverPage, needsAll])
 
   useEffect(() => {
     loadOrders()
@@ -207,7 +224,6 @@ export function OrdersView() {
     }
   }, [selectedId, loadDetail])
 
-  const term = search.trim().toLowerCase()
   const visibleOrders = orders.filter((o) => {
     const matchesTerm = !term || o.code.toLowerCase().includes(term) || o.receiverName.toLowerCase().includes(term)
     const day = o.createdAt.slice(0, 10)
@@ -220,6 +236,12 @@ export function OrdersView() {
     const sorted = [...visibleOrders].sort((a, b) => accessor(a) - accessor(b))
     return sortDir === "asc" ? sorted : sorted.reverse()
   }, [visibleOrders, sortField, sortDir])
+
+  const shownTotalPages = needsAll ? Math.ceil(sortedOrders.length / LIST_PAGE_SIZE) : totalPages
+  const shownPage = needsAll ? Math.max(0, Math.min(page, shownTotalPages - 1)) : page
+  const pageOrders = needsAll
+    ? sortedOrders.slice(shownPage * LIST_PAGE_SIZE, (shownPage + 1) * LIST_PAGE_SIZE)
+    : sortedOrders
 
   async function handleAdvance() {
     if (!order) return
@@ -298,7 +320,7 @@ export function OrdersView() {
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               aria-label="Tìm đơn hàng"
-              placeholder="Tìm theo mã đơn hoặc tên người nhận (trong trang hiện tại)..."
+              placeholder="Tìm theo mã đơn hoặc tên người nhận..."
               className="pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -364,7 +386,7 @@ export function OrdersView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedOrders.map((o) => (
+                {pageOrders.map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>
@@ -390,8 +412,8 @@ export function OrdersView() {
       </Card>
 
       <DataPagination
-        page={page + 1}
-        totalPages={totalPages}
+        page={shownPage + 1}
+        totalPages={shownTotalPages}
         onPageChange={(p) => setPage(p - 1)}
       />
 

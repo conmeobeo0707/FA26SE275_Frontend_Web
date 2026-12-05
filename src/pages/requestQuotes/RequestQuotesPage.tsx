@@ -37,8 +37,8 @@ import type {
 } from "@/types"
 
 import { RequestQuoteSummaryCards } from "./RequestQuoteSummaryCards"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
-const PAGE_SIZE = 20
 const TEXT_MAX = 500
 const UNKNOWN_STAFF = "Nhân viên không xác định"
 
@@ -161,7 +161,7 @@ export default function RequestQuotesPage() {
       const result = await requestQuoteService.list({
         status: statusTab === "all" ? undefined : statusTab,
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setRows(result.content)
       setTotalPages(result.totalPages)

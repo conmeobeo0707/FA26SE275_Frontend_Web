@@ -51,8 +51,7 @@ import type {
   ApiStocktakeStatus,
   CountedProduct,
 } from "@/types";
-
-const PAGE_SIZE = 10;
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 const STOCKTAKE_ACTION = {
   complete: { label: "Gửi kết quả", description: "Kết quả có chênh lệch hoặc hàng hỏng sẽ được gửi cho quản lý duyệt." },
@@ -118,7 +117,7 @@ export default function InventoryCheckPage() {
         status: status === "ALL" ? undefined : status,
         keyword: keyword.trim() || undefined,
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
         sort: "createdAt,desc",
       });
       if (requestId !== latestNotesRequest.current) return;
