@@ -1057,7 +1057,7 @@ export default function RecipeEditorPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-20">
-      <div className="sticky top-0 z-30 -mx-4 -mt-4 flex flex-wrap items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6">
+      <div className="sticky -top-4 z-30 -mx-4 -mt-4 flex flex-wrap items-center gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6">
         <Button variant="ghost" size="icon-sm" onClick={handleBack} title="Quay lại" aria-label="Quay lại">
           <ArrowLeft className="size-4" />
         </Button>
