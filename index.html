@@ -2,11 +2,45 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="BakeAI – AI-driven recipe & ingredient marketplace for bakers" />
+
+    <title>BakeAI – Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI</title>
+    <meta name="description" content="Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI (AI-driven recipe and ingredient marketplace for bakers)." />
+    <link rel="canonical" href="https://bakerhub.io.vn/" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#9c4a2f" />
-    <title>BakeAI – AI-driven recipe and ingredient marketplace for bakers</title>
+
+    <!-- Open Graph / Twitter -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BakeAI" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content="BakeAI – Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI" />
+    <meta property="og:description" content="Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI (AI-driven recipe and ingredient marketplace for bakers)." />
+    <meta property="og:url" content="https://bakerhub.io.vn/" />
+    <meta property="og:image" content="https://bakerhub.io.vn/logo.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="BakeAI – Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI" />
+    <meta name="twitter:description" content="Nền tảng công thức và nguyên liệu làm bánh ứng dụng AI (AI-driven recipe and ingredient marketplace for bakers)." />
+    <meta name="twitter:image" content="https://bakerhub.io.vn/logo.png" />
+
+    <!-- Icons / PWA -->
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Security: CSP (nên đặt thêm ở header của server) -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';
+               script-src 'self';
+               style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+               font-src 'self' https://fonts.gstatic.com data:;
+               img-src 'self' data: blob: https:;
+               connect-src 'self' https://api.bakerhub.io.vn wss://api.bakerhub.io.vn;
+               object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,6 +49,7 @@
     />
   </head>
   <body>
+    <noscript>Bạn cần bật JavaScript để sử dụng BakeAI.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
