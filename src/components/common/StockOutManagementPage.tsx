@@ -470,26 +470,6 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       >
                         Xem
                       </Button>
-                      {canApprove && stockOutNote.status === "PENDING" && !stockOutNote.approvedAt && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={saving}
-                            onClick={() => requestStatusUpdate(stockOutNote, "approve")}
-                          >
-                            Duyệt
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={saving}
-                            onClick={() => requestStatusUpdate(stockOutNote, "cancel")}
-                          >
-                            Từ chối
-                          </Button>
-                        </>
-                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -559,9 +539,14 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                 </p>
               </div>
               {canApprove && detail.note.status === "PENDING" && !detail.note.approvedAt && (
-                <SheetFooter className="flex-row justify-end border-t">
-                  <Button variant="outline" disabled={saving} onClick={() => requestStatusUpdate(detail.note, "cancel")}>
-                    Hủy phiếu
+                <SheetFooter className="flex-row items-center justify-between border-t">
+                  <Button
+                    variant="outline"
+                    className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={saving}
+                    onClick={() => requestStatusUpdate(detail.note, "cancel")}
+                  >
+                    Từ chối phiếu
                   </Button>
                   <Button disabled={saving} onClick={() => requestStatusUpdate(detail.note, "approve")}>
                     Duyệt phiếu

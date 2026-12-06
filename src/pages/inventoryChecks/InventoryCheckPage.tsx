@@ -746,7 +746,18 @@ export default function InventoryCheckPage() {
               {detail.pendingDisposalCode && (
                 <p className="px-4 text-sm">Phiếu xuất hủy {detail.pendingDisposalCode} đang được xử lý.</p>
               )}
-              <SheetFooter className="flex-row flex-wrap justify-end gap-2">
+              <SheetFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t">
+                <div>
+                  {isManager && !detail.note.reviewedAt && detail.note.status !== "COMPLETED" && detail.note.status !== "CANCELLED" && (
+                    <Button
+                      variant="outline"
+                      className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={requestCancelStocktake}
+                      disabled={isSaving}
+                    >Hủy phiếu</Button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
                 {isManager && detail.note.status === "DRAFT" && (
                   <>
                     <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
@@ -771,9 +782,6 @@ export default function InventoryCheckPage() {
                     }}>Duyệt kiểm kê</Button>
                   </>
                 )}
-                {isManager && !detail.note.reviewedAt && detail.note.status !== "COMPLETED" && detail.note.status !== "CANCELLED" && (
-                  <Button variant="destructive" onClick={requestCancelStocktake} disabled={isSaving}>Hủy phiếu</Button>
-                )}
                 {canCount && (
                   <>
                     <Button variant="outline" onClick={() => void saveCounts()} disabled={isSaving}>Lưu số đếm</Button>
@@ -783,6 +791,7 @@ export default function InventoryCheckPage() {
                 {!isManager && detail.note.status === "PENDING_DISPOSAL" && !detail.pendingDisposalCode && (
                   <Button onClick={() => void createDisposal()} disabled={isSaving}>Lập phiếu xuất hủy</Button>
                 )}
+                </div>
               </SheetFooter>
             </>
           )}
