@@ -28,18 +28,6 @@
     <link rel="apple-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- Security: CSP (nên đặt thêm ở header của server) -->
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self';
-               script-src 'self';
-               style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-               font-src 'self' https://fonts.gstatic.com data:;
-               img-src 'self' data: blob: https:;
-               connect-src 'self' https://api.bakerhub.io.vn wss://api.bakerhub.io.vn;
-               object-src 'none'; base-uri 'self'; form-action 'self';"
-    />
-
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
