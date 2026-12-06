@@ -87,6 +87,8 @@ export default function BatchManagementPage() {
   const [disposalError, setDisposalError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // First load of expired/expiring lots (separate from `loading`, which also flips on every lot filter change).
+  const [warningsReady, setWarningsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const productMap = useMemo(
@@ -168,7 +170,10 @@ export default function BatchManagementPage() {
             setError(`Không thể tải: ${failedLabels.join(", ")}.`);
         },
       )
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setWarningsReady(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -308,7 +313,13 @@ export default function BatchManagementPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {expiredLots.length === 0 ? (
+              {!warningsReady ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "text", "text", "actions"]} />
+                  </TableCell>
+                </TableRow>
+              ) : expiredLots.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={5}

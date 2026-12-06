@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { Search } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
@@ -26,7 +26,6 @@ import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
-import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
@@ -136,7 +135,6 @@ export function OrdersView() {
 
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState("")
-  const [createOpen, setCreateOpen] = useState(false)
 
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -358,10 +356,6 @@ export function OrdersView() {
             maxDate={today}
           />
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          Tạo đơn hộ khách
-        </Button>
       </div>
 
       <Card>
@@ -571,18 +565,6 @@ export function OrdersView() {
           {cancelReason.length}/{CANCEL_REASON_MAX}
         </p>
       </ConfirmationDialog>
-
-      <CreateOrderDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(created) => {
-          setPage(0)
-          setStatusTab("all")
-          loadOrders()
-          setSummaryKey((k) => k + 1)
-          setSelectedId(created.id)
-        }}
-      />
     </div>
   )
 }
