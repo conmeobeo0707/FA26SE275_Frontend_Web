@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { ArrowLeft, Clock, Download, Eye, Heart, PlayCircle, Star, Trash2, Users, VideoOff } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
+import { DataPagination } from "@/components/common/DataPagination"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -23,12 +24,13 @@ import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatInstant } from "@/lib/format"
 import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage, readBlobError } from "@/lib/apiError"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { RATING_STAR_CLASS, STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ApiRecipeStatus, COMMENT_MAX_LENGTH, type ApiRecipe, type ApiRecipeComment, type ApiRecipeRating } from "@/types"
 
 // `recipe.averageRating`/`.ratingCount` (server-computed) are the source of truth for the headline
-// numbers. recipeRatingService only exposes raw per-user scores, so every rating is still fetched
-// (paginated in full) just to draw the 1-5 star distribution breakdown and the ratings list below it.
+// numbers. BE-FALLBACK(#6): the ratings list is paged by the server; the BE has no 1-5 star distribution endpoint,
+// so every rating is still fetched just to draw that breakdown.
 
 const DIFFICULTY_LABEL = { easy: "Dễ", medium: "Trung bình", hard: "Khó" } as const
 type UiStatus = "draft" | "published" | "hidden" | "personal"
@@ -40,8 +42,6 @@ const STATUS_BADGE_CLASS: Record<UiStatus, string> = {
   personal: STATUS_TONE_CLASS.info,
 }
 const API_TO_UI_STATUS: Record<ApiRecipeStatus, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden", PERSONAL: "personal" }
-
-const PAGE_SIZE = 5
 
 function Stars({ rating }: { rating: number }) {
   const rounded = Math.round(rating)
@@ -75,9 +75,12 @@ export default function RecipeDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [replyOpenFor, setReplyOpenFor] = useState<string | null>(null)
   const [replyText, setReplyText] = useState("")
-  const [commentsShown, setCommentsShown] = useState(PAGE_SIZE)
+  const [commentPage, setCommentPage] = useState(0)
+  const [commentTotals, setCommentTotals] = useState({ elements: 0, pages: 0 })
+  const [reviewPage, setReviewPage] = useState(0)
+  const [pagedRatings, setPagedRatings] = useState<ApiRecipeRating[]>([])
+  const [reviewPages, setReviewPages] = useState(0)
   useBreadcrumbLabel(id ? ROUTES.BAKERSTAFF.recipeDetail(id) : undefined, recipe?.title)
-  const [reviewsShown, setReviewsShown] = useState(PAGE_SIZE)
 
   useEffect(() => {
     if (!id) return
@@ -92,15 +95,12 @@ export default function RecipeDetailPage() {
         if (cancelled) return
         setRecipe(found)
 
-        const [threads, allRatings, category] = await Promise.all([
-          recipeCommentService.listThreadsByRecipe(id),
+        const [allRatings, category] = await Promise.all([
           fetchAllPages((params) => recipeRatingService.listByRecipe(id, undefined, params)),
           found.categoryId ? recipeCategoryService.get(found.categoryId).catch(() => null) : null,
         ])
         if (cancelled) return
 
-        setTopComments(threads.roots)
-        setRepliesByParentId(threads.repliesByParentId)
         setRatings(allRatings)
         setCategoryName(category?.name ?? null)
       })
@@ -117,6 +117,49 @@ export default function RecipeDetailPage() {
       cancelled = true
     }
   }, [id])
+
+  useEffect(() => {
+    setCommentPage(0)
+    setReviewPage(0)
+  }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    recipeCommentService
+      .listByRecipe(id, undefined, { page: commentPage, size: LIST_PAGE_SIZE })
+      .then(async (result) => {
+        const replies = await recipeCommentService.listRepliesByRoots(result.content)
+        if (cancelled) return
+        setTopComments(result.content)
+        setRepliesByParentId(replies)
+        setCommentTotals({ elements: result.totalElements, pages: result.totalPages })
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getRecipeErrorMessage(err, "Không thể tải bình luận. Vui lòng thử lại."))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id, commentPage])
+
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    recipeRatingService
+      .listByRecipe(id, undefined, { page: reviewPage, size: LIST_PAGE_SIZE })
+      .then((result) => {
+        if (cancelled) return
+        setPagedRatings(result.content)
+        setReviewPages(result.totalPages)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getRecipeErrorMessage(err, "Không thể tải đánh giá. Vui lòng thử lại."))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id, reviewPage])
 
   async function handleReply(comment: ApiRecipeComment) {
     if (!replyText.trim()) return
@@ -355,7 +398,7 @@ export default function RecipeDetailPage() {
       <Tabs defaultValue="guide">
         <TabsList>
           <TabsTrigger value="guide">Hướng dẫn</TabsTrigger>
-          <TabsTrigger value="comments">Bình luận ({topComments.length})</TabsTrigger>
+          <TabsTrigger value="comments">Bình luận ({commentTotals.elements})</TabsTrigger>
           <TabsTrigger value="reviews">Đánh giá ({ratingTotal})</TabsTrigger>
         </TabsList>
 
@@ -451,7 +494,7 @@ export default function RecipeDetailPage() {
 
         <TabsContent value="comments" className="flex flex-col gap-4 pt-4">
           {topComments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận.</p>}
-          {topComments.slice(0, commentsShown).map((comment) => {
+          {topComments.map((comment) => {
             const replies = repliesByParentId[comment.id] ?? []
             return (
               <div key={comment.id}>
@@ -501,9 +544,7 @@ export default function RecipeDetailPage() {
               </div>
             )
           })}
-          {topComments.length > commentsShown && (
-            <Button variant="outline" className="w-fit" onClick={() => setCommentsShown((n) => n + PAGE_SIZE)}>Tải thêm</Button>
-          )}
+          <DataPagination page={commentPage + 1} totalPages={commentTotals.pages} onPageChange={(p) => setCommentPage(p - 1)} />
         </TabsContent>
 
         <TabsContent value="reviews" className="flex flex-col gap-4 pt-4">
@@ -528,17 +569,15 @@ export default function RecipeDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Ratings are score-only on the backend — there is no review text
+          {/* BE-FALLBACK(#7): ratings are score-only on the backend — there is no review text
               or reviewer display name attached to them. */}
-          {ratings.slice(0, reviewsShown).map((rating) => (
+          {pagedRatings.map((rating) => (
             <div key={rating.id} className="flex items-center justify-between text-sm">
               <p className="font-medium">Người dùng {rating.customerId}</p>
               <Stars rating={rating.score} />
             </div>
           ))}
-          {ratings.length > reviewsShown && (
-            <Button variant="outline" className="w-fit" onClick={() => setReviewsShown((n) => n + PAGE_SIZE)}>Tải thêm</Button>
-          )}
+          <DataPagination page={reviewPage + 1} totalPages={reviewPages} onPageChange={(p) => setReviewPage(p - 1)} />
         </TabsContent>
       </Tabs>
 

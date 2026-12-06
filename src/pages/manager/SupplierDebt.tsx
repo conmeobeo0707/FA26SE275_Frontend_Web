@@ -17,6 +17,8 @@ import { supplierApiService } from "@/services/supplierApiService"
 import { supplierPaymentService } from "@/services/supplierPaymentService"
 import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { ApiStockInNote, ApiSupplier, ApiSupplierPayment, ApiSupplierPaymentDetail } from "@/types"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
+import { fetchAllPages } from "@/services/pageParams"
 
 const FETCH_SIZE = 200
 const MAX_PAGES = 10
@@ -57,7 +59,10 @@ export default function SupplierDebt() {
     setIsLoading(true)
     setError(null)
     try {
-      const suppliers = await supplierApiService.list({ page: 0, size: FETCH_SIZE, sort: "supplierName,asc" })
+      // BE-FALLBACK(#4): no per-supplier debt endpoint, so suppliers and notes are summed here.
+      const suppliers = await fetchAllPages((params) =>
+        supplierApiService.list({ ...params, sort: "supplierName,asc" }),
+      )
       const notes: ApiStockInNote[] = []
       let page = 0
       let last = false
@@ -70,7 +75,7 @@ export default function SupplierDebt() {
       setTruncated(!last)
 
       setRows(
-        suppliers.content.map((supplier) => {
+        suppliers.map((supplier) => {
           const mine = notes.filter((n) => n.supplierId === supplier.supplierId)
           return {
             supplier,
@@ -146,7 +151,7 @@ export default function SupplierDebt() {
     setHistoryLoading(true)
     setHistoryError(null)
     try {
-      const result = await supplierPaymentService.list(supplierId, { page, size: 10 })
+      const result = await supplierPaymentService.list(supplierId, { page, size: LIST_PAGE_SIZE })
       setPayments(result.content)
       setHistoryPages(result.totalPages)
     } catch (e) {

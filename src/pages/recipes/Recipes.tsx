@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
@@ -8,6 +9,7 @@ import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { mapApiRecipeToCard } from "@/lib/recipeAdapters";
 import { useAuth } from "@/hooks/useAuth";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { ApiRecipeStatus, UserRole } from "@/types";
 import type { Recipe } from "@/types";
 
@@ -16,7 +18,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export default function Recipes() {
   const { user } = useAuth();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlState("q", "");
+  const [page, setPage] = useUrlPage();
+  const [totalPages, setTotalPages] = useState(0);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,14 +37,16 @@ export default function Recipes() {
         recipeApiService.search({
           search: query.trim() || undefined,
           recipeStatus: ApiRecipeStatus.Published,
+          page,
           size: PAGE_SIZE,
         }),
         recipeCategoryService.list(undefined, { size: 100 }),
       ])
-        .then(([page, categoryPage]) => {
+        .then(([recipePage, categoryPage]) => {
           if (cancelled) return;
           const categoryNames = new Map(categoryPage.content.map((category) => [category.id, category.name]));
-          setRecipes(page.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
+          setTotalPages(recipePage.totalPages);
+          setRecipes(recipePage.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
         })
         .catch(() => {
           if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.");
@@ -54,7 +60,7 @@ export default function Recipes() {
       cancelled = true;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query]);
+  }, [query, page]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,7 +76,10 @@ export default function Recipes() {
         <Input
           aria-label="Tìm công thức"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(0);
+          }}
           placeholder="Tìm theo tên hoặc danh mục…"
           className="pl-9"
         />
@@ -97,6 +106,10 @@ export default function Recipes() {
       ) : !error ? (
         <p className="py-12 text-center text-sm text-muted-foreground">Không có công thức nào khớp với tìm kiếm của bạn.</p>
       ) : null}
+
+      {!error && !isLoading && (
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
+      )}
     </div>
   );
 }

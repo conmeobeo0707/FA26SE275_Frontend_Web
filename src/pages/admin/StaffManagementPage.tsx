@@ -56,6 +56,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 // ─── INTERFACES ───
 // Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
@@ -87,7 +88,6 @@ const ROLE_BADGE_CLASS: Record<StaffRole, string> = {
 
 type StatusFilter = AccountStatus | "all"
 
-const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 300
 
 interface StaffFormState {
@@ -142,7 +142,7 @@ export default function StaffManagementPage() {
         status: statusFilter === "all" ? undefined : statusFilter,
         search: search.trim() || undefined,
         page: page - 1,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setStaff(result.content)
       setTotalPages(Math.max(1, result.totalPages))

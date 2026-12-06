@@ -5,9 +5,9 @@ export function Logo({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2 font-semibold", className)}>
       <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg">
-        <img src={logo} alt="Logo CrumbTrail" className="h-full w-full object-cover" />
+        <img src={logo} alt="Logo BakeAI" className="h-full w-full object-cover" />
       </span>
-      <span className="text-lg tracking-tight">CrumbTrail</span>
+      <span className="text-lg tracking-tight">BakeAI</span>
     </div>
   );
 }

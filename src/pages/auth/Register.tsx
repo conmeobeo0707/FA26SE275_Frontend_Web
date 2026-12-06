@@ -51,7 +51,7 @@ export default function Register() {
     <Card>
       <CardHeader>
         <CardTitle>Tạo tài khoản</CardTitle>
-        <CardDescription>Tham gia CrumbTrail. Chúng tôi sẽ gửi mã qua email để xác minh địa chỉ của bạn.</CardDescription>
+        <CardDescription>Tham gia BakeAI. Chúng tôi sẽ gửi mã qua email để xác minh địa chỉ của bạn.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>

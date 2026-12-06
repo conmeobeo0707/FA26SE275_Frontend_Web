@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import { getRecipeErrorMessage } from "@/lib/apiError"
 import { CatalogStatus, type ApiPageResponse, type PageParams } from "@/types"
-
-export const CATALOG_PAGE_SIZE = 20
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 /**
  * Debounced search + paging state for one catalog tab. `fetchPage` must be referentially stable (a module-level
@@ -35,7 +34,7 @@ export function useCatalogList<T>(
     let cancelled = false
     setIsLoading(true)
     setLoadError(null)
-    fetchPage(search || undefined, { page, size: CATALOG_PAGE_SIZE, sort: "name,asc" })
+    fetchPage(search || undefined, { page, size: LIST_PAGE_SIZE, sort: "name,asc" })
       .then((res) => {
         if (cancelled) return
         // The last item of the last page was removed — step back instead of showing an empty page.
@@ -74,7 +73,7 @@ export function useCatalogList<T>(
     loadError,
     reload,
     /** 1-based row number for the item at `index` on the current page. */
-    rowNumber: (index: number) => page * CATALOG_PAGE_SIZE + index + 1,
+    rowNumber: (index: number) => page * LIST_PAGE_SIZE + index + 1,
   }
 }
 
