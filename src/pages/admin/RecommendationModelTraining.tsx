@@ -51,11 +51,19 @@ const METRIC_ROWS: { key: keyof RecommendationEvalMetrics; label: (k: number) =>
   { key: "coverage", label: () => "Coverage", hint: "Tỉ lệ công thức từng được gợi ý" },
 ];
 
-const METRIC_COLUMNS = [
-  { key: "baseline", label: "Baseline" },
-  { key: "defaultWeights", label: "Mặc định" },
-  { key: "trained", label: "Model mới" },
-] as const;
+function getMetricColumns(result: TrainingResponse) {
+  const columns = [
+    { label: "Baseline", metrics: result.baseline },
+    { label: "Mặc định", metrics: result.defaultWeights },
+  ];
+  // Không có comparedWithVersion nghĩa là đang so với trọng số mặc định, đã có cột riêng.
+  if (result.current && result.comparedWithVersion != null) {
+    const prefix = result.active ? "Model trước" : "Đang dùng";
+    columns.push({ label: `${prefix} (v${result.comparedWithVersion})`, metrics: result.current });
+  }
+  columns.push({ label: "Model mới", metrics: result.trained });
+  return columns;
+}
 
 function formatPercent(ratio: number, digits = 1): string {
   return `${(ratio * 100).toFixed(digits)}%`;
@@ -153,7 +161,7 @@ function TrainingResultSkeleton() {
             <LinesSkeleton lines={2} className="h-4 w-48" />
           </CardHeader>
           <CardContent className="p-0">
-            <TableRowsSkeleton columns={["text", "text", "text", "text"]} rows={3} />
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} rows={3} />
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
@@ -170,6 +178,8 @@ function TrainingResultSkeleton() {
 }
 
 function TrainingResult({ result, previousWeights }: { result: TrainingResponse; previousWeights?: RecommendationWeights }) {
+  const columns = getMetricColumns(result);
+
   return (
     <div className="flex flex-col gap-6">
       <div
@@ -235,8 +245,8 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Chỉ số</TableHead>
-                  {METRIC_COLUMNS.map((col) => (
-                    <TableHead key={col.key} className="text-right last:pr-6">
+                  {columns.map((col) => (
+                    <TableHead key={col.label} className="text-right last:pr-6">
                       {col.label}
                     </TableHead>
                   ))}
@@ -244,7 +254,7 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
               </TableHeader>
               <TableBody>
                 {METRIC_ROWS.map((row) => {
-                  const values = METRIC_COLUMNS.map((col) => result[col.key][row.key]);
+                  const values = columns.map((col) => col.metrics[row.key]);
                   const best = Math.max(...values);
                   return (
                     <TableRow key={row.key}>
@@ -254,7 +264,7 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
                       </TableCell>
                       {values.map((value, i) => (
                         <TableCell
-                          key={METRIC_COLUMNS[i].key}
+                          key={columns[i].label}
                           className={cn(
                             "text-right tabular-nums last:pr-6",
                             value === best ? "font-semibold text-primary" : "text-muted-foreground",
