@@ -20,7 +20,7 @@ const SUCCESS_REDIRECT_MS = 1200;
 
 const resetPasswordSchema = z
   .object({
-    newPassword: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự."),
+    newPassword: z.string().min(8, "Mật khẩu phải có từ 8 đến 72 ký tự.").max(72, "Mật khẩu phải có từ 8 đến 72 ký tự."),
     confirmPassword: z.string(),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
@@ -56,7 +56,7 @@ export default function ResetPassword() {
     return (
       <Card>
         <CardHeader className="items-center text-center">
-          <CheckCircle2 className="mb-2 h-10 w-10 text-primary" />
+          <CheckCircle2 className="mb-2 size-12 justify-self-center text-primary" aria-hidden="true" />
           <CardTitle>Đặt lại mật khẩu thành công</CardTitle>
           <CardDescription>Mật khẩu của bạn đã được thay đổi. Đang chuyển đến trang đăng nhập…</CardDescription>
         </CardHeader>
@@ -85,8 +85,8 @@ export default function ResetPassword() {
 
   return (
     <Card>
-      <CardHeader>
-        <IconCircle icon={KeyRound} size="md" tone="primary" className="mb-1" />
+      <CardHeader className="items-center text-center">
+        <IconCircle icon={KeyRound} size="lg" tone="mutedPrimary" className="mb-2 justify-self-center" />
         <CardTitle>Đặt lại mật khẩu của bạn</CardTitle>
         <CardDescription>Nhập mã chúng tôi đã gửi tới {pending.email} và chọn mật khẩu mới.</CardDescription>
       </CardHeader>
