@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import axios from "axios";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { IconCircle } from "@/components/common/IconCircle";
 import { OtpInput } from "@/components/common/OtpInput";
 import { authService } from "@/services/authService";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 import { ROUTES } from "@/config/routes";
 
 const OTP_LENGTH = 6;
@@ -72,9 +74,12 @@ export default function ResetPassword() {
       await authService.resetPassword(pending.email, code, values.newPassword);
       setIsSuccess(true);
       setTimeout(() => navigate(ROUTES.login, { replace: true }), SUCCESS_REDIRECT_MS);
-    } catch {
-      setError("Mã không đúng hoặc đã hết hạn. Vui lòng thử lại.");
-      setCode("");
+    } catch (error) {
+      setError(getAuthErrorMessage(error, "Không thể đặt lại mật khẩu. Vui lòng thử lại."));
+      // Giữ lại mã khi lỗi không phải do mã (429, mất mạng...) để khỏi nhập lại.
+      if (axios.isAxiosError(error) && error.response?.data?.code === "INVALID_PASSWORD_RESET_CODE") {
+        setCode("");
+      }
     }
   }
 
