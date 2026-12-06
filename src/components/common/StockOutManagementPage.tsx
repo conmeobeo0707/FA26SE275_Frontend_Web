@@ -51,6 +51,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE, STOCK_OUT_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
+import { Skeleton } from "@/components/ui/skeleton"
 
 const DISPOSAL_REASONS = [
   { code: "EXPIRED", label: "Hết hạn" },
@@ -387,7 +388,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
         const summary = wasteSummary[period];
         return <Card key={period}><CardContent className="grid gap-2 p-4">
           <h2 className="font-medium">{title}</h2>
-          {reportLoading ? <p className="text-sm text-muted-foreground">Đang tải báo cáo…</p> : <>
+          {reportLoading ? <><Skeleton className="h-4 w-48" /><Skeleton className="h-7 w-32" /></> : <>
             <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
             <p className="text-xl font-semibold">{formatVND(summary.totalCost)}</p>
             <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>

@@ -90,6 +90,17 @@ export function NamedCatalogTab<T extends NamedItem>({ service, noun, usageHint,
     }
   }
 
+  const tableHeader = (
+    <TableHeader>
+      <TableRow>
+        <TableHead className="w-12 pl-4">#</TableHead>
+        <TableHead>Tên {noun}</TableHead>
+        {approvable && <TableHead className="text-right">Lượt dùng</TableHead>}
+        <TableHead className="pr-4 text-right">Thao tác</TableHead>
+      </TableRow>
+    </TableHeader>
+  )
+
   return (
     <>
       <CatalogListShell
@@ -108,18 +119,12 @@ export function NamedCatalogTab<T extends NamedItem>({ service, noun, usageHint,
               : "Danh sách đang trống."
         }
         skeletonColumns={approvable ? ["text", "text", "text", "actions"] : ["text", "text", "actions"]}
+        tableHeader={tableHeader}
         filters={approvable && <CatalogStatusFilter value={list.status} onChange={list.changeStatus} />}
         extraActions={<CatalogImportButton resource={importResource} onImported={list.reload} />}
       >
         <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 pl-4">#</TableHead>
-              <TableHead>Tên {noun}</TableHead>
-              {approvable && <TableHead className="text-right">Lượt dùng</TableHead>}
-              <TableHead className="pr-4 text-right">Thao tác</TableHead>
-            </TableRow>
-          </TableHeader>
+          {tableHeader}
           <TableBody>
             {list.items.map((item, index) => (
               <TableRow key={item.id}>

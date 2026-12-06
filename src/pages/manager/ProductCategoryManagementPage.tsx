@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import {
   Table,
   TableBody,
@@ -125,12 +126,9 @@ export default function ProductCategoryManagementPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={3}
-                    className="py-12 text-center text-muted-foreground"
-                  >
-                    Đang tải…
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={3} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "actions"]} />
                   </TableCell>
                 </TableRow>
               ) : categories.length === 0 ? (

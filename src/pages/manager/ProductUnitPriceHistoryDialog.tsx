@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
@@ -31,13 +32,11 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
           <DialogTitle>Lịch sử giá · {unit?.unitName}</DialogTitle>
           <DialogDescription>Các lần thay đổi giá bán của đơn vị này, mới nhất ở trên.</DialogDescription>
         </DialogHeader>
-        {historyQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Đang tải…</p>
-        ) : historyQuery.isError ? (
+        {historyQuery.isError ? (
           <p role="alert" className="py-8 text-center text-sm text-destructive">
             {getApiErrorMessage(historyQuery.error, "Không tải được lịch sử giá.")}
           </p>
-        ) : rows.length === 0 ? (
+        ) : !historyQuery.isLoading && rows.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Chưa có lịch sử thay đổi giá</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">
@@ -49,7 +48,13 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((row) => (
+                {historyQuery.isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={2} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text"]} rows={3} />
+                    </TableCell>
+                  </TableRow>
+                ) : rows.map((row) => (
                   <TableRow key={row.unitHistoryId}>
                     <TableCell className="text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
                     <TableCell className="text-right font-medium">{formatVND(row.sellingPrice)}</TableCell>

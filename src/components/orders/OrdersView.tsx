@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { DetailPaneSkeleton, LinesSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Label } from "@/components/ui/label"
@@ -502,14 +502,14 @@ export function OrdersView() {
                       {shipment.shippedAt && <p className="text-muted-foreground">Lấy hàng: {formatDateTime(shipment.shippedAt)}</p>}
                       {shipment.deliveredAt && <p className="text-muted-foreground">Giao xong: {formatDateTime(shipment.deliveredAt)}</p>}
                     </>
-                  ) : (
+                  ) : shipmentMissing ? (
                     <p className="text-muted-foreground">
-                      {shipmentMissing
-                        ? order.carrierName
-                          ? `${order.carrierName}${order.shippingService ? ` · ${order.shippingService}` : ""} — chưa có vận đơn`
-                          : "Chưa có thông tin vận chuyển"
-                        : "Đang tải..."}
+                      {order.carrierName
+                        ? `${order.carrierName}${order.shippingService ? ` · ${order.shippingService}` : ""} — chưa có vận đơn`
+                        : "Chưa có thông tin vận chuyển"}
                     </p>
+                  ) : (
+                    <LinesSkeleton lines={2} />
                   )}
                 </div>
 

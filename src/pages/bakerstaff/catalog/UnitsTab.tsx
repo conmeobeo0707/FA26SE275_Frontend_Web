@@ -65,6 +65,17 @@ export function UnitsTab() {
     }
   }
 
+  const tableHeader = (
+    <TableHeader>
+      <TableRow>
+        <TableHead className="w-12 pl-4">#</TableHead>
+        <TableHead>Tên đơn vị</TableHead>
+        <TableHead className="text-right">Lượt dùng</TableHead>
+        <TableHead className="pr-4 text-right">Thao tác</TableHead>
+      </TableRow>
+    </TableHeader>
+  )
+
   return (
     <>
       <CatalogListShell
@@ -83,18 +94,12 @@ export function UnitsTab() {
               : "Danh sách đang trống."
         }
         skeletonColumns={["text", "text", "text", "actions"]}
+        tableHeader={tableHeader}
         filters={<CatalogStatusFilter value={list.status} onChange={list.changeStatus} />}
         extraActions={<CatalogImportButton resource="units" onImported={list.reload} />}
       >
         <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 pl-4">#</TableHead>
-              <TableHead>Tên đơn vị</TableHead>
-              <TableHead className="text-right">Lượt dùng</TableHead>
-              <TableHead className="pr-4 text-right">Thao tác</TableHead>
-            </TableRow>
-          </TableHeader>
+          {tableHeader}
           <TableBody>
             {list.items.map((item, index) => (
               <TableRow key={item.id}>

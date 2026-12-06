@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 /** The parts of `useCatalogList`'s result the shell reads. */
 interface CatalogListState {
   searchInput: string
@@ -30,6 +31,8 @@ interface CatalogListShellProps {
   onDismissError: () => void
   emptyMessage: string
   skeletonColumns: ComponentProps<typeof TableRowsSkeleton>["columns"]
+  /** The `<TableHeader>` of the populated table — kept visible (with skeleton rows below it) while loading. */
+  tableHeader?: ReactNode
   /** Extra controls left of the count (e.g. a status filter). */
   filters?: ReactNode
   /** Extra buttons left of the add button. */
@@ -49,6 +52,7 @@ export function CatalogListShell({
   onDismissError,
   emptyMessage,
   skeletonColumns,
+  tableHeader,
   filters,
   extraActions,
   children,
@@ -82,7 +86,20 @@ export function CatalogListShell({
       <Card className="py-0">
         <CardContent className="p-0">
           {list.isLoading ? (
-            <TableRowsSkeleton columns={skeletonColumns} rows={8} />
+            tableHeader ? (
+              <Table>
+                {tableHeader}
+                <TableBody>
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={skeletonColumns.length} className="p-0">
+                      <TableRowsSkeleton columns={skeletonColumns} rows={8} />
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            ) : (
+              <TableRowsSkeleton columns={skeletonColumns} rows={8} />
+            )
           ) : list.loadError ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <p className="text-sm text-destructive">{list.loadError}</p>
