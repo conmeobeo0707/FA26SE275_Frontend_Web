@@ -438,19 +438,7 @@ export default function BatchManagementPage() {
       )}
       <Card>
         <CardContent className="p-0">
-          {loading ? (
-            <TableRowsSkeleton
-              columns={[
-                "text",
-                "text",
-                "text",
-                "text",
-                "text",
-                "badge",
-                "actions",
-              ]}
-            />
-          ) : (
+          {(
             <Table>
               <TableHeader>
                 <TableRow>
@@ -465,7 +453,13 @@ export default function BatchManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {lots.length === 0 ? (
+                {loading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "badge", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : lots.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={8}

@@ -26,6 +26,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -406,21 +407,21 @@ export default function InventoryCheckPage() {
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {(["ALL", "DRAFT", "ASSIGNED", "PENDING_REVIEW", "PENDING_DISPOSAL", "COMPLETED", "CANCELLED"] as const).map((tab) => (
-          <Button
-            key={tab}
-            size="sm"
-            variant={status === tab ? "default" : "outline"}
-            onClick={() => {
-              setStatus(tab);
-              setPage(0);
-            }}
-          >
-            {tab === "ALL" ? "Tất cả" : STOCKTAKE_STATUS_LABEL[tab]}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          setStatus(value as typeof status);
+          setPage(0);
+        }}
+      >
+        <TabsList className="h-auto flex-wrap">
+          {(["ALL", "DRAFT", "ASSIGNED", "PENDING_REVIEW", "PENDING_DISPOSAL", "COMPLETED", "CANCELLED"] as const).map((tab) => (
+            <TabsTrigger key={tab} value={tab}>
+              {tab === "ALL" ? "Tất cả" : STOCKTAKE_STATUS_LABEL[tab]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <Input
         type="search"
@@ -437,11 +438,7 @@ export default function InventoryCheckPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={["text", "text", "text", "badge", "actions"]}
-            />
-          ) : (
+          {(
             <Table>
               <TableHeader>
                 <TableRow>
@@ -453,7 +450,13 @@ export default function InventoryCheckPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {notes.length === 0 ? (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={5} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "badge", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : notes.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={5}

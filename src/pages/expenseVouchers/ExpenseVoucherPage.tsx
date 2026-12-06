@@ -463,12 +463,7 @@ export default function ExpenseVoucherPage() {
 
           <Card>
             <CardContent className="p-0">
-              {isLoading ? (
-                <TableRowsSkeleton
-                  columns={["text", "badge", "text", "text", "badge", "text", "text", "actions"]}
-                  rows={4}
-                />
-              ) : filteredVouchers.length === 0 ? (
+              {!isLoading && filteredVouchers.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-16 text-center">
                   <p className="text-sm text-muted-foreground">Chưa có phiếu chi nào trong kỳ</p>
                 </div>
@@ -487,7 +482,13 @@ export default function ExpenseVoucherPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pageVouchers.map((voucher) => {
+                    {isLoading ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={8} className="p-0">
+                          <TableRowsSkeleton columns={["text", "badge", "text", "text", "badge", "text", "text", "actions"]} rows={4} />
+                        </TableCell>
+                      </TableRow>
+                    ) : pageVouchers.map((voucher) => {
                       const status = toUiStatus(voucher.status)
                       return (
                         <TableRow key={voucher.id}>

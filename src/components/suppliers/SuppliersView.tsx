@@ -240,9 +240,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
-          ) : suppliers.length === 0 ? (
+          {!isLoading && suppliers.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">Không tìm thấy nhà cung cấp nào</div>
           ) : (
             <Table>
@@ -257,7 +255,13 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedSuppliers.map((s) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : sortedSuppliers.map((s) => (
                   <TableRow key={s.supplierId}>
                     <TableCell className="font-medium">{s.supplierName}</TableCell>
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>

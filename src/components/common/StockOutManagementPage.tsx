@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -394,23 +396,21 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
       })}
     </section>
       </>}
-      <div className="flex flex-wrap gap-2">
-        {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map(
-          (value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={status === value ? "default" : "outline"}
-              onClick={() => {
-                setStatus(value);
-                setPage(0);
-              }}
-            >
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          setStatus(value as typeof status);
+          setPage(0);
+        }}
+      >
+        <TabsList className="h-auto flex-wrap">
+          {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((value) => (
+            <TabsTrigger key={value} value={value}>
               {value === "ALL" ? "Tất cả" : STOCK_OUT_STATUS_LABEL[value]}
-            </Button>
-          ),
-        )}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <Input aria-label="Tìm theo mã phiếu" placeholder="Tìm theo mã phiếu..." maxLength={100}
         value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(0); }}
         className="sm:max-w-sm" />
@@ -428,9 +428,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-12 text-center">
-                    Đang tải…
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={5} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "badge", "text", "actions"]} />
                   </TableCell>
                 </TableRow>
               ) : notes.length === 0 ? (

@@ -360,9 +360,7 @@ export function OrdersView() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["text", "text", "text", "badge", "badge", "text", "actions"]} />
-          ) : sortedOrders.length === 0 ? (
+          {!isLoading && sortedOrders.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy đơn hàng nào phù hợp</p>
             </div>
@@ -380,7 +378,13 @@ export function OrdersView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pageOrders.map((o) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "badge", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : pageOrders.map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>

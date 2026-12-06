@@ -426,20 +426,7 @@ export default function PurchaseReceiptPage() {
         className="sm:max-w-sm" />
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={[
-                "text",
-                "text",
-                "text",
-                "text",
-                "text",
-                "badge",
-                "text",
-                "actions",
-              ]}
-            />
-          ) : (
+          {(
             <Table>
               <TableHeader>
                 <TableRow>
@@ -481,7 +468,13 @@ export default function PurchaseReceiptPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {notes.length === 0 ? (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : notes.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={8}

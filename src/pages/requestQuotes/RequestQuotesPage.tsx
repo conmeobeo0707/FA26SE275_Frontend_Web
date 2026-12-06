@@ -362,19 +362,7 @@ export default function RequestQuotesPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={[
-                "text",
-                "text",
-                "badge",
-                ...(showHandler ? (["text"] as const) : []),
-                ...(showResult ? (["text"] as const) : []),
-                "text",
-                "actions",
-              ]}
-            />
-          ) : sortedRows.length === 0 ? (
+          {!isLoading && sortedRows.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
           ) : (
             <Table>
@@ -390,7 +378,13 @@ export default function RequestQuotesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedRows.map((r) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={5 + (showHandler ? 1 : 0) + (showResult ? 1 : 0)} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "badge", ...(showHandler ? (["text"] as const) : []), ...(showResult ? (["text"] as const) : []), "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : sortedRows.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
                       <p className="font-medium">{r.contactName ?? r.contactPhone}</p>
