@@ -68,7 +68,7 @@ export function OtpInput({
   }
 
   return (
-    <div role="group" aria-label={ariaLabel} className="flex justify-center gap-2">
+    <div role="group" aria-label={ariaLabel} className="grid grid-cols-6 gap-2">
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -88,7 +88,7 @@ export function OtpInput({
           onPaste={(event) => handlePaste(index, event)}
           onFocus={(event) => event.target.select()}
           className={cn(
-            "h-12 w-10 rounded-md border bg-transparent text-center text-lg font-semibold shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+            "h-12 w-full min-w-0 rounded-md border bg-transparent text-center text-lg font-semibold shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
             invalid && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30",
           )}
         />

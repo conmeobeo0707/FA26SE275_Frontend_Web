@@ -106,3 +106,51 @@ const DASHBOARD_PATH_BY_ROLE: Partial<Record<UserRole, string>> = {
 export function dashboardPathForRole(role: UserRole): string {
   return DASHBOARD_PATH_BY_ROLE[role] ?? ROUTES.dashboard;
 }
+
+/** Page a guard bounced the user away from, kept in router state as `{ from }`. */
+export interface RedirectFrom {
+  pathname: string;
+  search?: string;
+  hash?: string;
+}
+
+/** Router state ProtectedRoute attaches when redirecting to /login or /onboarding. */
+export interface RedirectState {
+  from?: RedirectFrom;
+}
+
+const PATH_PREFIX_BY_ROLE: Partial<Record<UserRole, string>> = {
+  ADMIN: "/admin",
+  MANAGER: "/manager",
+  STAFF: "/staff",
+  BAKER_STAFF: "/bakerstaff",
+};
+
+/** Authenticated pages every web role can open. */
+const SHARED_AUTHENTICATED_PATHS: readonly string[] = [
+  ROUTES.profile,
+  ROUTES.editProfile,
+  ROUTES.settings,
+  ROUTES.notifications,
+  ROUTES.support,
+];
+
+/**
+ * Where to send a user after login (or onboarding): back to the page they
+ * originally asked for, query and hash included, when their role may open it;
+ * otherwise their role's dashboard. A page for another role (e.g. an /admin
+ * link opened by a staff account) falls back to the dashboard instead of
+ * landing on /unauthorized.
+ */
+export function postLoginPath(role: UserRole, from?: RedirectFrom | null): string {
+  const fallback = dashboardPathForRole(role);
+  const pathname = from?.pathname;
+  if (!pathname || !pathname.startsWith("/") || pathname.startsWith("//")) return fallback;
+
+  const prefix = PATH_PREFIX_BY_ROLE[role];
+  const allowed =
+    (prefix !== undefined && pathname.startsWith(`${prefix}/`)) || SHARED_AUTHENTICATED_PATHS.includes(pathname);
+  if (!allowed) return fallback;
+
+  return `${pathname}${from?.search ?? ""}${from?.hash ?? ""}`;
+}

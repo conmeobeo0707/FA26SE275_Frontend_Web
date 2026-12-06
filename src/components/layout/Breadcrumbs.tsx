@@ -21,6 +21,7 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.notifications]: "Thông báo",
   [ROUTES.support]: "Hỗ trợ",
   [ROUTES.BAKERSTAFF.recipeCreate]: "Tạo công thức",
+  [ROUTES.MANAGER.productCategories]: "Danh mục sản phẩm",
 };
 
 // Single source of truth for breadcrumb labels: reuse the exact Vietnamese

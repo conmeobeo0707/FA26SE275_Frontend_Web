@@ -15,7 +15,7 @@ const registerSchema = z
   .object({
     name: z.string().min(2, "Tên quá ngắn."),
     email: z.string().email("Vui lòng nhập địa chỉ email hợp lệ."),
-    password: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự."),
+    password: z.string().min(8, "Mật khẩu phải có từ 8 đến 72 ký tự.").max(72, "Mật khẩu phải có từ 8 đến 72 ký tự."),
     confirmPassword: z.string(),
     acceptTerms: z.boolean().refine((accepted) => accepted, "Bạn cần đồng ý với điều khoản để tiếp tục."),
   })
