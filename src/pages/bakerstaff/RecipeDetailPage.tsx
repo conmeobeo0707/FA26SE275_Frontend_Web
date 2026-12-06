@@ -335,6 +335,7 @@ export default function RecipeDetailPage() {
     return { star, count, percentage: ratings.length > 0 ? (count / ratings.length) * 100 : 0 }
   })
   const steps = recipe.steps.slice().sort((a, b) => a.stepNumber - b.stepNumber)
+  const isPersonal = recipe.recipeStatus === ApiRecipeStatus.Personal
 
   return (
     <div className="flex flex-col gap-6">
@@ -345,15 +346,20 @@ export default function RecipeDetailPage() {
         </Button>
         <div className="flex items-center gap-2">
           <Badge className={STATUS_BADGE_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
-          <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
-          {(recipe.recipeStatus !== ApiRecipeStatus.Personal || recipe.userId === user?.id) && (
+          {/* A PERSONAL recipe can't be edited or re-statused by anyone (BE 403 `RECIPE_ACCESS_DENIED`). */}
+          {!isPersonal && (
+            <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.BAKERSTAFF.recipeEdit(recipe.id))}>Sửa</Button>
+          )}
+          {(!isPersonal || recipe.userId === user?.id) && (
             <Button variant="outline" size="sm" disabled={isExporting} onClick={handleExportPdf}>
               <Download className="size-4" /> {isExporting ? "Đang tạo PDF…" : "Tải PDF"}
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
-            {status === "published" ? "Ẩn" : "Đăng"}
-          </Button>
+          {!isPersonal && (
+            <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={() => setToggleStatusOpen(true)}>
+              {status === "published" ? "Ẩn" : "Đăng"}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

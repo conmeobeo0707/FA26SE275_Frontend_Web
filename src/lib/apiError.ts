@@ -95,6 +95,7 @@ const NAME_ERRORS: Record<string, string> = {
 const STATIC_ERRORS: Record<string, string> = {
   ...NAME_ERRORS,
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
+  RECIPE_NOT_PUBLISHED: "Công thức không tồn tại hoặc chưa được đăng.",
   RECIPE_PDF_EXPORT_FAILED: "Không tạo được file PDF, vui lòng thử lại.",
   RECIPE_ACCESS_DENIED: "Bạn không có quyền chỉnh sửa hoặc xóa công thức này.",
   PERSONAL_STATUS_LOCKED: "Chỉ chủ sở hữu mới đặt được trạng thái Cá nhân.",
