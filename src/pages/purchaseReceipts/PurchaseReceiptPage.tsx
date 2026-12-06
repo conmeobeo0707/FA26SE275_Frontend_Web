@@ -66,8 +66,8 @@ import type {
   StockInItemRequest,
 } from "@/types";
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
-const PAGE_SIZE = 10;
 const STATUS_TAB_VALUES = ["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const satisfies readonly (ApiNoteStatus | "ALL")[];
 // The stock-in API stores receipt dates in Vietnam wall-clock time.
 const receiptDateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -189,7 +189,7 @@ export default function PurchaseReceiptPage() {
         keyword: keyword.trim() || undefined,
         status: status === "ALL" ? undefined : status,
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
         sort: sortField ? `${sortField},${sortDir}` : "createdAt,desc",
       });
       if (requestId !== latestNotesRequest.current) return;

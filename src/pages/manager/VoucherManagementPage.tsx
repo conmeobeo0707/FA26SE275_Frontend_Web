@@ -4,6 +4,7 @@ import { CheckCircle2, History, Package, Plus, Search, TicketPercent, Users } fr
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DataPagination } from "@/components/common/DataPagination";
 import { StatCard } from "@/components/common/StatCard";
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import {
@@ -52,9 +53,8 @@ import type {
   VoucherDisplayStatus,
   VoucherDiscountType,
 } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
-const PAGE_SIZE = 20;
-const USAGE_PAGE_SIZE = 20;
 const DISPLAY_STATUSES: VoucherDisplayStatus[] = [
   "UPCOMING",
   "RUNNING",
@@ -163,7 +163,7 @@ export default function VoucherManagementPage() {
     queryFn: () =>
       managerVoucherService.list({
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
         keyword: keyword || undefined,
         status: statusFilter === "ALL" ? undefined : statusFilter,
       }),
@@ -181,7 +181,7 @@ export default function VoucherManagementPage() {
 
   const usageQuery = useQuery({
     queryKey: ["manager-voucher-usages", usageTarget?.id, usagePage],
-    queryFn: () => managerVoucherService.getUsages(usageTarget!.id, usagePage, USAGE_PAGE_SIZE),
+    queryFn: () => managerVoucherService.getUsages(usageTarget!.id, usagePage, LIST_PAGE_SIZE),
     enabled: Boolean(usageTarget),
   });
 
@@ -548,25 +548,7 @@ export default function VoucherManagementPage() {
       </Card>
 
       {!voucherQuery.isPending && !voucherQuery.error && !shouldClampPage && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="text-sm text-muted-foreground">Trang {page + 1} / {totalPages}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page === 0 || voucherQuery.isFetching}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Trước
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page + 1 >= totalPages || voucherQuery.isFetching}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Sau
-          </Button>
-        </div>
+        <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
 
       <Dialog
@@ -807,27 +789,7 @@ export default function VoucherManagementPage() {
             </Table>
           </div>
           {!usageQuery.isPending && !usageQuery.error && (usageQuery.data?.totalPages ?? 0) > 1 && (
-            <div className="flex items-center justify-end gap-3">
-              <span className="text-sm text-muted-foreground">
-                Trang {usagePage + 1} / {usageQuery.data?.totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={usagePage === 0 || usageQuery.isFetching}
-                onClick={() => setUsagePage((current) => current - 1)}
-              >
-                Trước
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={usagePage + 1 >= (usageQuery.data?.totalPages ?? 0) || usageQuery.isFetching}
-                onClick={() => setUsagePage((current) => current + 1)}
-              >
-                Sau
-              </Button>
-            </div>
+            <DataPagination page={usagePage + 1} totalPages={usageQuery.data?.totalPages ?? 0} onPageChange={(p) => setUsagePage(p - 1)} />
           )}
         </DialogContent>
       </Dialog>

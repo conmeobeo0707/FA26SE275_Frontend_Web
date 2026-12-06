@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { getApiErrorMessage } from "@/lib/apiError";
 import { supplierApiService } from "@/services/supplierApiService";
 import type { ApiSupplier } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 interface SupplierPickerProps {
   id: string;
@@ -39,7 +40,7 @@ export function SupplierPicker({ id, value, selectedName, disabled, onSelect }: 
     queryFn: () => supplierApiService.list({
       keyword: keyword || undefined,
       page,
-      size: 10,
+      size: LIST_PAGE_SIZE,
       sort: "supplierName,asc",
     }),
     enabled: open,

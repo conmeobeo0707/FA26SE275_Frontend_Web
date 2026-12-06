@@ -7,8 +7,7 @@ import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 import { adminLoyaltyService } from "@/services/adminLoyaltyService"
 import { LoyaltyTransactionType, type LoyaltyBalance, type LoyaltyTransaction } from "@/types"
-
-const PAGE_SIZE = 10
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 const TRANSACTION_TYPE_LABEL = {
   [LoyaltyTransactionType.Welcome]: "Thưởng chào mừng",
@@ -38,7 +37,7 @@ export function CustomerLoyaltyPanel({ customerId }: CustomerLoyaltyPanelProps) 
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([adminLoyaltyService.getBalance(customerId), adminLoyaltyService.listTransactions(customerId, 0, PAGE_SIZE)])
+    Promise.all([adminLoyaltyService.getBalance(customerId), adminLoyaltyService.listTransactions(customerId, 0, LIST_PAGE_SIZE)])
       .then(([nextBalance, firstPage]) => {
         if (cancelled) return
         setBalance(nextBalance)
@@ -61,7 +60,7 @@ export function CustomerLoyaltyPanel({ customerId }: CustomerLoyaltyPanelProps) 
     setIsLoadingMore(true)
     setError(null)
     try {
-      const result = await adminLoyaltyService.listTransactions(customerId, next, PAGE_SIZE)
+      const result = await adminLoyaltyService.listTransactions(customerId, next, LIST_PAGE_SIZE)
       setTransactions((prev) => [...prev, ...result.content])
       setHasMore(!result.last)
       setPage(next)

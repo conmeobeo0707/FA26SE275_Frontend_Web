@@ -45,6 +45,10 @@ export interface TrainingResponse {
   baseline: RecommendationEvalMetrics;
   defaultWeights: RecommendationEvalMetrics;
   trained: RecommendationEvalMetrics;
+  /** Metrics of the configuration that was in use when training ran, on the same test set. */
+  current?: RecommendationEvalMetrics | null;
+  /** Model version `current` belongs to; null = default weights. */
+  comparedWithVersion?: number | null;
   note: string;
 }
 

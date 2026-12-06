@@ -19,8 +19,8 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier, SupplierRequest } from "@/types"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
-const PAGE_SIZE = 20
 // Mirrors the backend's `SupplierRequest` constraints.
 const NAME_MAX = 255
 const PHONE_MAX = 20
@@ -98,7 +98,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
       const result = await supplierApiService.list({
         keyword: keyword || undefined,
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
         sort: "supplierName,asc",
       })
       setSuppliers(result.content)

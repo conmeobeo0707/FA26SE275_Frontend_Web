@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AvatarUpload } from "@/components/common/AvatarUpload";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
-import { ROUTES, dashboardPathForRole } from "@/config/routes";
+import { ROUTES, postLoginPath, type RedirectState } from "@/config/routes";
 
 const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced", "professional"] as const;
 const INTEREST_OPTIONS = ["bread", "pastry", "cakes", "cookies", "sourdough", "chocolate", "glutenFree", "vegan"] as const;
@@ -43,7 +43,7 @@ type OnboardingFormValues = z.infer<typeof schema>;
 
 export default function Onboarding() {
   const { user, completeOnboarding } = useAuth();
-  const navigate = useNavigate();
+  const location = useLocation();
   const [avatar, setAvatar] = useState<string | undefined>(user?.avatar);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -54,7 +54,10 @@ export default function Onboarding() {
   });
 
   if (!user || user.onboardingCompleted !== false) {
-    return <Navigate to={user ? dashboardPathForRole(user.role) : ROUTES.dashboard} replace />;
+    // Also the post-onboarding redirect: once completeOnboarding() flips the flag,
+    // this sends the user on to the page they originally asked for (state.from).
+    const from = (location.state as RedirectState | null)?.from;
+    return <Navigate to={user ? postLoginPath(user.role, from) : ROUTES.dashboard} replace />;
   }
 
   function handleAvatarSelect(file: File) {
@@ -71,8 +74,9 @@ export default function Onboarding() {
   async function finish(payload: Parameters<typeof completeOnboarding>[0]) {
     setFormError(null);
     try {
-      const updatedUser = await completeOnboarding(payload);
-      navigate(dashboardPathForRole(updatedUser.role), { replace: true });
+      // No navigate() here: the guard above redirects once the user is updated;
+      // navigating too would race it (React Router v7 navigations are transitions).
+      await completeOnboarding(payload);
     } catch {
       setFormError("Không thể lưu hồ sơ của bạn.");
     }

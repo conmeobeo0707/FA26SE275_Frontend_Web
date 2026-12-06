@@ -55,6 +55,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 // ─── NOTES ───
 // Backend only manages CUSTOMER accounts here — STAFF/MANAGER/BAKER_STAFF accounts
@@ -84,7 +85,6 @@ const SKILL_BADGE_CLASS: Record<SkillLevel, string> = {
   [SkillLevel.Advanced]: STATUS_TONE_CLASS.success,
 }
 
-const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 300
 
 type StatusFilter = AccountStatus | "all"
@@ -134,7 +134,7 @@ export default function UserManagementPage() {
         status: statusFilter === "all" ? undefined : statusFilter,
         search: search.trim() || undefined,
         page: page - 1,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setCustomers(result.content)
       setTotalPages(Math.max(1, result.totalPages))

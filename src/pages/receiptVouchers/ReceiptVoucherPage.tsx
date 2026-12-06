@@ -25,8 +25,8 @@ import { receiptVoucherService } from "@/services/receiptVoucherService"
 import type { ApiReceiptCategory, ApiReceiptCategoryType, ApiReceiptVoucher } from "@/types"
 
 import { ReceiptVoucherSummaryCards } from "./ReceiptVoucherSummaryCards"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
-const PAGE_SIZE = 10
 const NAME_MAX = 150
 const NOTE_MAX = 500
 
@@ -101,7 +101,7 @@ export default function ReceiptVoucherPage() {
       // `page` is always passed explicitly (see receiptVoucherService).
       const result = await receiptVoucherService.list(categoryFilter === "all" ? undefined : categoryFilter, {
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setVouchers(result.content)
       setTotalPages(result.totalPages)

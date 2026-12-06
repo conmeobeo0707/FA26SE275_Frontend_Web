@@ -48,8 +48,8 @@ import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE, STOCK_OUT_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
-const PAGE_SIZE = 10;
 const DISPOSAL_REASONS = [
   { code: "EXPIRED", label: "Hết hạn" },
   { code: "DAMAGED", label: "Hư hỏng" },
@@ -180,7 +180,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
         type: "DISPOSAL",
         status: status === "ALL" ? undefined : status,
         page,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
         sort: "createdAt,desc",
       });
       if (requestId !== latestNotesRequest.current) return;

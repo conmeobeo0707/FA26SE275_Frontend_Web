@@ -16,8 +16,8 @@ import { inventoryService } from "@/services/inventoryService";
 import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
 import type { ApiProduct, ApiStockLot, ApiStockTransaction, ApiStockTransactionRefType, ApiStockTransactionType, SpringPage } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
-const PAGE_SIZE = 20;
 const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
 const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
@@ -95,7 +95,7 @@ export default function StockTransactionHistoryPage() {
       from: appliedFilters.from || undefined,
       to: appliedFilters.to || undefined,
       page,
-      size: PAGE_SIZE,
+      size: LIST_PAGE_SIZE,
       sort: "createdAt,desc",
     };
     stockTransactionService.list(params)

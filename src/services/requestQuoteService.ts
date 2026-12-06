@@ -10,6 +10,7 @@ import type {
 } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 export interface ListRequestQuotesParams {
   status?: ApiRequestQuoteStatus;
@@ -23,7 +24,7 @@ export const requestQuoteService = {
   async list(params?: ListRequestQuotesParams): Promise<SpringPage<ApiRequestQuoteSummary>> {
     const { status, ...pageParams } = params ?? {};
     const res = await api.get<ApiEnvelope<SpringPage<ApiRequestQuoteSummary>>>("/api/v1/staff/request-quotes", {
-      params: { status, ...toPageParams({ page: 0, size: 20, ...pageParams }) },
+      params: { status, ...toPageParams({ page: 0, size: LIST_PAGE_SIZE, ...pageParams }) },
     });
     return res.data.data;
   },
