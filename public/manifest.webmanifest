@@ -1,0 +1,10 @@
+{
+  "name": "BakeAI",
+  "short_name": "BakeAI",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#9c4a2f",
+  "background_color": "#ffffff",
+  "icons": [{ "src": "/logo.png", "sizes": "388x388", "type": "image/png" }]
+}
