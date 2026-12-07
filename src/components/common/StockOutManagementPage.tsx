@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -49,6 +51,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE, STOCK_OUT_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiNoteStatus, ApiProduct, ApiStockLot, ApiStockOutDetail, ApiStockOutNote, StockOutItemRequest } from "@/types";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
+import { Skeleton } from "@/components/ui/skeleton"
 
 const DISPOSAL_REASONS = [
   { code: "EXPIRED", label: "Hết hạn" },
@@ -385,7 +388,7 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
         const summary = wasteSummary[period];
         return <Card key={period}><CardContent className="grid gap-2 p-4">
           <h2 className="font-medium">{title}</h2>
-          {reportLoading ? <p className="text-sm text-muted-foreground">Đang tải báo cáo…</p> : <>
+          {reportLoading ? <><Skeleton className="h-4 w-48" /><Skeleton className="h-7 w-32" /></> : <>
             <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
             <p className="text-xl font-semibold">{formatVND(summary.totalCost)}</p>
             <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>
@@ -394,23 +397,21 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
       })}
     </section>
       </>}
-      <div className="flex flex-wrap gap-2">
-        {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map(
-          (value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={status === value ? "default" : "outline"}
-              onClick={() => {
-                setStatus(value);
-                setPage(0);
-              }}
-            >
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          setStatus(value as typeof status);
+          setPage(0);
+        }}
+      >
+        <TabsList className="h-auto flex-wrap">
+          {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((value) => (
+            <TabsTrigger key={value} value={value}>
               {value === "ALL" ? "Tất cả" : STOCK_OUT_STATUS_LABEL[value]}
-            </Button>
-          ),
-        )}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <Input aria-label="Tìm theo mã phiếu" placeholder="Tìm theo mã phiếu..." maxLength={100}
         value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(0); }}
         className="sm:max-w-sm" />
@@ -428,9 +429,9 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-12 text-center">
-                    Đang tải…
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={5} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "badge", "text", "actions"]} />
                   </TableCell>
                 </TableRow>
               ) : notes.length === 0 ? (
@@ -469,26 +470,6 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                       >
                         Xem
                       </Button>
-                      {canApprove && stockOutNote.status === "PENDING" && !stockOutNote.approvedAt && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={saving}
-                            onClick={() => requestStatusUpdate(stockOutNote, "approve")}
-                          >
-                            Duyệt
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={saving}
-                            onClick={() => requestStatusUpdate(stockOutNote, "cancel")}
-                          >
-                            Từ chối
-                          </Button>
-                        </>
-                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -558,9 +539,14 @@ export function StockOutManagementPage({ canApprove = false }: { canApprove?: bo
                 </p>
               </div>
               {canApprove && detail.note.status === "PENDING" && !detail.note.approvedAt && (
-                <SheetFooter className="flex-row justify-end border-t">
-                  <Button variant="outline" disabled={saving} onClick={() => requestStatusUpdate(detail.note, "cancel")}>
-                    Hủy phiếu
+                <SheetFooter className="flex-row items-center justify-between border-t">
+                  <Button
+                    variant="outline"
+                    className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={saving}
+                    onClick={() => requestStatusUpdate(detail.note, "cancel")}
+                  >
+                    Từ chối phiếu
                   </Button>
                   <Button disabled={saving} onClick={() => requestStatusUpdate(detail.note, "approve")}>
                     Duyệt phiếu

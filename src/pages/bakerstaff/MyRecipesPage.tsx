@@ -39,7 +39,7 @@ import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { RECIPE_STATUS_SOLID_CLASS } from "@/lib/statusStyles"
 import { recipeApiService } from "@/services/recipeApiService"
 import { recipeCategoryService } from "@/services/recipeCategoryService"
 import { recipeCommentService } from "@/services/recipeCommentService"
@@ -64,12 +64,7 @@ const STATUS_TABS: { value: StatusTab; label: string }[] = [
   // No PERSONAL tab: PERSONAL recipes belong to customers (mobile video extraction), never to bakerstaff.
 ]
 const STATUS_LABEL: Record<ApiRecipeStatus, string> = { PUBLISHED: "Đã đăng", DRAFT: "Nháp", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" }
-const STATUS_BADGE_CLASS: Record<ApiRecipeStatus, string> = {
-  PUBLISHED: STATUS_TONE_CLASS.success,
-  DRAFT: STATUS_TONE_CLASS.neutral,
-  HIDDEN: STATUS_TONE_CLASS.warning,
-  PERSONAL: STATUS_TONE_CLASS.info,
-}
+const STATUS_BADGE_CLASS: Record<ApiRecipeStatus, string> = RECIPE_STATUS_SOLID_CLASS
 
 const SORT_OPTIONS = [
   { value: "createdAt,desc", label: "Mới nhất" },

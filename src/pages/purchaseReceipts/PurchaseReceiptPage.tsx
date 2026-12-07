@@ -426,20 +426,7 @@ export default function PurchaseReceiptPage() {
         className="sm:max-w-sm" />
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={[
-                "text",
-                "text",
-                "text",
-                "text",
-                "text",
-                "badge",
-                "text",
-                "actions",
-              ]}
-            />
-          ) : (
+          {(
             <Table>
               <TableHeader>
                 <TableRow>
@@ -481,7 +468,13 @@ export default function PurchaseReceiptPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {notes.length === 0 ? (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : notes.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={8}
@@ -592,21 +585,10 @@ export default function PurchaseReceiptPage() {
                 </div>
               </div>
               {detail.note.status === "PENDING" && (
-                <SheetFooter className="flex-row flex-wrap justify-end gap-2">
+                <SheetFooter className="flex-row items-center justify-between gap-2 border-t">
                   <Button
                     variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const note = detail.note;
-                      setDetail(null);
-                      void openEdit(note);
-                    }}
-                  >
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
+                    className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => {
                       const stockInNote = detail.note;
                       setDetail(null);
@@ -614,19 +596,30 @@ export default function PurchaseReceiptPage() {
                       setPendingStatusChange({ stockInNote, action: "cancel" });
                     }}
                   >
-                    Hủy
+                    Hủy phiếu
                   </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const stockInNote = detail.note;
-                      setDetail(null);
-                      setStatusChangeError(null);
-                      setPendingStatusChange({ stockInNote, action: "complete" });
-                    }}
-                  >
-                    Hoàn tất
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const note = detail.note;
+                        setDetail(null);
+                        void openEdit(note);
+                      }}
+                    >
+                      Sửa phiếu
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        const stockInNote = detail.note;
+                        setDetail(null);
+                        setStatusChangeError(null);
+                        setPendingStatusChange({ stockInNote, action: "complete" });
+                      }}
+                    >
+                      Hoàn tất
+                    </Button>
+                  </div>
                 </SheetFooter>
               )}
             </>

@@ -415,6 +415,10 @@ export interface ApiRecipeRating {
   id: string;
   recipeId: string;
   customerId: string;
+  /** users.id of the rater (BE 2026-12-07). Optional until every BE environment has it. */
+  userId?: string;
+  /** Rater's name/avatar; null when the BE couldn't resolve the user. */
+  user?: ApiUserSummary | null;
   score: number;
   createdAt: string;
 }

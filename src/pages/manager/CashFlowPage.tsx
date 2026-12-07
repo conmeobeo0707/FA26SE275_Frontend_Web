@@ -199,9 +199,7 @@ export default function CashFlowPage() {
 
       <Card>
         <CardContent className="p-0">
-          {txLoading ? (
-            <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
-          ) : transactions.length === 0 ? (
+          {!txLoading && transactions.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Không có giao dịch trong tháng này</div>
           ) : (
             <Table>
@@ -215,7 +213,13 @@ export default function CashFlowPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactions.map((t) => (
+                {txLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={5} className="p-0">
+                      <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
+                    </TableCell>
+                  </TableRow>
+                ) : transactions.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="text-muted-foreground">{formatDateTime(t.date)}</TableCell>
                     <TableCell>

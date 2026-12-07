@@ -242,16 +242,12 @@ export default function UserManagementPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={["text", "text", "icon-text", "text", "text", "badge", "text", "actions"]}
-            />
-          ) : isError ? (
+          {!isLoading && isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />
               <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
             </div>
-          ) : customers.length === 0 ? (
+          ) : !isLoading && customers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <UserX className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
@@ -271,7 +267,13 @@ export default function UserManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "icon-text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : customers.map((customer) => (
                   <TableRow key={customer.customerId}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-1.5">

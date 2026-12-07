@@ -45,14 +45,23 @@ function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): In
   };
 }
 
-export function useInventoryProducts(params?: ListProductsParams) {
+/**
+ * `params` set = server-paged list (staff); unset = load everything (manager).
+ * `productId` set with `params` = show only that product: the BE list has no id filter,
+ * so it is fetched with `GET /api/products/{id}` instead.
+ */
+export function useInventoryProducts(params?: ListProductsParams, productId?: string) {
   const categoryQuery = useQuery({
     queryKey: ["manager-product-categories"],
     queryFn: productCategoryService.list,
   });
   const productQuery = useQuery({
-    queryKey: ["manager-products", "inventory", params],
+    queryKey: ["manager-products", "inventory", params, params ? productId : undefined],
     queryFn: async () => {
+      if (params && productId) {
+        const product = await productApiService.get(productId);
+        return { content: [product], totalPages: 1, totalElements: 1 };
+      }
       if (params) return productApiService.list(params);
       const content = await productApiService.listAll({ sort: "name,asc" });
       return { content, totalPages: 1, totalElements: content.length };

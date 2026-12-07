@@ -272,11 +272,7 @@ export default function StaffManagementPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={["text", "text", "text", "text", "badge", "text", "actions"]}
-            />
-          ) : staff.length === 0 ? (
+          {!isLoading && staff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Users className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Chưa có nhân viên nào</p>
@@ -295,7 +291,13 @@ export default function StaffManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {staff.map((member) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : staff.map((member) => (
                   <TableRow key={member.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-1.5">

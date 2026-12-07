@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, ClipboardList, Search } from "lucide-react"
+import { AlertTriangle, ClipboardList, Search, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { PageHeader } from "@/components/common/PageHeader"
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
   Select,
@@ -76,6 +77,8 @@ export function InventoryView({ canManage }: InventoryViewProps) {
   const [productStatus, setProductStatus] = useUrlState<ApiProductStatus | "all">("productStatus", "all", PRODUCT_STATUS_FILTER_VALUES)
   const [keyword, setKeyword] = useUrlState("q", "")
   const [search, setSearch] = useState(keyword)
+  // `?product=<id>` (from a low-stock notification): narrows the list to that one product.
+  const [productId, setProductId] = useUrlState("product", "")
   const [page, setPage] = useUrlPage()
   // BE-FALLBACK(#5): the BE can't filter by stock level, so the manager view loads every product
   // and filters/pages it here.
@@ -86,7 +89,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
     keyword: keyword || undefined,
     categoryId: categoryFilter === "all" ? undefined : categoryFilter,
     status: productStatus === "all" ? undefined : productStatus,
-  })
+  }, productId || undefined)
   const [isSendingAlert, setIsSendingAlert] = useState(false)
   const [alertMessage, setAlertMessage] = useState<string | null>(null)
   const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([])
@@ -119,10 +122,11 @@ export function InventoryView({ canManage }: InventoryViewProps) {
     const matchesTerm = !term || item.productName.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)
     const matchesCategory = categoryFilter === "all" || item.categoryId === categoryFilter
     const matchesStatus = statusFilter === "all" || item.stockStatus === statusFilter
-    return matchesTerm && matchesCategory && matchesStatus
+    const matchesProduct = !productId || item.id === productId
+    return matchesTerm && matchesCategory && matchesStatus && matchesProduct
   }) : items
 
-  useResetPage(canManage ? [term, categoryFilter, statusFilter].join("|") : "", setPage)
+  useResetPage(canManage ? [term, categoryFilter, statusFilter, productId].join("|") : "", setPage)
   const clientTotalPages = Math.ceil(filteredItems.length / INVENTORY_PAGE_SIZE)
   const shownPage = canManage ? Math.max(0, Math.min(page, clientTotalPages - 1)) : page
   const pageItems = canManage
@@ -181,6 +185,17 @@ export function InventoryView({ canManage }: InventoryViewProps) {
         </button>
       )}
 
+      {productId && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Badge variant="secondary">
+            Đang lọc theo sản phẩm: {items.find((item) => item.id === productId)?.productName ?? (isLoading ? "…" : "Không rõ sản phẩm")}
+          </Badge>
+          <Button size="sm" variant="ghost" onClick={() => { setProductId(""); setPage(0) }}>
+            <X className="size-4" /> Bỏ lọc
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -216,7 +231,13 @@ export function InventoryView({ canManage }: InventoryViewProps) {
         )}
       </div>
 
-      {canManage ? <div className="flex items-center gap-4 text-sm">
+      {canManage ? isLoading ? (
+        <div className="flex items-center gap-4" aria-hidden="true">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-24" />
+        </div>
+      ) : <div className="flex items-center gap-4 text-sm">
         <span className="text-success">{normalCount} bình thường</span>
         <span className="text-warning">{lowCount} sắp hết</span>
         <span className="text-destructive">{outCount} hết hàng</span>
@@ -228,9 +249,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
             <h2 className="border-b p-4 font-medium">Lô hàng đã hết hạn</h2>
             {expiredError ? (
               <p role="alert" className="p-4 text-sm text-destructive">{expiredError}</p>
-            ) : expiredLots === null ? (
-              <p role="status" className="p-4 text-sm text-muted-foreground">Đang tải lô đã hết hạn…</p>
-            ) : expiredLots.length === 0 ? (
+            ) : expiredLots !== null && expiredLots.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">Không có lô đã hết hạn còn tồn.</p>
             ) : (
               <Table>
@@ -243,7 +262,13 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {expiredLots.map((lot) => {
+                  {expiredLots === null ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="p-0">
+                        <TableRowsSkeleton columns={["text", "text", "text", "text"]} />
+                      </TableCell>
+                    </TableRow>
+                  ) : expiredLots.map((lot) => {
                     const product = items.find((item) => item.id === lot.productId)
                     return (
                       <TableRow key={lot.lotId}>
@@ -269,9 +294,7 @@ export function InventoryView({ canManage }: InventoryViewProps) {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["avatar", "text", "text", "text", "text", "text", "text", "text", "badge", ...(canManage ? ["badge" as const] : []), "text"]} />
-          ) : filteredItems.length === 0 ? (
+          {!isLoading && filteredItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
             </div>
@@ -293,7 +316,13 @@ export function InventoryView({ canManage }: InventoryViewProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pageItems.map((item) => (
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={canManage ? 11 : 10} className="p-0">
+                      <TableRowsSkeleton columns={["avatar", "text", "text", "text", "text", "text", "text", "text", "badge", ...(canManage ? ["badge" as const] : []), "text"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : pageItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <img loading="lazy" src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
