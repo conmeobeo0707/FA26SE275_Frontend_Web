@@ -96,7 +96,6 @@ export default function MyRecipesPage() {
   const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
-  const [statusCounts, setStatusCounts] = useState<Partial<Record<StatusTab, number>>>({})
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
   const [categories, setCategories] = useState<RecipeCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -130,25 +129,6 @@ export default function MyRecipesPage() {
       .then((res) => setCategories(res.content))
       .catch(() => setCategories([]))
   }, [])
-
-  // Per-status totals come from the BE (`totalElements` of a 1-row search), never counted client-side.
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    Promise.all(
-      STATUS_TABS.map((tab) =>
-        recipeApiService
-          .search({ userId: user.id, recipeStatus: tab.value === "ALL" ? undefined : tab.value, page: 0, size: 1 })
-          .then((res) => [tab.value, res.totalElements] as const)
-          .catch(() => [tab.value, undefined] as const),
-      ),
-    ).then((entries) => {
-      if (!cancelled) setStatusCounts(Object.fromEntries(entries))
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [user, reloadKey])
 
   useEffect(() => {
     if (!user) return
@@ -242,29 +222,11 @@ export default function MyRecipesPage() {
     }
   }
 
-  const summary = [
-    { label: "tổng", value: statusCounts.ALL },
-    { label: "đã đăng", value: statusCounts.PUBLISHED },
-    { label: "nháp", value: statusCounts.DRAFT },
-    { label: "ẩn", value: statusCounts.HIDDEN },
-  ]
-
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Công thức của tôi</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-            {summary.map((item) =>
-              item.value === undefined ? (
-                <Skeleton key={item.label} className="h-4 w-16" />
-              ) : (
-                <span key={item.label}>
-                  <span className="font-medium text-foreground">{item.value}</span> {item.label}
-                </span>
-              ),
-            )}
-          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => setImportOpen(true)}>
@@ -290,9 +252,6 @@ export default function MyRecipesPage() {
             {STATUS_TABS.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>
                 {tab.label}
-                {statusCounts[tab.value] !== undefined && (
-                  <span className="ml-1 text-xs text-muted-foreground">({statusCounts[tab.value]})</span>
-                )}
               </TabsTrigger>
             ))}
           </TabsList>
