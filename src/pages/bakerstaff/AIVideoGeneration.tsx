@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { CakeSlice, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { CakeSlice, Loader2, Sparkles, Trash2, Video } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -412,11 +412,20 @@ export default function AIVideoGeneration() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {recipe.videoUrl ? (
-                        <video src={recipe.videoUrl} controls className="h-24 w-40 rounded bg-black object-cover" />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Chưa có video</span>
-                      )}
+                      <div className="h-24 w-40 overflow-hidden rounded">
+                        {recipe.videoUrl ? (
+                          <video src={recipe.videoUrl} controls className="size-full bg-black object-cover" />
+                        ) : (
+                          <div className="flex size-full flex-col items-center justify-center gap-1 rounded border border-dashed bg-muted/40 text-muted-foreground">
+                            {status === "processing" ? (
+                              <Loader2 className="size-5 animate-spin" />
+                            ) : (
+                              <Video className="size-5" />
+                            )}
+                            <span className="text-xs">{status === "processing" ? "Đang tạo video" : "Chưa có video"}</span>
+                          </div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
