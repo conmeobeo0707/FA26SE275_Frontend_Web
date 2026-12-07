@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { Search } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { DetailPaneSkeleton, LinesSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Label } from "@/components/ui/label"
@@ -26,7 +26,6 @@ import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
-import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
@@ -136,7 +135,6 @@ export function OrdersView() {
 
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState("")
-  const [createOpen, setCreateOpen] = useState(false)
 
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -358,17 +356,11 @@ export function OrdersView() {
             maxDate={today}
           />
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          Tạo đơn hộ khách
-        </Button>
       </div>
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["text", "text", "text", "badge", "badge", "text", "actions"]} />
-          ) : sortedOrders.length === 0 ? (
+          {!isLoading && sortedOrders.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <p className="text-sm text-muted-foreground">Không tìm thấy đơn hàng nào phù hợp</p>
             </div>
@@ -386,7 +378,13 @@ export function OrdersView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pageOrders.map((o) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "badge", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : pageOrders.map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="font-medium">{o.code}</TableCell>
                     <TableCell>{o.receiverName}</TableCell>
@@ -504,14 +502,14 @@ export function OrdersView() {
                       {shipment.shippedAt && <p className="text-muted-foreground">Lấy hàng: {formatDateTime(shipment.shippedAt)}</p>}
                       {shipment.deliveredAt && <p className="text-muted-foreground">Giao xong: {formatDateTime(shipment.deliveredAt)}</p>}
                     </>
-                  ) : (
+                  ) : shipmentMissing ? (
                     <p className="text-muted-foreground">
-                      {shipmentMissing
-                        ? order.carrierName
-                          ? `${order.carrierName}${order.shippingService ? ` · ${order.shippingService}` : ""} — chưa có vận đơn`
-                          : "Chưa có thông tin vận chuyển"
-                        : "Đang tải..."}
+                      {order.carrierName
+                        ? `${order.carrierName}${order.shippingService ? ` · ${order.shippingService}` : ""} — chưa có vận đơn`
+                        : "Chưa có thông tin vận chuyển"}
                     </p>
+                  ) : (
+                    <LinesSkeleton lines={2} />
                   )}
                 </div>
 
@@ -571,18 +569,6 @@ export function OrdersView() {
           {cancelReason.length}/{CANCEL_REASON_MAX}
         </p>
       </ConfirmationDialog>
-
-      <CreateOrderDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(created) => {
-          setPage(0)
-          setStatusTab("all")
-          loadOrders()
-          setSummaryKey((k) => k + 1)
-          setSelectedId(created.id)
-        }}
-      />
     </div>
   )
 }

@@ -200,9 +200,7 @@ export default function SupplierDebt() {
       )}
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
-          ) : (
+          {(
             <Table>
               <TableHeader>
                 <TableRow>
@@ -215,7 +213,13 @@ export default function SupplierDebt() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((row) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : rows.map((row) => (
                   <TableRow key={row.supplier.supplierId}>
                     <TableCell className="font-medium">{row.supplier.supplierName}</TableCell>
                     <TableCell className="text-right">{formatVND(row.total)}</TableCell>

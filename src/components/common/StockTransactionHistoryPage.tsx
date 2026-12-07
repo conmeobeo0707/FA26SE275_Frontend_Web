@@ -6,6 +6,7 @@ import { DataPagination } from "@/components/common/DataPagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLotCodes } from "@/hooks/useLotCodes";
@@ -176,7 +177,7 @@ export default function StockTransactionHistoryPage() {
           <TableHead>Thay đổi</TableHead><TableHead>Số dư lô</TableHead><TableHead>Phiếu tham chiếu</TableHead><TableHead>Người thực hiện</TableHead>
         </TableRow></TableHeader>
         <TableBody>
-          {isLoading ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Đang tải lịch sử giao dịch…</TableCell></TableRow>
+          {isLoading ? <TableRow className="hover:bg-transparent"><TableCell colSpan={8} className="p-0"><TableRowsSkeleton columns={["text", "text", "text", "badge", "text", "text", "text", "text"]} /></TableCell></TableRow>
             : transactions.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Không tìm thấy giao dịch phù hợp.</TableCell></TableRow>
               : transactions.map((transaction) => <TableRow key={transaction.id}>
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>

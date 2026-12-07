@@ -12,6 +12,7 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { ROUTES } from "@/config/routes";
 import { notificationIcon, useOpenNotification } from "@/hooks/useOpenNotification";
 import type { ApiNotification } from "@/types";
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 
 const PREVIEW_SIZE = 8;
 
@@ -103,7 +104,7 @@ export function NotificationButton() {
         </div>
         <div className="h-px bg-border" />
         <div className="max-h-96 overflow-y-auto">
-          {loading && <p className="p-4 text-sm text-muted-foreground">Đang tải...</p>}
+          {loading && <div className="p-4"><LinesSkeleton lines={3} className="h-12 w-full" /></div>}
           {!loading && items.length === 0 && (
             <p className="p-4 text-sm text-muted-foreground">Chưa có thông báo nào.</p>
           )}

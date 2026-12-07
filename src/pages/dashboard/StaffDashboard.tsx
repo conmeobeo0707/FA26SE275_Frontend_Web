@@ -14,6 +14,7 @@ import { productApiService } from "@/services/productApiService"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderSummary, ApiStockLot } from "@/types"
 import { StaffDashboardSummaryCards } from "./StaffDashboardSummaryCards"
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 
 const LIST_SIZE = 5
 
@@ -75,7 +76,8 @@ function useExpiringLots(): Loadable<ExpiringLotRow[]> {
 }
 
 function ListState({ loading, error, empty }: { loading: boolean; error: string | null; empty: string | null }) {
-  const text = loading ? "Đang tải..." : (error ?? empty)
+  if (loading) return <LinesSkeleton lines={3} />
+  const text = error ?? empty
   return text ? <p className="text-sm text-muted-foreground">{text}</p> : null
 }
 

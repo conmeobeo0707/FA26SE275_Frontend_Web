@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Loader2, Sparkles } from "lucide-react";
+import { CakeSlice, Loader2, Sparkles, Trash2, Video } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
+import { getRecipeErrorMessage } from "@/lib/apiError";
+import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest";
+import { RECIPE_STATUS_SOLID_CLASS } from "@/lib/statusStyles";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeVideoService } from "@/services/recipeVideoService";
 import { fetchAllPages } from "@/services/pageParams";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { NotificationRefType, type ApiRecipeSummary } from "@/types";
+import { ApiRecipeStatus, NotificationRefType, type ApiRecipeSummary } from "@/types";
 
 type VideoStatus = "not_generated" | "processing" | "ready" | "timed_out";
 
@@ -28,6 +41,22 @@ const STATUS_LABEL: Record<VideoStatus, string> = {
   ready: "Đã sẵn sàng",
   timed_out: "Quá thời gian chờ",
 };
+
+// Same labels/colors as MyRecipesPage, so a recipe's status reads the same on both pages. Shown here because
+// re-rendering (or removing) the video of a PUBLISHED recipe changes what customers currently see.
+const RECIPE_STATUS_LABEL: Record<ApiRecipeStatus, string> = { PUBLISHED: "Đã đăng", DRAFT: "Nháp", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" };
+const RECIPE_STATUS_CLASS: Record<ApiRecipeStatus, string> = RECIPE_STATUS_SOLID_CLASS;
+
+/** 45 → "45 giây", 60 → "1 phút", 75 → "1 phút 15 giây". */
+function formatElapsed(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes === 0) return `${seconds} giây`;
+  if (seconds === 0) return `${minutes} phút`;
+  return `${minutes} phút ${seconds} giây`;
+}
+
+type PendingConfirm = { kind: "generate" | "delete"; recipe: ApiRecipeSummary };
 
 // The Shotstack render (`POST /api/v1/recipes/videos/render`) has no status-by-id lookup — its
 // webhook attaches the finished video straight onto the recipe asynchronously, so "done" can only
@@ -95,6 +124,11 @@ export default function AIVideoGeneration() {
   });
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  // `pendingConfirm` is kept after the dialog closes (only `confirmOpen` flips) so its content doesn't fall
+  // back to the default text during the close animation and flash an unrelated dialog.
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
   const pollTimers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
   const baselineUrls = useRef<Record<string, string | null>>(
     Object.fromEntries(Object.entries(readStoredProcessing()).map(([id, value]) => [id, value.baselineUrl])),
@@ -260,17 +294,64 @@ export default function AIVideoGeneration() {
     }
   }
 
+  // `PUT /recipes/{id}` is a full replace, so the video is removed by re-sending the complete recipe (fetched
+  // fresh — a search summary lacks steps/ingredients/tools) with `videoId` left out; the BE then detaches it.
+  async function handleDeleteVideo(id: string) {
+    setError(null);
+    setDeletingIds((current) => new Set(current).add(id));
+    try {
+      const full = await recipeApiService.get(id);
+      if (hasUnpublishedItems(full)) {
+        setError("Không thể xoá video: công thức còn nguyên liệu/dụng cụ chưa được duyệt. Hãy sửa công thức trước.");
+        return;
+      }
+      const updated = await recipeApiService.update(id, recipeToRequest(full, { videoId: undefined }));
+      setRecipes((current) => current.map((recipe) => (recipe.id === id ? { ...recipe, videoId: updated.videoId, videoUrl: updated.videoUrl } : recipe)));
+      setTimedOutIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    } catch (err) {
+      setError(getRecipeErrorMessage(err, "Không thể xoá video. Vui lòng thử lại."));
+    } finally {
+      setDeletingIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
+  function handleConfirm() {
+    if (!pendingConfirm) return;
+    const { kind, recipe } = pendingConfirm;
+    setConfirmOpen(false);
+    if (kind === "generate") handleGenerate(recipe.id);
+    else handleDeleteVideo(recipe.id);
+  }
+
+  function askConfirm(kind: PendingConfirm["kind"], recipe: ApiRecipeSummary) {
+    setPendingConfirm({ kind, recipe });
+    setConfirmOpen(true);
+  }
+
+  const confirmRecipe = pendingConfirm?.recipe;
+  const confirmIsPublished = confirmRecipe?.recipeStatus === ApiRecipeStatus.Published;
+  const confirmIsRegenerate = pendingConfirm?.kind === "generate" && !!confirmRecipe?.videoUrl;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Tạo Video AI" description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái." />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Card>
+      <Card className="overflow-hidden py-0">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Công thức</TableHead>
-                <TableHead>Bước thực hiện</TableHead>
+                <TableHead>Trạng thái công thức</TableHead>
+                <TableHead>Số bước</TableHead>
                 <TableHead>Trạng thái video</TableHead>
                 <TableHead>Video</TableHead>
                 <TableHead className="text-right">Hành động</TableHead>
@@ -280,21 +361,43 @@ export default function AIVideoGeneration() {
               {recipes.map((recipe) => {
                 const status = statusFor(recipe);
                 const startedAt = processingSince[recipe.id];
-                const elapsedSeconds = startedAt ? Math.floor((now - startedAt) / 1000) : null;
+                const elapsedSeconds = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : null;
+                const recipeStatus = recipe.recipeStatus ?? ApiRecipeStatus.Draft;
+                const cover = recipe.imageUrls?.[0];
+                const isDeleting = deletingIds.has(recipe.id);
                 return (
                   <TableRow key={recipe.id}>
-                    <TableCell className="font-medium">{recipe.title}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        {cover ? (
+                          <img src={cover} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+                        ) : (
+                          <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                            <CakeSlice className="size-5" />
+                          </div>
+                        )}
+                        <div className="flex min-w-0 max-w-64 flex-col">
+                          <span className="truncate font-medium">{recipe.title}</span>
+                          {recipe.description && (
+                            <span className="truncate text-xs text-muted-foreground" title={recipe.description}>
+                              {recipe.description}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={RECIPE_STATUS_CLASS[recipeStatus]}>{RECIPE_STATUS_LABEL[recipeStatus]}</Badge>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{recipe.stepCount} bước</TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
-                        <Badge variant={STATUS_VARIANT[status]} className="w-fit capitalize">
+                        <Badge variant={STATUS_VARIANT[status]} className="w-fit">
                           {status === "processing" && <Loader2 className="size-3 animate-spin" />}
                           {STATUS_LABEL[status]}
                         </Badge>
                         {status === "processing" && elapsedSeconds !== null && (
-                          <span className="text-xs text-muted-foreground">
-                            Đã chờ {elapsedSeconds}s — không có % tiến trình thật, chỉ biết khi nào xong
-                          </span>
+                          <span className="text-xs text-muted-foreground">Đã chờ {formatElapsed(elapsedSeconds)}</span>
                         )}
                         {status === "timed_out" && (
                           <span className="text-xs text-muted-foreground">
@@ -304,11 +407,20 @@ export default function AIVideoGeneration() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {recipe.videoUrl ? (
-                        <video src={recipe.videoUrl} controls className="h-24 w-40 rounded bg-black object-cover" />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Chưa có video</span>
-                      )}
+                      <div className="h-24 w-40 overflow-hidden rounded">
+                        {recipe.videoUrl ? (
+                          <video src={recipe.videoUrl} controls className="size-full bg-black object-cover" />
+                        ) : (
+                          <div className="flex size-full flex-col items-center justify-center gap-1 rounded border border-dashed bg-muted/40 text-muted-foreground">
+                            {status === "processing" ? (
+                              <Loader2 className="size-5 animate-spin" />
+                            ) : (
+                              <Video className="size-5" />
+                            )}
+                            <span className="text-xs">{status === "processing" ? "Đang tạo video" : "Chưa có video"}</span>
+                          </div>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -317,14 +429,26 @@ export default function AIVideoGeneration() {
                             Huỷ
                           </Button>
                         )}
+                        {recipe.videoUrl && status !== "processing" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            disabled={isDeleting}
+                            onClick={() => askConfirm("delete", recipe)}
+                          >
+                            {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                            Xóa
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={status === "processing"}
-                          onClick={() => handleGenerate(recipe.id)}
+                          disabled={status === "processing" || isDeleting}
+                          onClick={() => askConfirm("generate", recipe)}
                         >
                           <Sparkles className="h-4 w-4" />
-                          {status === "ready" || status === "timed_out" ? "Tạo lại" : "Tạo"}
+                          {recipe.videoUrl || status === "timed_out" ? "Tạo lại" : "Tạo"}
                         </Button>
                       </div>
                     </TableCell>
@@ -335,6 +459,38 @@ export default function AIVideoGeneration() {
           </Table>
         </CardContent>
       </Card>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingConfirm?.kind === "delete"
+                ? `Xoá video của "${confirmRecipe?.title}"?`
+                : confirmIsRegenerate
+                  ? `Tạo lại video cho "${confirmRecipe?.title}"?`
+                  : `Tạo video AI cho "${confirmRecipe?.title}"?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingConfirm?.kind === "delete"
+                ? "Video sẽ bị gỡ khỏi công thức và không thể khôi phục."
+                : confirmIsRegenerate
+                  ? "Video hiện tại sẽ được thay bằng video mới khi tạo xong."
+                  : `Hệ thống sẽ dựng video từ ${confirmRecipe?.stepCount ?? 0} bước của công thức.`}{" "}
+              {pendingConfirm?.kind === "delete"
+                ? confirmIsPublished && "Công thức đã đăng — khách hàng sẽ không còn thấy video này."
+                : confirmIsPublished
+                  ? "Công thức đã đăng — khách hàng sẽ thấy video mới ngay khi tạo xong."
+                  : "Quá trình thường mất vài phút, bạn có thể rời trang và quay lại sau."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Huỷ</AlertDialogCancel>
+            <AlertDialogAction variant={pendingConfirm?.kind === "delete" ? "destructive" : "default"} onClick={handleConfirm}>
+              {pendingConfirm?.kind === "delete" ? "Xoá video" : confirmIsRegenerate ? "Tạo lại" : "Tạo video"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { adminLoyaltyService } from "@/services/adminLoyaltyService"
 import { LoyaltyTransactionType, type LoyaltyBalance, type LoyaltyTransaction } from "@/types"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 
 const TRANSACTION_TYPE_LABEL = {
   [LoyaltyTransactionType.Welcome]: "Thưởng chào mừng",
@@ -76,7 +77,7 @@ export function CustomerLoyaltyPanel({ customerId }: CustomerLoyaltyPanelProps) 
       <p className="font-medium">Điểm thưởng</p>
 
       {isLoading ? (
-        <p className="text-muted-foreground">Đang tải...</p>
+        <LinesSkeleton lines={3} />
       ) : !balance ? (
         <p className="text-muted-foreground">{error}</p>
       ) : (

@@ -24,3 +24,11 @@ export const TREND_TONE_CLASS = {
 
 /** Star rating fill, shared by every recipe/rating display instead of each file repeating it. */
 export const RATING_STAR_CLASS = "fill-warning text-warning"
+
+/** Solid, high-contrast recipe status badges: readable over photos and tinted card backgrounds. */
+export const RECIPE_STATUS_SOLID_CLASS = {
+  PUBLISHED: "bg-success text-white border-transparent shadow-sm",
+  DRAFT: "bg-foreground/80 text-background border-transparent shadow-sm",
+  HIDDEN: "bg-warning text-white border-transparent shadow-sm",
+  PERSONAL: "bg-primary text-primary-foreground border-transparent shadow-sm",
+} as const

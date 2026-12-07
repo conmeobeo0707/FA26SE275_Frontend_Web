@@ -1,12 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, History, Package, Plus, Search, TicketPercent, Users } from "lucide-react";
+import { History, Plus, Search, TicketPercent } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataPagination } from "@/components/common/DataPagination";
-import { StatCard } from "@/components/common/StatCard";
-import { StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -45,6 +43,8 @@ import {
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import { VoucherSummaryCards } from "./VoucherSummaryCards";
 import { managerVoucherService } from "@/services/managerVoucherService";
 import type {
   ApiVoucher,
@@ -169,16 +169,6 @@ export default function VoucherManagementPage() {
       }),
   });
 
-  const runningVoucherQuery = useQuery({
-    queryKey: ["manager-vouchers-running-count"],
-    queryFn: () =>
-      managerVoucherService.list({
-        page: 0,
-        size: 1,
-        status: "RUNNING",
-      }),
-  });
-
   const usageQuery = useQuery({
     queryKey: ["manager-voucher-usages", usageTarget?.id, usagePage],
     queryFn: () => managerVoucherService.getUsages(usageTarget!.id, usagePage, LIST_PAGE_SIZE),
@@ -186,9 +176,6 @@ export default function VoucherManagementPage() {
   });
 
   const vouchers = voucherQuery.data?.content ?? [];
-  const usedOnPage = vouchers.reduce((total, voucher) => total + voucher.usedQuantity, 0);
-  const remainingOnPage = vouchers.reduce((total, voucher) => total + voucher.remainingQuantity, 0);
-  const voucherCountOnPage = vouchers.length;
   const totalPages = voucherQuery.data?.totalPages ?? 0;
   const lastPage = Math.max(totalPages - 1, 0);
   const shouldClampPage =
@@ -337,56 +324,7 @@ export default function VoucherManagementPage() {
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3">
-        {runningVoucherQuery.error && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-            <p>{getApiErrorMessage(runningVoucherQuery.error, "Không tải được số voucher đang chạy.")}</p>
-            <Button variant="outline" size="sm" onClick={() => void runningVoucherQuery.refetch()}>
-              Thử lại
-            </Button>
-          </div>
-        )}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {voucherQuery.isPending || runningVoucherQuery.isPending ? (
-            Array.from({ length: 4 }).map((_, index) => (
-              <StatCardSkeleton key={index} />
-            ))
-          ) : (
-            <>
-              <StatCard
-                label="Voucher theo bộ lọc"
-                value={voucherQuery.data?.totalElements.toLocaleString("vi-VN") ?? "—"}
-                icon={TicketPercent}
-                description="Tổng số voucher khớp tìm kiếm và trạng thái."
-              />
-              <StatCard
-                label="Đang chạy"
-                value={runningVoucherQuery.error
-                  ? "—"
-                  : (runningVoucherQuery.data?.totalElements ?? 0).toLocaleString("vi-VN")}
-                icon={CheckCircle2}
-                description="Tổng số voucher đang trong thời gian áp dụng."
-              />
-              <StatCard
-                label="Lượt đã sử dụng"
-                value={voucherQuery.data ? usedOnPage.toLocaleString("vi-VN") : "—"}
-                icon={Users}
-                description={voucherQuery.data
-                  ? `Cộng trên ${voucherCountOnPage} voucher ở trang hiện tại.`
-                  : "Chưa có dữ liệu danh sách."}
-              />
-              <StatCard
-                label="Lượt còn lại"
-                value={voucherQuery.data ? remainingOnPage.toLocaleString("vi-VN") : "—"}
-                icon={Package}
-                description={voucherQuery.data
-                  ? `Cộng trên ${voucherCountOnPage} voucher ở trang hiện tại.`
-                  : "Chưa có dữ liệu danh sách."}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      <VoucherSummaryCards />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -446,8 +384,8 @@ export default function VoucherManagementPage() {
               <TableBody>
                 {voucherQuery.isPending || shouldClampPage ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                      Đang tải danh sách voucher…
+                    <TableCell colSpan={7} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "badge", "text", "actions"]} />
                     </TableCell>
                   </TableRow>
                 ) : voucherQuery.error ? (
@@ -753,7 +691,11 @@ export default function VoucherManagementPage() {
               </TableHeader>
               <TableBody>
                 {usageQuery.isPending ? (
-                  <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Đang tải lịch sử…</TableCell></TableRow>
+                  <TableRow>
+                    <TableCell colSpan={6} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text"]} rows={3} />
+                    </TableCell>
+                  </TableRow>
                 ) : usageQuery.error ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-10 text-center">

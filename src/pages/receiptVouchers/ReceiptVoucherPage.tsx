@@ -257,9 +257,7 @@ export default function ReceiptVoucherPage() {
 
           <Card>
             <CardContent className="p-0">
-              {isLoading ? (
-                <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text", "actions"]} />
-              ) : vouchers.length === 0 ? (
+              {!isLoading && vouchers.length === 0 ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
               ) : (
                 <Table>
@@ -282,7 +280,13 @@ export default function ReceiptVoucherPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sortedVouchers.map((v) => (
+                    {isLoading ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={7} className="p-0">
+                          <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text", "actions"]} />
+                        </TableCell>
+                      </TableRow>
+                    ) : sortedVouchers.map((v) => (
                       <TableRow key={v.id}>
                         <TableCell className="font-medium">{v.code}</TableCell>
                         <TableCell>
