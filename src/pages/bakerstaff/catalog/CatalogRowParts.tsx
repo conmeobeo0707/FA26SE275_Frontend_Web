@@ -2,33 +2,30 @@ import { CheckCircle2, Pencil, Tags, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CatalogStatus } from "@/types"
 
 const STATUS_FILTERS: { value: CatalogStatus; label: string }[] = [
   { value: CatalogStatus.Published, label: "Đã duyệt" },
-  { value: CatalogStatus.AiGenerated, label: "Chờ duyệt (AI tạo)" },
+  { value: CatalogStatus.AiGenerated, label: "Chờ duyệt" },
 ]
 
-/** PUBLISHED / AI_GENERATED segmented filter for the approvable catalogs. */
+/** PUBLISHED / AI_GENERATED segmented filter for the approvable catalogs (shared `Tabs`, colors inverted: active = primary fill). */
 export function CatalogStatusFilter({ value, onChange }: { value: CatalogStatus; onChange: (next: CatalogStatus) => void }) {
   return (
-    <div className="inline-flex shrink-0 rounded-md border p-0.5" role="group" aria-label="Lọc theo trạng thái">
-      {STATUS_FILTERS.map((filter) => (
-        <button
-          key={filter.value}
-          type="button"
-          aria-pressed={value === filter.value}
-          onClick={() => filter.value !== value && onChange(filter.value)}
-          className={cn(
-            "rounded px-3 py-1 text-sm transition-colors",
-            value === filter.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {filter.label}
-        </button>
-      ))}
-    </div>
+    <Tabs value={value} onValueChange={(next) => onChange(next as CatalogStatus)} className="shrink-0">
+      <TabsList aria-label="Lọc theo trạng thái" className="border bg-background">
+        {STATUS_FILTERS.map((filter) => (
+          <TabsTrigger
+            key={filter.value}
+            value={filter.value}
+            className="px-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            {filter.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
