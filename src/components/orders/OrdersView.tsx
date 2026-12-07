@@ -45,12 +45,15 @@ const PAYMENT_METHOD_BADGE_CLASS: Record<ApiOrderPaymentMethod, string> = {
   PAYOS: STATUS_TONE_CLASS.info,
 }
 
-/** The only forward transition `PATCH /status` accepts from each status (CANCELLED goes through `/cancel`). */
+/**
+ * Forward transitions staff/manager can trigger via `PATCH /status` (CANCELLED goes through `/cancel`).
+ * The flow ends at handing the order to the carrier: SHIPPING → DELIVERED is the carrier's job, so
+ * there is deliberately no SHIPPING entry and no "delivered" button.
+ */
 const NEXT_ORDER_STATUS: Partial<Record<ApiOrderStatus, { next: ApiOrderStatus; label: string }>> = {
   PENDING: { next: ApiOrderStatus.Confirmed, label: "Xác nhận đơn" },
   CONFIRMED: { next: ApiOrderStatus.ReadyToShip, label: "Sẵn sàng giao" },
   READY_TO_SHIP: { next: ApiOrderStatus.Shipping, label: "Giao vận chuyển" },
-  SHIPPING: { next: ApiOrderStatus.Delivered, label: "Đã giao thành công" },
 }
 
 /** Statuses the order can still be cancelled from (mirrors `OrderStatus.STAFF_CANCELLABLE` on the backend). */
