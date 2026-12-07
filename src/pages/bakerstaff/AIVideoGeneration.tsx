@@ -19,7 +19,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { getRecipeErrorMessage } from "@/lib/apiError";
 import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest";
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
+import { RECIPE_STATUS_SOLID_CLASS } from "@/lib/statusStyles";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeVideoService } from "@/services/recipeVideoService";
 import { fetchAllPages } from "@/services/pageParams";
@@ -45,12 +45,7 @@ const STATUS_LABEL: Record<VideoStatus, string> = {
 // Same labels/colors as MyRecipesPage, so a recipe's status reads the same on both pages. Shown here because
 // re-rendering (or removing) the video of a PUBLISHED recipe changes what customers currently see.
 const RECIPE_STATUS_LABEL: Record<ApiRecipeStatus, string> = { PUBLISHED: "Đã đăng", DRAFT: "Nháp", HIDDEN: "Ẩn", PERSONAL: "Cá nhân" };
-const RECIPE_STATUS_CLASS: Record<ApiRecipeStatus, string> = {
-  PUBLISHED: STATUS_TONE_CLASS.success,
-  DRAFT: STATUS_TONE_CLASS.neutral,
-  HIDDEN: STATUS_TONE_CLASS.warning,
-  PERSONAL: STATUS_TONE_CLASS.info,
-};
+const RECIPE_STATUS_CLASS: Record<ApiRecipeStatus, string> = RECIPE_STATUS_SOLID_CLASS;
 
 /** 45 → "45 giây", 60 → "1 phút", 75 → "1 phút 15 giây". */
 function formatElapsed(totalSeconds: number): string {

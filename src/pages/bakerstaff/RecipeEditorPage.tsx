@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
-import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, Loader2, Plus, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, Loader2, Plus, Video, X } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -58,7 +58,7 @@ import {
 // ingredient/tool row (recipe-level AND step-level) carries the CATALOG id (`ingredientId`/`toolId`),
 // never the recipe-row id (`ApiRecipe.ingredients[].id`) used by the standalone step endpoints (Luồng A).
 // `title`/`videoUrl` on a step have no home on the backend's RecipeStepEmbeddedRequest DTO — they
-// stay as local-only editor state, same as `tags`.
+// stay as local-only editor state.
 // `note` is a free-text per-line annotation sent through to the backend alongside quantity.
 // `ref` is an editor-local key per recipe-level row (never sent); step rows carry the SAME `ref` to say which
 // recipe row they use, so step links survive re-picking a row from the catalog. The request itself links by
@@ -105,6 +105,7 @@ interface RecipeFormData {
   /** The recipe's AI-generated video, if any — carried through untouched; this editor has no UI
    * to attach/replace a video (see AIVideoGeneration.tsx), but must not silently drop it on save. */
   videoId: string | null
+  videoUrl: string
   categoryId: string
   difficulty: RecipeDifficulty
   prepTime: number
@@ -113,17 +114,34 @@ interface RecipeFormData {
   ingredients: IngredientRow[]
   tools: ToolRow[]
   steps: RecipeStep[]
-  tags: string[]
   /** status the recipe had when loaded (null for a new one) — shown as a badge, picks the publish button label */
   originalStatus: ApiRecipeStatus | null
 }
 
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
-const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; dot: string }[] = [
-  { value: "easy", label: "Dễ", dot: "bg-success" },
-  { value: "medium", label: "Trung bình", dot: "bg-warning" },
-  { value: "hard", label: "Khó", dot: "bg-destructive" },
+/** BE `MediaController.uploadVideo` limits: MP4/MOV/WebM, ≤ 50 MB. */
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"]
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024
+
+/** Covers an upload target while its file is in flight, so the user knows the click worked. */
+function UploadOverlay({ percent, label }: { percent: number | null; label: string }) {
+  if (percent === null) return null
+  return (
+    <div role="status" aria-live="polite" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 px-4 text-sm font-medium backdrop-blur-[1px]">
+      <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+      <span>{label} {percent > 0 && percent < 100 ? `${percent}%` : "..."}</span>
+      <div className="h-1.5 w-2/3 max-w-48 overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  )
+}
+
+const DIFFICULTY_OPTIONS: { value: RecipeDifficulty; label: string; tone: string }[] = [
+  { value: "easy", label: "Dễ", tone: "text-success border-success/30 has-[[data-state=checked]]:bg-success/15 has-[[data-state=checked]]:border-success" },
+  { value: "medium", label: "Trung bình", tone: "text-warning border-warning/30 has-[[data-state=checked]]:bg-warning/15 has-[[data-state=checked]]:border-warning" },
+  { value: "hard", label: "Khó", tone: "text-destructive border-destructive/30 has-[[data-state=checked]]:bg-destructive/15 has-[[data-state=checked]]:border-destructive" },
 ]
 
 const STEP_TYPE_OPTIONS: { value: StepType; label: string }[] = [
@@ -271,7 +289,7 @@ function IngredientRowsEditor({
             </div>
             <Input
               aria-label="Ghi chú nguyên liệu"
-              className="ml-8"
+              className="ml-8 w-[calc(100%-2rem)]"
               placeholder="Ghi chú (không bắt buộc)"
               value={ingredient.note}
               onChange={(e) => onUpdate(ingredient.localId, { note: e.target.value })}
@@ -350,7 +368,7 @@ function ToolRowsEditor({
             </div>
             <Input
               aria-label="Ghi chú dụng cụ"
-              className="ml-8"
+              className="ml-8 w-[calc(100%-2rem)]"
               placeholder="Ghi chú (không bắt buộc)"
               value={tool.note}
               onChange={(e) => onUpdate(tool.localId, { note: e.target.value })}
@@ -471,8 +489,8 @@ function StepToolChecklist({
 }
 
 const INITIAL_FORM: RecipeFormData = {
-  title: "", description: "", coverImage: "", coverImageId: null, extraImageIds: [], videoId: null, categoryId: "", difficulty: "easy",
-  prepTime: 30, cookTime: 60, servings: 4, ingredients: [], tools: [], steps: [], tags: [], originalStatus: null,
+  title: "", description: "", coverImage: "", coverImageId: null, extraImageIds: [], videoId: null, videoUrl: "", categoryId: "", difficulty: "easy",
+  prepTime: 30, cookTime: 60, servings: 4, ingredients: [], tools: [], steps: [], originalStatus: null,
 }
 
 function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
@@ -483,6 +501,7 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
     coverImageId: recipe.imageIds?.[0] ?? null,
     extraImageIds: recipe.imageIds?.slice(1) ?? [],
     videoId: recipe.videoId ?? null,
+    videoUrl: recipe.videoUrl ?? "",
     categoryId: recipe.categoryId ?? "",
     difficulty: recipe.difficulty ? DIFFICULTY_FROM_API[recipe.difficulty] : "easy",
     prepTime: recipe.prepTimeMinutes ?? 0,
@@ -545,7 +564,6 @@ function mapApiRecipeToForm(recipe: ApiRecipe): RecipeFormData {
           note: link.note ?? "",
         })),
       })),
-    tags: [],
     originalStatus: recipe.recipeStatus ?? null,
   }
 }
@@ -748,16 +766,25 @@ export default function RecipeEditorPage() {
   /** failed initial load (404 also covers someone else's PERSONAL recipe — the BE hides it on purpose) */
   const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null)
   const [uploadingCount, setUploadingCount] = useState(0)
+  // Upload progress (0-100) per target: "cover" | "video" | `step:<id>`; absent = idle.
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({})
+  const setProgress = (key: string, value: number | null) =>
+    setUploadProgress((prev) => {
+      const next = { ...prev }
+      if (value === null) delete next[key]
+      else next[key] = value
+      return next
+    })
   /** show the inline "title required" error once the field was left blank or a save was attempted */
   const [titleTouched, setTitleTouched] = useState(false)
   /** title as loaded from the BE — names the "…/recipes/:id" breadcrumb (not live-updated while typing) */
   const [loadedTitle, setLoadedTitle] = useState("")
-  const [tagInput, setTagInput] = useState("")
   const [newCategoryName, setNewCategoryName] = useState("")
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
   const [isCreatingCategory, setIsCreatingCategory] = useState(false)
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const coverInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
   const stepInputRef = useRef<HTMLInputElement>(null)
   const [activeStepUploadId, setActiveStepUploadId] = useState<string | null>(null)
 
@@ -947,17 +974,6 @@ export default function RecipeEditorPage() {
     patch({ steps: resequenced })
   }
 
-  function addTag(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return
-    event.preventDefault()
-    const value = tagInput.trim()
-    if (!value || form.tags.length >= 10 || form.tags.includes(value)) return
-    patch({ tags: [...form.tags, value] })
-    setTagInput("")
-  }
-  function removeTag(tag: string) {
-    patch({ tags: form.tags.filter((t) => t !== tag) })
-  }
 
   async function handleCoverImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -966,12 +982,38 @@ export default function RecipeEditorPage() {
     setSaveError(validateImageFile(file))
     if (validateImageFile(file)) return
     setUploadingCount((n) => n + 1)
+    setProgress("cover", 0)
     try {
-      const media = await mediaService.uploadImage(file)
+      const media = await mediaService.uploadImage(file, (pct) => setProgress("cover", pct))
       patch({ coverImage: media.url, coverImageId: media.id })
     } catch (err) {
       setSaveError(getRecipeErrorMessage(err, "Không thể tải ảnh bìa lên. Vui lòng thử lại."))
     } finally {
+      setProgress("cover", null)
+      setUploadingCount((n) => n - 1)
+    }
+  }
+
+  async function handleVideoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    const error = !VIDEO_TYPES.includes(file.type)
+      ? "Video chỉ nhận định dạng MP4, MOV hoặc WebM."
+      : file.size > VIDEO_MAX_BYTES
+        ? `Video quá lớn (${(file.size / 1024 / 1024).toFixed(0)} MB) — tối đa 50 MB.`
+        : null
+    setSaveError(error)
+    if (error) return
+    setUploadingCount((n) => n + 1)
+    setProgress("video", 0)
+    try {
+      const media = await mediaService.uploadVideo(file, (pct) => setProgress("video", pct))
+      patch({ videoId: media.id, videoUrl: media.url })
+    } catch (err) {
+      setSaveError(getRecipeErrorMessage(err, "Không thể tải video lên. Vui lòng thử lại."))
+    } finally {
+      setProgress("video", null)
       setUploadingCount((n) => n - 1)
     }
   }
@@ -985,14 +1027,16 @@ export default function RecipeEditorPage() {
     setSaveError(validateImageFile(file))
     if (validateImageFile(file)) return
     setUploadingCount((n) => n + 1)
+    setProgress(`step:${stepId}`, 0)
     try {
-      const media = await mediaService.uploadImage(file)
+      const media = await mediaService.uploadImage(file, (pct) => setProgress(`step:${stepId}`, pct))
       // functional update — the form may have changed while the upload was in flight
       setForm((f) => ({ ...f, steps: f.steps.map((step) => (step.id === stepId ? { ...step, image: media.url, imageId: media.id } : step)) }))
       setIsDirty(true)
     } catch (err) {
       setSaveError(getRecipeErrorMessage(err, "Không thể tải ảnh bước lên. Vui lòng thử lại."))
     } finally {
+      setProgress(`step:${stepId}`, null)
       setUploadingCount((n) => n - 1)
     }
   }
@@ -1404,6 +1448,7 @@ export default function RecipeEditorPage() {
                 {step.image ? (
                   <div className="group relative aspect-4/3 w-full max-w-xs overflow-hidden rounded-lg border">
                     <img src={step.image} alt={`Bước ${step.stepNumber}`} className="size-full object-cover" />
+                    <UploadOverlay percent={uploadProgress[`step:${step.id}`] ?? null} label="Đang tải ảnh" />
                     <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
                       <Button type="button" size="sm" variant="secondary" onClick={() => triggerStepImageUpload(step.id)}>Thay</Button>
                       <Button type="button" size="sm" variant="secondary" onClick={() => updateStep(step.id, { image: null, imageId: null })}>Xóa</Button>
@@ -1413,8 +1458,10 @@ export default function RecipeEditorPage() {
                   <button
                     type="button"
                     onClick={() => triggerStepImageUpload(step.id)}
-                    className="flex aspect-4/3 w-full max-w-xs items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground"
+                    disabled={uploadProgress[`step:${step.id}`] !== undefined}
+                    className="relative flex aspect-4/3 w-full max-w-xs items-center justify-center overflow-hidden rounded-lg border border-dashed text-sm text-muted-foreground"
                   >
+                    <UploadOverlay percent={uploadProgress[`step:${step.id}`] ?? null} label="Đang tải ảnh" />
                     <Camera className="mr-2 size-4" /> Thêm ảnh
                   </button>
                 )}
@@ -1425,37 +1472,6 @@ export default function RecipeEditorPage() {
           ))}
           </SortableList>
           <input ref={stepInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleStepImageChange} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="font-semibold">Tags</CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            {form.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="gap-1">
-                {tag}
-                <button
-                  type="button"
-                  aria-label={`Xóa tag ${tag}`}
-                  title="Xóa tag"
-                  className="-m-1 rounded-sm p-1 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => removeTag(tag)}
-                >
-                  <X className="size-3" aria-hidden="true" />
-                </button>
-              </Badge>
-            ))}
-          </div>
-          <Input
-            aria-label="Thêm tag"
-            placeholder="Nhập tag và nhấn Enter..."
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={addTag}
-            disabled={form.tags.length >= 10}
-          />
-          <p className="text-xs text-muted-foreground">Tags chưa được lưu — backend chưa hỗ trợ.</p>
         </CardContent>
       </Card>
         </div>
@@ -1469,9 +1485,55 @@ export default function RecipeEditorPage() {
                   <Camera className="size-4" /> {form.coverImageId ? "Thay ảnh bìa" : "Tải ảnh bìa"}
                 </Button>
               </div>
+              <UploadOverlay percent={uploadProgress.cover ?? null} label="Đang tải ảnh bìa" />
               <input ref={coverInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={handleCoverImageChange} />
             </div>
-            <p className="px-4 pb-3 text-xs text-muted-foreground">Ảnh bìa — tỉ lệ 16:9 hiển thị đẹp nhất.</p>
+            <div className="flex items-center justify-between gap-2 px-4 pb-3">
+              <p className="text-xs text-muted-foreground">Ảnh bìa — tỉ lệ 16:9 hiển thị đẹp nhất.</p>
+              {form.coverImageId && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={uploadProgress.cover !== undefined}
+                  onClick={() => patch({ coverImage: "", coverImageId: null })}
+                >
+                  Gỡ
+                </Button>
+              )}
+            </div>
+          </Card>
+
+          <Card className="overflow-hidden py-0">
+            <div className="relative aspect-video overflow-hidden bg-muted">
+              {form.videoUrl ? (
+                <video src={form.videoUrl} controls preload="metadata" className="size-full bg-black object-contain" />
+              ) : form.videoId ? (
+                <div className="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                  Công thức đã gắn video. Lưu để xem lại.
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => videoInputRef.current?.click()}
+                  className="flex size-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground hover:bg-muted/60"
+                >
+                  <Video className="size-5" aria-hidden="true" /> Tải video lên
+                </button>
+              )}
+              <UploadOverlay percent={uploadProgress.video ?? null} label="Đang tải video" />
+              <input ref={videoInputRef} type="file" accept={VIDEO_TYPES.join(",")} className="hidden" onChange={handleVideoChange} />
+            </div>
+            <div className="flex items-center justify-between gap-2 px-4 pb-3">
+              <p className="text-xs text-muted-foreground">Video — MP4, MOV hoặc WebM, tối đa 50 MB.</p>
+              {form.videoId && (
+                <div className="flex shrink-0 gap-1">
+                  <Button type="button" size="sm" variant="outline" onClick={() => videoInputRef.current?.click()}>Thay</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => patch({ videoId: null, videoUrl: "" })}>Gỡ</Button>
+                </div>
+              )}
+            </div>
           </Card>
 
           <Card>
@@ -1519,17 +1581,15 @@ export default function RecipeEditorPage() {
                 <Label id="recipe-difficulty">Độ khó</Label>
                 <RadioGroup
                   aria-labelledby="recipe-difficulty"
-                  className="grid grid-cols-3 gap-2"
+                  className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2"
                   value={form.difficulty}
                   onValueChange={(v) => patch({ difficulty: v as RecipeDifficulty })}
                 >
                   {DIFFICULTY_OPTIONS.map((opt) => (
                     <label
                       key={opt.value}
-                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-                    >
+                      className={`flex min-w-0 cursor-pointer items-center justify-center rounded-md border px-2 py-2 text-sm whitespace-nowrap has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50 ${opt.tone}`}>
                       <RadioGroupItem value={opt.value} className="sr-only" />
-                      <span className={`size-2 rounded-full ${opt.dot}`} />
                       {opt.label}
                     </label>
                   ))}
