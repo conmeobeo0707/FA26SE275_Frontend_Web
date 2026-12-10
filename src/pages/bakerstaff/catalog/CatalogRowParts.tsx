@@ -1,4 +1,4 @@
-import { CheckCircle2, Pencil, Tags, Trash2 } from "lucide-react"
+import { CheckCircle2, Pencil, ShieldAlert, Tags, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -44,21 +44,28 @@ interface CatalogRowActionsProps {
   /** Shown only for AI_GENERATED items. */
   onApprove?: () => void
   onAliases?: () => void
+  /** Ingredients only. */
+  onAllergens?: () => void
   onRename: () => void
   onDelete: () => void
 }
 
 /**
- * Duyệt / Tên gọi khác / Đổi tên / Xóa. Delete is disabled while `usageCount > 0` — the BE refuses it with
+ * Duyệt / Dị ứng / Tên gọi khác / Đổi tên / Xóa. Delete is disabled while `usageCount > 0` — the BE refuses it with
  * `*_IN_USE` anyway.
  */
-export function CatalogRowActions({ item, onApprove, onAliases, onRename, onDelete }: CatalogRowActionsProps) {
+export function CatalogRowActions({ item, onApprove, onAliases, onAllergens, onRename, onDelete }: CatalogRowActionsProps) {
   const inUse = (item.usageCount ?? 0) > 0
   return (
     <div className="flex justify-end gap-1">
       {onApprove && item.status === CatalogStatus.AiGenerated && (
         <Button variant="ghost" size="sm" onClick={onApprove}>
           <CheckCircle2 className="size-4" /> Duyệt
+        </Button>
+      )}
+      {onAllergens && (
+        <Button variant="ghost" size="sm" onClick={onAllergens}>
+          <ShieldAlert className="size-4" /> Dị ứng
         </Button>
       )}
       {onAliases && (

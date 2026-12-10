@@ -254,6 +254,7 @@ function IngredientRowsEditor({
               <Input
                 aria-label="Số lượng nguyên liệu"
                 type="number"
+                min={0}
                 className="w-20"
                 disabled={hasSteps}
                 title={hasSteps ? "Tự tính từ các bước" : undefined}
@@ -358,6 +359,7 @@ function ToolRowsEditor({
               <Input
                 aria-label="Số lượng dụng cụ"
                 type="number"
+                min={0}
                 className="w-20"
                 value={tool.quantity}
                 onChange={(e) => onUpdate(tool.localId, { quantity: Number(e.target.value) || 0 })}
@@ -420,6 +422,7 @@ function StepIngredientChecklist({
               <>
                 <Input aria-label={`Số lượng ${option.name}`}
                   type="number"
+                  min={0}
                   className="h-7 w-16"
                   value={match.quantity}
                   onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}
@@ -469,6 +472,7 @@ function StepToolChecklist({
               <>
                 <Input aria-label={`Số lượng ${option.name}`}
                   type="number"
+                  min={0}
                   className="h-7 w-16"
                   value={match.quantity}
                   onChange={(e) => onQuantityChange(match.localId, Number(e.target.value) || 0)}

@@ -37,6 +37,7 @@ export const ROUTES = {
     recommendationKnowledge: "/admin/recommendations/knowledge",
     recommendationTraining: "/admin/recommendations/train",
     hobbies: "/admin/hobbies",
+    allergens: "/admin/allergens",
   },
 
   // Manager (was Store)

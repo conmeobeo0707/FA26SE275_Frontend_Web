@@ -35,6 +35,7 @@ const StaffManagement = lazy(() => import("@/pages/admin/StaffManagementPage"));
 const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledge"));
 const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTraining"));
 const HobbyManagement = lazy(() => import("@/pages/admin/HobbyManagementPage"));
+const AllergenManagement = lazy(() => import("@/pages/admin/AllergenManagementPage"));
 const ProductManagement = lazy(() => import("@/pages/manager/ProductManagementPage"));
 const ProductCreatePage = lazy(() => import("@/pages/manager/ProductCreatePage"));
 const ProductCategoryManagement = lazy(() => import("@/pages/manager/ProductCategoryManagementPage"));
@@ -122,6 +123,7 @@ export function AppRouter() {
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
             <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
             <Route path={ROUTES.ADMIN.hobbies} element={<HobbyManagement />} />
+            <Route path={ROUTES.ADMIN.allergens} element={<AllergenManagement />} />
           </Route>
 
           {/* Manager only */}

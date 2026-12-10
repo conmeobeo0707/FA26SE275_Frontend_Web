@@ -212,6 +212,9 @@ const STATIC_ERRORS: Record<string, string> = {
   ADDRESS_LIMIT_REACHED: "Khách hàng đã đạt số địa chỉ tối đa.",
   HOBBY_NOT_FOUND: "Không tìm thấy sở thích.",
   HOBBY_NAME_ALREADY_EXISTS: "Tên sở thích này đã tồn tại.",
+  ALLERGEN_NOT_FOUND: "Không tìm thấy chất gây dị ứng.",
+  ALLERGEN_NAME_ALREADY_EXISTS: "Tên chất gây dị ứng này đã tồn tại.",
+  INVALID_ALLERGEN_SELECTION: "Có chất gây dị ứng đã chọn không tồn tại hoặc đã ngừng sử dụng.",
   NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo.",
 };
 

@@ -12,6 +12,7 @@ export * from "./order";
 export * from "./payment";
 export * from "./cart";
 export * from "./hobby";
+export * from "./allergen";
 export * from "./customerProfile";
 export * from "./adminAccount";
 export * from "./adminCustomer";

@@ -27,6 +27,7 @@ import {
   GraduationCap,
   Carrot,
   Heart,
+  ShieldAlert,
   TicketPercent,
 } from "lucide-react";
 import { ROUTES } from "./routes";
@@ -106,6 +107,13 @@ export const navigationItems: NavigationItem[] = [
     label: "Sở thích",
     path: ROUTES.ADMIN.hobbies,
     icon: Heart,
+    roles: ["ADMIN"],
+    section: "Gợi ý món ăn",
+  },
+  {
+    label: "Chất gây dị ứng",
+    path: ROUTES.ADMIN.allergens,
+    icon: ShieldAlert,
     roles: ["ADMIN"],
     section: "Gợi ý món ăn",
   },

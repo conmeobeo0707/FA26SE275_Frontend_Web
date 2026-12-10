@@ -1,3 +1,5 @@
+import type { Allergen } from "./allergen";
+
 export const ApiRecipeDifficulty = {
   Easy: "EASY",
   Medium: "MEDIUM",
@@ -51,6 +53,8 @@ export interface Ingredient {
   usageCount?: number;
   /** Only on `GET /ingredients/{id}` (and create/update responses) — the paged list omits it. */
   aliases?: IngredientAlias[];
+  /** Allergens tagged on it, inactive ones included. Optional only for an older BE that predates V67. */
+  allergens?: Allergen[];
 }
 
 /** `POST`/`PUT /api/v1/ingredients` — no unit: the unit lives on each recipe row (`IngredientEmbeddedRequest.unitId`). */
@@ -58,6 +62,11 @@ export interface IngredientRequest {
   name: string;
   /** Create only (max 20) — the BE ignores it on update; edit aliases via `/ingredients/{id}/aliases`. */
   aliases?: SaveIngredientAliasRequest[];
+  /**
+   * Max 20. On PUT: omitted/`null` keeps the current set, `[]` clears it, a list replaces it. Newly added ids must be
+   * active (400 `INVALID_ALLERGEN_SELECTION`); ids already tagged stay allowed even after an admin deactivates them.
+   */
+  allergenIds?: string[];
 }
 
 /** Flat catalog entity — BE `ToolResponse` (`/api/v1/tools`). */
