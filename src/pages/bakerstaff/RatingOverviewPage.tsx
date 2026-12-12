@@ -34,7 +34,7 @@ function StarRow({ value }: { value: number }) {
   );
 }
 
-export default function RatingOverview() {
+export default function RatingOverviewPage() {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
   const [ratings, setRatings] = useState<Record<string, RatingSummary>>({});

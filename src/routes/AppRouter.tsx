@@ -61,9 +61,9 @@ const StaffDamagedGoods = lazy(() => import("@/pages/staff/StaffDamagedGoodsPage
 const MyRecipes = lazy(() => import("@/pages/bakerstaff/MyRecipesPage"));
 const RecipeEditor = lazy(() => import("@/pages/bakerstaff/RecipeEditorPage"));
 const RecipeDetail = lazy(() => import("@/pages/bakerstaff/RecipeDetailPage"));
-const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGeneration"));
-const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagement"));
-const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverview"));
+const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGenerationPage"));
+const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagementPage"));
+const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverviewPage"));
 const StockTransactionHistoryPage = lazy(() => import("@/components/common/StockTransactionHistoryPage"));
 const IngredientCatalogPage = lazy(() => import("@/pages/bakerstaff/IngredientCatalogPage"));
 

@@ -101,7 +101,7 @@ function writeStoredProcessing(map: Record<string, StoredProcessing>) {
   }
 }
 
-export default function AIVideoGeneration() {
+export default function AIVideoGenerationPage() {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
   // Restored synchronously from storage (not in an effect) so the first render already knows what is

@@ -26,7 +26,7 @@ function formatCommentTime(value?: string) {
   }
 }
 
-export default function CommentManagement() {
+export default function CommentManagementPage() {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState<ApiRecipeSummary[]>([]);
   // Root comments only; the BE models a reply as a second comment with `parentId` set. One reply is
