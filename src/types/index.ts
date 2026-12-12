@@ -29,6 +29,7 @@ export * from "./inventoryApi";
 export * from "./supplierApi";
 export * from "./receiptApi";
 export * from "./shippingApi";
+export * from "./supportApi";
 export * from "./addressApi";
 export * from "./quoteApi";
 export * from "./recommendationApi";

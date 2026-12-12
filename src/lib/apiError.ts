@@ -179,6 +179,15 @@ const STATIC_ERRORS: Record<string, string> = {
   GOSHIP_CREATE_FAILED: "Không tạo được vận đơn ở đơn vị vận chuyển. Vui lòng thử lại sau.",
   SHIPPING_RATE_NOT_FOUND: "Gói vận chuyển đã chọn không còn khả dụng. Hãy lấy phí vận chuyển và chọn lại.",
 
+  // Refunds and complaints (BE `SupportErrorCode`)
+  SUPPORT_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu này.",
+  INVALID_REQUEST_STATE: "Yêu cầu đã đổi trạng thái, có thể Manager khác vừa xử lý.",
+  NOT_CLAIMED_BY_YOU: "Yêu cầu này do Manager khác phụ trách.",
+  FILE_REQUIRED: "Hãy chọn ảnh.",
+  FILE_TOO_LARGE: "Ảnh quá lớn, tối đa 5 MB.",
+  INVALID_FILE_TYPE: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
+  FILE_STORAGE_FAILED: "Không lưu được ảnh. Vui lòng thử lại.",
+
   // Products
   DUPLICATE_SKU: "Mã SKU này đã được dùng.",
 

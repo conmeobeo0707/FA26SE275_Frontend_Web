@@ -60,6 +60,7 @@ export const ROUTES = {
     stockTransactions: "/manager/stock-transactions",
     damagedGoods: "/manager/damaged-goods",
     requestQuotes: "/manager/request-quotes",
+    supportRequests: "/manager/support-requests",
     receiptVouchers: "/manager/receipt-vouchers",
     financialReport: "/manager/financial-report",
   },

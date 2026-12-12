@@ -50,6 +50,7 @@ const DamagedGoods = lazy(() => import("@/pages/manager/DamagedGoodsPage"));
 const FinancialReportPage = lazy(() => import("@/pages/manager/FinancialReportPage"));
 const StaffOrderManagement = lazy(() => import("@/pages/staff/StaffOrdersPage"));
 const RequestQuotes = lazy(() => import("@/pages/requestQuotes/RequestQuotesPage"));
+const SupportRequests = lazy(() => import("@/pages/supportRequests/SupportRequestsPage"));
 const ReceiptVouchers = lazy(() => import("@/pages/receiptVouchers/ReceiptVoucherPage"));
 const PurchaseReceipt = lazy(() => import("@/pages/purchaseReceipts/PurchaseReceiptPage"));
 const StaffSupplierManagement = lazy(() => import("@/pages/staff/StaffSupplierPage"));
@@ -145,6 +146,7 @@ export function AppRouter() {
             <Route path={ROUTES.MANAGER.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
             <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
+            <Route path={ROUTES.MANAGER.supportRequests} element={<SupportRequests />} />
             <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
             <Route path={ROUTES.MANAGER.financialReport} element={<FinancialReportPage />} />
           </Route>

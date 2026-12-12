@@ -18,7 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { getApiErrorMessage } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
@@ -96,6 +96,14 @@ const SHIPMENT_STATUS_LABEL: Record<ApiShipmentStatus, string> = {
   LOST: "Thất lạc",
   CANCELLED: "Đã hủy",
 }
+
+/**
+ * A free order sent for items missing from an earlier one. The BE has an order type but doesn't return it, so this goes
+ * by the money: a list row by its 0đ COD total (any other order has at least a shipping fee), the detail by every line
+ * being 0đ.
+ */
+const isReplacementRow = (o: ApiOrderSummary) => o.total === 0 && o.paymentMethod === "COD"
+const isReplacementOrder = (o: ApiOrder) => o.productsPrice === 0 && o.items.length > 0 && o.items.every((i) => i.unitPrice === 0)
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export function OrdersView() {
@@ -259,9 +267,12 @@ export function OrdersView() {
       await Promise.all([loadDetail(order.id), loadOrders()])
     } catch (e) {
       setDetailError(
-        getApiErrorMessage(e, "Không cập nhật được trạng thái đơn hàng.", {
-          400: "Không thể chuyển sang trạng thái này từ trạng thái hiện tại của đơn.",
-        }),
+        // Handing a replacement order to the carrier also records its shipping cost as an expense.
+        getApiErrorCode(e) === "EXPENSE_CATEGORY_NOT_FOUND"
+          ? "Chưa có danh mục phiếu chi loại “Vận chuyển” để ghi phí ship của đơn giao bù. Manager cần tạo danh mục này ở trang Phiếu chi trước."
+          : getApiErrorMessage(e, "Không cập nhật được trạng thái đơn hàng.", {
+              400: "Không thể chuyển sang trạng thái này từ trạng thái hiện tại của đơn.",
+            }),
       )
     } finally {
       setIsActing(false)
@@ -392,7 +403,12 @@ export function OrdersView() {
                   </TableRow>
                 ) : pageOrders.map((o) => (
                   <TableRow key={o.id}>
-                    <TableCell className="font-medium">{o.code}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="flex items-center gap-2">
+                        {o.code}
+                        {isReplacementRow(o) && <Badge variant="outline">Đơn giao bù</Badge>}
+                      </span>
+                    </TableCell>
                     <TableCell>{o.receiverName}</TableCell>
                     <TableCell className="text-right">{formatVND(o.total)}</TableCell>
                     <TableCell>
@@ -434,7 +450,11 @@ export function OrdersView() {
               <>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[order.status]]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
-                  <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
+                  {isReplacementOrder(order) ? (
+                    <Badge variant="outline">Đơn giao bù</Badge>
+                  ) : (
+                    <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
+                  )}
                 </div>
 
                 <div className="rounded-lg border p-3 text-sm">
@@ -554,7 +574,11 @@ export function OrdersView() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         title={`Hủy đơn ${order?.code ?? ""}?`}
-        description="Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn."
+        description={
+          order && isReplacementOrder(order)
+            ? "Yêu cầu báo thiếu hàng của khách sẽ quay lại “Đang xử lý” để Manager tạo đơn khác. Lý do hủy là tùy chọn."
+            : "Thao tác này không thể hoàn tác. Lý do hủy là tùy chọn."
+        }
         confirmLabel="Xác nhận hủy"
         cancelLabel="Đóng"
         destructive

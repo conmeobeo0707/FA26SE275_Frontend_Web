@@ -28,6 +28,7 @@ import {
   Carrot,
   Heart,
   ShieldAlert,
+  LifeBuoy,
   TicketPercent,
 } from "lucide-react";
 import { ROUTES } from "./routes";
@@ -122,6 +123,7 @@ export const navigationItems: NavigationItem[] = [
   { label: "Sản phẩm", path: ROUTES.MANAGER.products, icon: Package, roles: ["MANAGER"], section: "Sản phẩm" },
   { label: "Đơn hàng", path: ROUTES.MANAGER.orders, icon: ShoppingCart, roles: ["MANAGER"], section: "Đơn hàng" },
   { label: "Yêu cầu đặt sỉ", path: ROUTES.MANAGER.requestQuotes, icon: FileText, roles: ["MANAGER"], section: "Đơn hàng" },
+  { label: "Hoàn tiền & khiếu nại", path: ROUTES.MANAGER.supportRequests, icon: LifeBuoy, roles: ["MANAGER"], section: "Đơn hàng" },
   { label: "Voucher khuyến mãi", path: ROUTES.MANAGER.vouchers, icon: TicketPercent, roles: ["MANAGER"], section: "Đơn hàng" },
   { label: "Phiếu thu", path: ROUTES.MANAGER.receiptVouchers, icon: Banknote, roles: ["MANAGER"], section: "Thu chi" },
   { label: "Phiếu chi", path: ROUTES.MANAGER.expenseVouchers, icon: Receipt, roles: ["MANAGER"], section: "Thu chi" },
