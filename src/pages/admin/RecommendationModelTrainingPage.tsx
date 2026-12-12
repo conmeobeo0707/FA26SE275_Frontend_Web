@@ -297,7 +297,7 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
   );
 }
 
-export default function RecommendationModelTraining() {
+export default function RecommendationModelTrainingPage() {
   const [k, setK] = useState(10);
   const [isTraining, setIsTraining] = useState(false);
   const [error, setError] = useState<string | null>(null);

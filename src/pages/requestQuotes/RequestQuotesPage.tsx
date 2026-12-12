@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { AlertTriangle, Copy, Info, Phone } from "lucide-react"
+import { Copy, Phone } from "lucide-react"
 
+import { Banner } from "@/components/common/Banner"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
+import { Section } from "@/components/common/Section"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -639,25 +641,6 @@ function TruncatedText({ text }: { text: string | null }) {
     <p className="truncate" title={text}>
       {text}
     </p>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-function Banner({ tone, children }: { tone: "info" | "warning"; children: ReactNode }) {
-  const Icon = tone === "warning" ? AlertTriangle : Info
-  return (
-    <div className={cn("flex items-start gap-2 rounded-lg p-3 text-sm", STATUS_TONE_CLASS[tone])}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-      <p>{children}</p>
-    </div>
   )
 }
 

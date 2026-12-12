@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { supplierApiService } from "@/services/supplierApiService";
 import type { ApiSupplier } from "@/types";
@@ -26,14 +27,11 @@ export function SupplierPicker({ id, value, selectedName, disabled, onSelect }: 
   const panelTitle = useId();
   const isDebouncing = search.trim() !== keyword;
 
-  useEffect(() => {
+  useDebouncedEffect(() => {
     if (!open || !isDebouncing) return;
-    const timer = window.setTimeout(() => {
-      setKeyword(search.trim());
-      setPage(0);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [open, search, isDebouncing]);
+    setKeyword(search.trim());
+    setPage(0);
+  }, [open, search, isDebouncing], 250);
 
   const suppliers = useQuery({
     queryKey: ["supplier-picker", keyword, page],

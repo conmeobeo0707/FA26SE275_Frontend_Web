@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react"
-import { Check, Copy, Search, Users } from "lucide-react"
+import { useState } from "react"
+import { Search, Users } from "lucide-react"
 import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
 import { getApiErrorCode } from "@/lib/apiError"
-import { copyToClipboard } from "@/lib/clipboard"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { formatDate, initialsOf, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -132,8 +133,6 @@ export default function StaffManagementPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
   const [detailTarget, setDetailTarget] = useState<StaffAccount | null>(null)
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   async function loadStaff() {
     setIsLoading(true)
     setError(null)
@@ -153,14 +152,7 @@ export default function StaffManagementPage() {
     }
   }
 
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(loadStaff, SEARCH_DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statusFilter, page])
+  useDebouncedEffect(() => void loadStaff(), [search, statusFilter, page], SEARCH_DEBOUNCE_MS)
 
   function openCreateDialog() {
     setEditingStaff(null)
@@ -499,35 +491,6 @@ export default function StaffManagementPage() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
-  )
-}
-
-function CopyableId({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
-      <div className="flex flex-col overflow-hidden">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="truncate font-mono text-xs" title={value}>
-          {value}
-        </span>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-7 shrink-0"
-        aria-label={copied ? `Đã sao chép ${label}` : `Sao chép ${label}`}
-        title={`Sao chép ${label}`}
-        onClick={async () => {
-          await copyToClipboard(value, label)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        }}
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      </Button>
     </div>
   )
 }

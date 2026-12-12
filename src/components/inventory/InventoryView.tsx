@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { inventoryService } from "@/services/inventoryService"
@@ -108,14 +109,11 @@ export function InventoryView({ canManage }: InventoryViewProps) {
   const lowCount = items.filter((item) => item.stockStatus === "low").length
   const normalCount = items.filter((item) => item.stockStatus === "normal").length
 
-  useEffect(() => {
+  useDebouncedEffect(() => {
     if (canManage || search.trim() === keyword) return
-    const timer = window.setTimeout(() => {
-      setKeyword(search.trim())
-      setPage(0)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [search, keyword, canManage, setKeyword, setPage])
+    setKeyword(search.trim())
+    setPage(0)
+  }, [search, keyword, canManage], 250)
 
   const term = search.trim().toLowerCase()
   const filteredItems = canManage ? items.filter((item) => {

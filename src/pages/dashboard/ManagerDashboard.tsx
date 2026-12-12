@@ -44,7 +44,7 @@ const MOCK_LOW_STOCK_COUNT = 5
 
 type Period = "today" | "week" | "month"
 
-export default function DashboardPage() {
+export function ManagerDashboard() {
   const navigate = useNavigate()
   const [period, setPeriod] = useState<Period>("month")
   const { data: monthly } = useYearCashFlow(new Date().getFullYear())

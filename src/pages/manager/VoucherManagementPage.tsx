@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
@@ -150,13 +151,10 @@ export default function VoucherManagementPage() {
   const [usageTarget, setUsageTarget] = useState<ApiVoucher | null>(null);
   const [usagePage, setUsagePage] = useState(0);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setKeyword(search.trim());
-      setPage(0);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [search]);
+  useDebouncedEffect(() => {
+    setKeyword(search.trim());
+    setPage(0);
+  }, [search], 250);
 
   const voucherQuery = useQuery({
     queryKey: ["manager-vouchers", page, keyword, statusFilter],

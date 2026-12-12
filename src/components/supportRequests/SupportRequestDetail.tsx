@@ -1,7 +1,9 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { AlertTriangle, Copy, Info } from "lucide-react"
+import { Copy } from "lucide-react"
 
+import { Banner } from "@/components/common/Banner"
+import { Section } from "@/components/common/Section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -259,24 +261,5 @@ function Quote({ children }: { children: ReactNode }) {
     <blockquote className="border-l-2 border-primary/40 pl-3 text-sm break-words whitespace-pre-wrap text-muted-foreground">
       {children}
     </blockquote>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-function Banner({ tone, children }: { tone: "info" | "warning"; children: ReactNode }) {
-  const Icon = tone === "warning" ? AlertTriangle : Info
-  return (
-    <div className={cn("flex items-start gap-2 rounded-lg p-3 text-sm", STATUS_TONE_CLASS[tone])}>
-      <Icon className="mt-0.5 size-4 shrink-0" />
-      <p>{children}</p>
-    </div>
   )
 }

@@ -15,6 +15,7 @@ import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
 import { supplierApiService } from "@/services/supplierApiService"
@@ -83,13 +84,10 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
   }
 
   // Debounce the server-side keyword search.
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setKeyword(keywordInput.trim())
-      setPage(0)
-    }, 350)
-    return () => clearTimeout(id)
-  }, [keywordInput])
+  useDebouncedEffect(() => {
+    setKeyword(keywordInput.trim())
+    setPage(0)
+  }, [keywordInput], 350)
 
   const load = useCallback(async () => {
     setIsLoading(true)

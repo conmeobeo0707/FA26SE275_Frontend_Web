@@ -31,6 +31,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorMessage } from "@/lib/apiError"
+import { normalizeForSearch } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 import { adminAllergenService } from "@/services/allergenService"
@@ -48,14 +49,6 @@ interface AllergenFormState {
 }
 
 const EMPTY_FORM: AllergenFormState = { name: "", description: "" }
-
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-}
 
 /**
  * ADMIN catalog of allergens (`/api/v1/admin/allergens`): customers declare theirs, baker staff tag them on
@@ -97,12 +90,12 @@ export default function AllergenManagementPage() {
   }, [])
 
   const visibleAllergens = useMemo(() => {
-    const query = normalize(search.trim())
+    const query = normalizeForSearch(search.trim())
     return allergens.filter((allergen) => {
       if (statusFilter === "active" && !allergen.active) return false
       if (statusFilter === "inactive" && allergen.active) return false
       if (!query) return true
-      return normalize(allergen.name).includes(query) || normalize(allergen.description ?? "").includes(query)
+      return normalizeForSearch(allergen.name).includes(query) || normalizeForSearch(allergen.description ?? "").includes(query)
     })
   }, [allergens, search, statusFilter])
 

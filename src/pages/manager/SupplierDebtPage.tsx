@@ -35,7 +35,7 @@ interface DebtRow {
 // Debt per supplier is derived from COMPLETED stock-in notes (`debtAmount` / `paidAmount` on each note):
 // the backend has no supplier-debt summary endpoint. Payments go through
 // `POST /api/suppliers/{id}/payments`, which allocates the amount across those notes.
-export default function SupplierDebt() {
+export default function SupplierDebtPage() {
   const [rows, setRows] = useState<DebtRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

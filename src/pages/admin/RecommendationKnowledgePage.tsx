@@ -239,7 +239,7 @@ function KnowledgeLoadingState() {
   );
 }
 
-export default function RecommendationKnowledge() {
+export default function RecommendationKnowledgePage() {
   const [knowledge, setKnowledge] = useState<KnowledgeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -32,18 +32,18 @@ const RecipeDetails = lazy(() => import("@/pages/recipes/RecipeDetails"));
 const Support = lazy(() => import("@/pages/support/Support"));
 const UserManagement = lazy(() => import("@/pages/admin/UserManagementPage"));
 const StaffManagement = lazy(() => import("@/pages/admin/StaffManagementPage"));
-const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledge"));
-const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTraining"));
+const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledgePage"));
+const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTrainingPage"));
 const HobbyManagement = lazy(() => import("@/pages/admin/HobbyManagementPage"));
 const AllergenManagement = lazy(() => import("@/pages/admin/AllergenManagementPage"));
-const ProductManagement = lazy(() => import("@/pages/manager/ProductManagementPage"));
-const ProductCreatePage = lazy(() => import("@/pages/manager/ProductCreatePage"));
-const ProductCategoryManagement = lazy(() => import("@/pages/manager/ProductCategoryManagementPage"));
+const ProductManagement = lazy(() => import("@/pages/products/ProductManagementPage"));
+const ProductCreatePage = lazy(() => import("@/pages/products/ProductCreatePage"));
+const ProductCategoryManagement = lazy(() => import("@/pages/products/ProductCategoryManagementPage"));
 const ManagerOrderManagement = lazy(() => import("@/pages/manager/OrderManagementPage"));
 const ManagerVoucherManagement = lazy(() => import("@/pages/manager/VoucherManagementPage"));
 const ExpenseVouchers = lazy(() => import("@/pages/expenseVouchers/ExpenseVoucherPage"));
 const CashFlow = lazy(() => import("@/pages/manager/CashFlowPage"));
-const SupplierDebt = lazy(() => import("@/pages/manager/SupplierDebt"));
+const SupplierDebt = lazy(() => import("@/pages/manager/SupplierDebtPage"));
 const ManagerSupplierManagement = lazy(() => import("@/pages/manager/SupplierManagementPage"));
 const ManagerInventoryManagement = lazy(() => import("@/pages/manager/InventoryPage"));
 const DamagedGoods = lazy(() => import("@/pages/manager/DamagedGoodsPage"));
@@ -55,8 +55,7 @@ const ReceiptVouchers = lazy(() => import("@/pages/receiptVouchers/ReceiptVouche
 const PurchaseReceipt = lazy(() => import("@/pages/purchaseReceipts/PurchaseReceiptPage"));
 const StaffSupplierManagement = lazy(() => import("@/pages/staff/StaffSupplierPage"));
 const InventoryCheck = lazy(() => import("@/pages/inventoryChecks/InventoryCheckPage"));
-const BatchManagement = lazy(() => import("@/pages/staff/BatchManagementPage"));
-const StaffInventoryManagement = lazy(() => import("@/pages/staff/StaffInventoryPage"));
+const BatchManagement = lazy(() => import("@/pages/batches/BatchManagementPage"));
 const StaffDamagedGoods = lazy(() => import("@/pages/staff/StaffDamagedGoodsPage"));
 const MyRecipes = lazy(() => import("@/pages/bakerstaff/MyRecipesPage"));
 const RecipeEditor = lazy(() => import("@/pages/bakerstaff/RecipeEditorPage"));
@@ -64,7 +63,7 @@ const RecipeDetail = lazy(() => import("@/pages/bakerstaff/RecipeDetailPage"));
 const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGenerationPage"));
 const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagementPage"));
 const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverviewPage"));
-const StockTransactionHistoryPage = lazy(() => import("@/components/common/StockTransactionHistoryPage"));
+const StockTransactionHistoryPage = lazy(() => import("@/pages/stockTransactions/StockTransactionHistoryPage"));
 const IngredientCatalogPage = lazy(() => import("@/pages/bakerstaff/IngredientCatalogPage"));
 
 function DashboardRedirect() {
@@ -160,7 +159,7 @@ export function AppRouter() {
             <Route path={ROUTES.STAFF.inventoryCheck} element={<InventoryCheck />} />
             <Route path={ROUTES.STAFF.stockTransactions} element={<StockTransactionHistoryPage />} />
             <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
-            <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
+            <Route path={ROUTES.STAFF.inventory} element={<ProductManagement />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
             <Route path={ROUTES.STAFF.requestQuotes} element={<RequestQuotes />} />
             <Route path={ROUTES.STAFF.receiptVouchers} element={<ReceiptVouchers />} />

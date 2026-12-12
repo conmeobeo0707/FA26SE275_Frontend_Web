@@ -129,7 +129,7 @@ function getPeriodSummaries(notes: ApiStockOutNote[]): { week: WastePeriodSummar
   return summaries;
 }
 
-export function StockOutManagementPage({ canApprove = false }: { canApprove?: boolean }) {
+export function StockOutView({ canApprove = false }: { canApprove?: boolean }) {
   const { user } = useAuth();
   const [rejectionReason, setRejectionReason] = useState("");
   const [notes, setNotes] = useState<ApiStockOutNote[]>([]);

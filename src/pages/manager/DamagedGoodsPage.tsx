@@ -1,5 +1,5 @@
-import { StockOutManagementPage } from "@/components/common/StockOutManagementPage"
+import { StockOutView } from "@/components/stockOut/StockOutView"
 
 export default function DamagedGoodsPage() {
-  return <StockOutManagementPage canApprove />
+  return <StockOutView canApprove />
 }

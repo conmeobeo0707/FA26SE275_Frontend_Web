@@ -1,4 +1,4 @@
-import BatchManagementPage from "@/pages/staff/BatchManagementPage"
+import BatchManagementPage from "@/pages/batches/BatchManagementPage"
 import { InventoryView } from "@/components/inventory/InventoryView"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUrlState } from "@/hooks/useUrlState"

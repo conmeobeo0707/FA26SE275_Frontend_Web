@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom"
 import { LayoutGrid, List, Package, Search } from "lucide-react"
@@ -104,13 +105,10 @@ export default function ProductManagementPage() {
   const [statusTarget, setStatusTarget] = useState<Product | null>(null)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setKeyword(search.trim())
-      setPage(0)
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  useDebouncedEffect(() => {
+    setKeyword(search.trim())
+    setPage(0)
+  }, [search], 250)
 
   const categoryQuery = useQuery({
     queryKey: ["manager-product-categories"],
