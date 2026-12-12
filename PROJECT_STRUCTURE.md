@@ -25,7 +25,7 @@ src/
 │   ├── layout/                # Sidebar, Header, Breadcrumbs
 │   ├── ui/                    # shadcn/ui primitives
 │   └── <feature>/             # Dialogs, tabs and pickers of one feature: customers, ingredientCatalog,
-│                                inventory, orders, products, recipeEditor, recipes, suppliers, supportRequests
+│                                inventory, orders, products, purchaseReceipts, recipeEditor, recipes, suppliers, ...
 ├── config/
 │   ├── navigation.ts          # Sidebar items and the roles that see them
 │   └── routes.ts              # ROUTES path constants
