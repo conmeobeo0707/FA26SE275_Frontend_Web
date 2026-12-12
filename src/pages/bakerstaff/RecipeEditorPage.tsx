@@ -121,9 +121,9 @@ interface RecipeFormData {
 
 const generateId = () => Math.random().toString(36).substring(2, 11)
 
-/** BE `MediaController.uploadVideo` limits: MP4/MOV/WebM, ≤ 50 MB. */
+/** BE `MediaController.uploadVideo` limits: MP4/MOV/WebM, ≤ 100 MB. */
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"]
-const VIDEO_MAX_BYTES = 50 * 1024 * 1024
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024
 
 /** Covers an upload target while its file is in flight, so the user knows the click worked. */
 function UploadOverlay({ percent, label }: { percent: number | null; label: string }) {
@@ -1007,7 +1007,7 @@ export default function RecipeEditorPage() {
     const error = !VIDEO_TYPES.includes(file.type)
       ? "Video chỉ nhận định dạng MP4, MOV hoặc WebM."
       : file.size > VIDEO_MAX_BYTES
-        ? `Video quá lớn (${(file.size / 1024 / 1024).toFixed(0)} MB) — tối đa 50 MB.`
+        ? `Video quá lớn (${(file.size / 1024 / 1024).toFixed(0)} MB) — tối đa 100 MB.`
         : null
     setSaveError(error)
     if (error) return
@@ -1532,7 +1532,7 @@ export default function RecipeEditorPage() {
               <input ref={videoInputRef} type="file" accept={VIDEO_TYPES.join(",")} className="hidden" onChange={handleVideoChange} />
             </div>
             <div className="flex items-center justify-between gap-2 px-4 pb-3">
-              <p className="text-xs text-muted-foreground">Video — MP4, MOV hoặc WebM, tối đa 50 MB.</p>
+              <p className="text-xs text-muted-foreground">Video — MP4, MOV hoặc WebM, tối đa 100 MB.</p>
               {form.videoId && (
                 <div className="flex shrink-0 gap-1">
                   <Button type="button" size="sm" variant="outline" onClick={() => videoInputRef.current?.click()}>Thay</Button>

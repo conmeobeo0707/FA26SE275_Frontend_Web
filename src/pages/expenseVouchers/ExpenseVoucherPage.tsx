@@ -87,6 +87,7 @@ const CATEGORY_TYPE_LABEL: Record<ExpenseCategoryType, string> = {
   MARKETING: "Marketing",
   SHIPPING: "Vận chuyển",
   UTILITY: "Tiện ích",
+  REFUND: "Hoàn tiền",
   OTHER: "Khác",
 }
 

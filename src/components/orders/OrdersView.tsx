@@ -25,7 +25,7 @@ import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus } from "@/types"
-import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment } from "@/types"
+import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment, ApiShipmentStatus } from "@/types"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
@@ -47,8 +47,8 @@ const PAYMENT_METHOD_BADGE_CLASS: Record<ApiOrderPaymentMethod, string> = {
 
 /**
  * Forward transitions staff/manager can trigger via `PATCH /status` (CANCELLED goes through `/cancel`).
- * The flow ends at handing the order to the carrier: SHIPPING → DELIVERED is the carrier's job, so
- * there is deliberately no SHIPPING entry and no "delivered" button.
+ * The flow ends at handing the order to the carrier: SHIPPING → DELIVERED / RETURNED is the carrier's job, so
+ * there is deliberately no SHIPPING entry and no "delivered" or "returned" button.
  */
 const NEXT_ORDER_STATUS: Partial<Record<ApiOrderStatus, { next: ApiOrderStatus; label: string }>> = {
   PENDING: { next: ApiOrderStatus.Confirmed, label: "Xác nhận đơn" },
@@ -71,6 +71,7 @@ const STATUS_TABS: { value: ApiOrderStatus | "all"; label: string }[] = [
   { value: "READY_TO_SHIP", label: ORDER_STATUS_LABEL.READY_TO_SHIP },
   { value: "SHIPPING", label: ORDER_STATUS_LABEL.SHIPPING },
   { value: "DELIVERED", label: ORDER_STATUS_LABEL.DELIVERED },
+  { value: "RETURNED", label: ORDER_STATUS_LABEL.RETURNED },
   { value: "CANCELLED", label: ORDER_STATUS_LABEL.CANCELLED },
 ]
 
@@ -84,13 +85,15 @@ const SORT_ACCESSOR: Record<SortField, (o: ApiOrderSummary) => number> = {
   createdAt: (o) => new Date(o.createdAt).getTime(),
 }
 
-const SHIPMENT_STATUS_LABEL: Record<string, string> = {
+const SHIPMENT_STATUS_LABEL: Record<ApiShipmentStatus, string> = {
   PENDING: "Chờ lấy hàng",
   PICKING: "Đang lấy hàng",
   IN_TRANSIT: "Đang vận chuyển",
   DELIVERED: "Đã giao",
   FAILED: "Giao thất bại",
-  RETURNED: "Hoàn hàng",
+  RETURNING: "Đang hoàn hàng",
+  RETURNED: "Đã hoàn hàng",
+  LOST: "Thất lạc",
   CANCELLED: "Đã hủy",
 }
 
