@@ -241,13 +241,11 @@ export default function ExpenseVoucherPage() {
         isManager={isManager}
         onOpenChange={setFormOpen}
         onSaved={handleSaved}
-        onError={setError}
       />
       <CancelExpenseVoucherDialog
         voucher={cancelTarget}
         onClose={() => setCancelTarget(null)}
         onCancelled={reloadVouchers}
-        onError={setError}
       />
       <ExpenseVoucherDetailSheet
         voucher={viewTarget}

@@ -28,3 +28,22 @@ const MANAGER_ONLY_CATEGORY_TYPES: ReadonlySet<ExpenseCategoryType> = new Set<Ex
 /** `type` is undefined when the voucher's category is no longer in the list. */
 export const canUseCategoryType = (type: ExpenseCategoryType | undefined, isManager: boolean): boolean =>
   isManager || !type || !MANAGER_ONLY_CATEGORY_TYPES.has(type)
+
+/** Form state. The amount stays a string while it is being typed. */
+export interface ExpenseVoucherForm {
+  categoryId: string
+  amount: string
+  description: string
+}
+
+/** BE `reason` is `@Size(max = 500)`. */
+export const EXPENSE_DESCRIPTION_MAX = 500
+
+/** Vietnamese message for the first rule the form breaks, or `null` if it can be saved. */
+export function findExpenseFormError(form: ExpenseVoucherForm): string | null {
+  if (!form.categoryId) return "Vui lòng chọn danh mục."
+  // BE: `@DecimalMin("0.01")`.
+  if (!(Number(form.amount) >= 0.01)) return "Số tiền phải lớn hơn 0."
+  if (!form.description.trim()) return "Vui lòng nhập mô tả."
+  return null
+}

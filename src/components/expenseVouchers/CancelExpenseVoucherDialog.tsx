@@ -13,28 +13,28 @@ interface CancelExpenseVoucherDialogProps {
   voucher: ApiExpenseVoucher | null
   onClose: () => void
   onCancelled: () => Promise<void>
-  /** Errors are shown on the page, above the list. */
-  onError: (message: string | null) => void
 }
 
-export function CancelExpenseVoucherDialog({ voucher, onClose, onCancelled, onError }: CancelExpenseVoucherDialogProps) {
+export function CancelExpenseVoucherDialog({ voucher, onClose, onCancelled }: CancelExpenseVoucherDialogProps) {
   const [reason, setReason] = useState("")
+  const [error, setError] = useState<string | null>(null)
 
   function close() {
     setReason("")
+    setError(null)
     onClose()
   }
 
   async function confirm() {
     if (!voucher) return
-    onError(null)
+    setError(null)
     try {
       const cancelReason = reason.trim()
       await expenseVoucherService.cancel(voucher.id, cancelReason ? { cancelReason } : undefined)
       close()
       await onCancelled()
     } catch {
-      onError("Không thể hủy phiếu chi. Vui lòng thử lại.")
+      setError("Không thể hủy phiếu chi. Vui lòng thử lại.")
     }
   }
 
@@ -47,6 +47,7 @@ export function CancelExpenseVoucherDialog({ voucher, onClose, onCancelled, onEr
       confirmLabel="Xác nhận hủy"
       cancelLabel="Đóng"
       destructive
+      error={error}
       onConfirm={() => void confirm()}
     >
       <div className="grid gap-2">
