@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import { AlertTriangle, ArrowLeft, ArrowDown, ArrowUp, Camera, Loader2, Plus, Video, X } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -246,6 +247,7 @@ function IngredientRowsEditor({
                   onSelect={(option) => onUpdate(ingredient.localId, { ingredientId: option.id, name: option.name, unpublished: false })}
                   onCreate={async (name) => {
                     const created = await ingredientService.create({ name })
+                    toast.warning(`“${created.name}” chưa có thông tin dị ứng. Gắn chất ở Danh mục nguyên liệu nếu có.`)
                     return { id: created.id, name: created.name }
                   }}
                   createLabel={(name) => `+ Tạo nguyên liệu mới "${name}"`}

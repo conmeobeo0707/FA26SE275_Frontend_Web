@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
-import { getRecipeErrorMessage } from "@/lib/apiError"
+import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { allergenService } from "@/services/allergenService"
 import { ingredientService } from "@/services/ingredientService"
@@ -86,6 +86,17 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
     })
   }
 
+  async function dropUnavailable() {
+    try {
+      const list = await allergenService.listActive()
+      const allowed = new Set([...list, ...(ingredient?.allergens ?? [])].map((a) => a.id))
+      setActive(list)
+      setSelected((current) => new Set([...current].filter((id) => allowed.has(id))))
+    } catch {
+      // Keep the current list; the save error is already shown.
+    }
+  }
+
   async function handleSave() {
     if (!ingredient) return
     setIsSaving(true)
@@ -96,6 +107,8 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
       onClose()
     } catch (err) {
       setSaveError(getRecipeErrorMessage(err, "Không lưu được thông tin dị ứng. Vui lòng thử lại."))
+      // An allergen switched off since the dialog opened: reload the list and untick it.
+      if (getApiErrorCode(err) === "INVALID_ALLERGEN_SELECTION") await dropUnavailable()
     } finally {
       setIsSaving(false)
     }

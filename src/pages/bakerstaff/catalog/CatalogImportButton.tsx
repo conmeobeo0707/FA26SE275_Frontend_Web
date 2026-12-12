@@ -146,6 +146,11 @@ export function CatalogImportButton({ resource, onImported }: CatalogImportButto
               <CheckCircle2 className="size-10 text-success" />
               <p className="text-lg font-medium">Import thành công</p>
               <p className="text-sm text-muted-foreground">{summary(imported)}</p>
+              {resource === "ingredients" && imported.createdCount + imported.publishedCount > 0 && (
+                <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+                  File import không có cột dị ứng. Hãy lọc “Chưa có thông tin dị ứng” để gắn bổ sung.
+                </p>
+              )}
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={handleReset}>
                   Import file khác

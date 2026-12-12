@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Badge } from "@/components/ui/badge"
@@ -104,7 +105,8 @@ export function IngredientsTab() {
       list.reload()
     } else if (mode === "approve" && ingredient) {
       // Approved items leave the pending list.
-      await ingredientService.approve(ingredient.id, name !== ingredient.name ? { name } : undefined)
+      const approved = await ingredientService.approve(ingredient.id, name !== ingredient.name ? { name } : undefined)
+      if (!approved.allergens?.length) toast.warning(`“${approved.name}” chưa có thông tin dị ứng. Nhớ gắn chất nếu có.`)
       list.reload()
     } else if (ingredient) {
       const saved = await ingredientService.update(ingredient.id, { name })
