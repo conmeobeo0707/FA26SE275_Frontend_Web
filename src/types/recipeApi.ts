@@ -44,6 +44,18 @@ export interface RecipeCategoryRequest {
   name: string;
 }
 
+/**
+ * Lacto-ovo vegetarian (eggs and milk allowed) tag of an ingredient — BE `VegetarianStatus`. A recipe counts as
+ * vegetarian only when every ingredient is `VEGETARIAN`; `UNKNOWN` = not tagged yet.
+ */
+export const VegetarianStatus = {
+  Vegetarian: "VEGETARIAN",
+  NonVegetarian: "NON_VEGETARIAN",
+  Unknown: "UNKNOWN",
+} as const;
+
+export type VegetarianStatus = (typeof VegetarianStatus)[keyof typeof VegetarianStatus];
+
 /** Flat catalog entity — BE `IngredientResponse` (`/api/v1/ingredients`). See `RecipeIngredientItem` for recipe rows. */
 export interface Ingredient {
   id: string;
@@ -55,6 +67,8 @@ export interface Ingredient {
   aliases?: IngredientAlias[];
   /** Allergens tagged on it, inactive ones included. Optional only for an older BE that predates V67. */
   allergens?: Allergen[];
+  /** Optional only for an older BE that predates V68. */
+  vegetarianStatus?: VegetarianStatus;
 }
 
 /** `POST`/`PUT /api/v1/ingredients` — no unit: the unit lives on each recipe row (`IngredientEmbeddedRequest.unitId`). */
@@ -67,6 +81,8 @@ export interface IngredientRequest {
    * active (400 `INVALID_ALLERGEN_SELECTION`); ids already tagged stay allowed even after an admin deactivates them.
    */
   allergenIds?: string[];
+  /** Omitted: `UNKNOWN` on create, unchanged on update. */
+  vegetarianStatus?: VegetarianStatus;
 }
 
 /** Flat catalog entity — BE `ToolResponse` (`/api/v1/tools`). */
