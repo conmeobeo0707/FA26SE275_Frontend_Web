@@ -24,8 +24,8 @@ src/
 │   ├── common/                # Reusable app components (PageHeader, DataPagination, Banner, CopyableId, ...)
 │   ├── layout/                # Sidebar, Header, Breadcrumbs
 │   ├── ui/                    # shadcn/ui primitives
-│   └── <feature>/             # Dialogs, tabs, pickers and screens of one feature: customers, ingredientCatalog,
-│                                inventory, orders, products, recipes, stockOut, suppliers, supportRequests
+│   └── <feature>/             # Dialogs, tabs and pickers of one feature: customers, ingredientCatalog,
+│                                inventory, orders, products, recipeEditor, recipes, suppliers, supportRequests
 ├── config/
 │   ├── navigation.ts          # Sidebar items and the roles that see them
 │   └── routes.ts              # ROUTES path constants
@@ -45,18 +45,22 @@ src/
 
 | Case | Location | Examples |
 |---|---|---|
-| Used by one role | `pages/<role>/XPage.tsx` | `manager/CashFlowPage`, `admin/HobbyManagementPage`, `bakerstaff/MyRecipesPage` |
-| Same page for several roles, or a feature with its own folder | `pages/<feature>/` | `purchaseReceipts`, `requestQuotes`, `products`, `batches`, `stockTransactions` |
-| Same screen, but each role passes different props | `components/<feature>/XView.tsx` plus a thin page per role | `OrdersView`, `SuppliersView`, `StockOutView` |
-| Role dashboards | `pages/dashboard/` | `ManagerDashboard`, `StaffDashboard` |
+| Used by one role | `pages/<role>/` | `manager/CashFlowPage`, `admin/HobbyManagementPage`, `bakerstaff/MyRecipesPage` |
+| Shared by several roles: the real page | `pages/<feature>/XPage.tsx` | `orders/OrdersPage`, `suppliers/SuppliersPage`, `purchaseReceipts/PurchaseReceiptPage` |
+| Shared by several roles: one entry file per role | `pages/<role>/<Role>XPage.tsx` | `manager/ManagerOrdersPage`, `staff/StaffOrdersPage` |
+| Dashboard content per role | `pages/dashboard/` | `ManagerDashboard`, `StaffDashboard` |
 
 Rules:
 
 - No subfolders inside a `pages/<role>/` or `pages/<feature>/` folder.
-- A role folder never imports from another role folder. Move the shared page to `pages/<feature>/`.
+- Opening `pages/<role>/` shows every page of that role, and that role's routes only point there.
+- A file named `<Role>XPage` (`StaffOrdersPage`) is an entry file: one `export { default } from` line to the real
+  page. Put no logic in it. If roles see different actions, the real page checks `useAuth().user.role`.
+- A role folder never imports from another role folder.
 - Route pages in role and feature folders end in `Page`. The `auth`, `dashboard`, `errors`, `profile`,
   `public`, `recipes` and `support` folders don't use the suffix.
-- `pages/` holds pages only. New dialogs, tabs, pickers and detail panels go in `components/<feature>/`,
+- `pages/` holds pages only, and `components/` holds no pages: anything with its own route goes in `pages/`.
+  New dialogs, tabs, pickers and detail panels go in `components/<feature>/`,
   even when a single page uses them. Some older pages still have their dialogs inline.
 - Summary cards are the exception: `XSummaryCards.tsx` sits beside its page.
 - Custom hooks go in `hooks/`; label maps and other non-component helpers go in `lib/`.
@@ -88,7 +92,7 @@ All paths live in `src/config/routes.ts` (`ROUTES.ADMIN.*`, `ROUTES.MANAGER.*`, 
 
 ## Adding a feature
 
-- **Page**: pick the folder from the table above, add its path to `ROUTES`, register it in every role's
+- **Page**: pick the folder from the table above (a shared page also needs an entry file per role), add its path to `ROUTES`, register it in every role's
   block in `AppRouter.tsx`, and add a sidebar item in `config/navigation.ts`.
 - **API resource**: add `xxxService.ts` in `services/` using the shared `api` instance.
 - **UI primitive**: generate it with the shadcn CLI into `components/ui/`.

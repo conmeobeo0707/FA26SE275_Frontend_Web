@@ -63,13 +63,13 @@ type StatusFilter = StockStatus | "all"
 
 const INVENTORY_PAGE_SIZE = 12
 
-interface InventoryViewProps {
+interface InventoryOverviewTabProps {
   /** Manager sees warehouse alerts. Staff sees the product catalog and assigned stocktakes. */
   canManage: boolean
 }
 
 
-export function InventoryView({ canManage }: InventoryViewProps) {
+export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
   const navigate = useNavigate()
   // Filters and page live in the URL (survive reload/Back, shareable); the search box keeps
   // its own fast-changing text and only the debounced keyword goes to the URL.

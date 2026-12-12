@@ -15,6 +15,7 @@ import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ROUTES } from "@/config/routes"
+import { useAuth } from "@/hooks/useAuth"
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime } from "@/lib/format"
@@ -44,15 +45,14 @@ const SORT_ACCESSOR: Record<SortField, (s: ApiSupplier) => number> = {
   createdAt: (s) => new Date(s.createdAt).getTime(),
 }
 
-interface SuppliersViewProps {
-  /** Delete is destructive (BE answers 409 once a stock-in note references the supplier), so only Manager gets it. */
-  canDelete: boolean
-  /** Shows a shortcut to the supplier-debt page (Manager only route). */
-  showDebtLink?: boolean
-}
+/**
+ * Supplier list + create/edit/delete, backed by `/api/suppliers`. Manager and Staff share it; only Manager gets
+ * delete (the BE answers 409 once a stock-in note references the supplier) and the link to the supplier-debt page.
+ */
+export default function SuppliersPage() {
+  const { user } = useAuth()
+  const isManager = user?.role === "MANAGER"
 
-/** Supplier list + create/edit/delete, backed by `/api/suppliers`. Shared by the Manager and Staff supplier pages. */
-export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersViewProps) {
   const [keywordInput, setKeywordInput] = useState("")
   const [keyword, setKeyword] = useState("")
   const [page, setPage] = useState(0)
@@ -224,7 +224,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
           />
         </div>
         <div className="flex items-center gap-2">
-          {showDebtLink && (
+          {isManager && (
             <Button variant="outline" asChild>
               <Link to={ROUTES.MANAGER.supplierDebt}>Xem công nợ</Link>
             </Button>
@@ -270,7 +270,7 @@ export function SuppliersView({ canDelete, showDebtLink = false }: SuppliersView
                       <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                         Sửa
                       </Button>
-                      {canDelete && (
+                      {isManager && (
                         <Button
                           variant="ghost"
                           size="sm"

@@ -28,10 +28,10 @@ import { ApiOrderStatus } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment, ApiShipmentStatus } from "@/types"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
-import { OrderSummaryCards } from "@/components/orders/OrderSummaryCards"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { useResetPage } from "@/hooks/useResetPage"
 import { fetchAllPages } from "@/services/pageParams"
+import { OrderSummaryCards } from "./OrderSummaryCards"
 
 const CANCEL_REASON_MAX = 500
 
@@ -106,7 +106,7 @@ const isReplacementRow = (o: ApiOrderSummary) => o.total === 0 && o.paymentMetho
 const isReplacementOrder = (o: ApiOrder) => o.productsPrice === 0 && o.items.length > 0 && o.items.every((i) => i.unitPrice === 0)
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
-export function OrdersView() {
+export default function OrdersPage() {
   // Tab, payment filter, page, date range and the open order live in the URL so they survive
   // reload/Back and can be shared as a link.
   const [statusTab, setStatusTab] = useUrlState<ApiOrderStatus | "all">("status", "all", STATUS_TAB_VALUES)

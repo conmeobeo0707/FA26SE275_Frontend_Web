@@ -129,8 +129,10 @@ function getPeriodSummaries(notes: ApiStockOutNote[]): { week: WastePeriodSummar
   return summaries;
 }
 
-export function StockOutView({ canApprove = false }: { canApprove?: boolean }) {
+/** Stock-out (disposal) notes. Staff create and complete them; Manager approves and sees the waste summary. */
+export default function DamagedGoodsPage() {
   const { user } = useAuth();
+  const canApprove = user?.role === "MANAGER";
   const [rejectionReason, setRejectionReason] = useState("");
   const [notes, setNotes] = useState<ApiStockOutNote[]>([]);
   const [wasteSummary, setWasteSummary] = useState<{ week: WastePeriodSummary; month: WastePeriodSummary }>({

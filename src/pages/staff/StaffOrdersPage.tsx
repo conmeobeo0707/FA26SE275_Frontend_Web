@@ -1,6 +1,2 @@
-import { OrdersView } from "@/components/orders/OrdersView"
-
-// Backed by `/api/v1/staff/orders` (shared with the Manager order page — same endpoints for both roles).
-export default function StaffOrdersPage() {
-  return <OrdersView />
-}
+// Entry point only: the page is shared between roles, edit it in `pages/orders/OrdersPage.tsx`.
+export { default } from "@/pages/orders/OrdersPage"
