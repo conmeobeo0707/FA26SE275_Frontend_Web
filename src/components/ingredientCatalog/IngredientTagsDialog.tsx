@@ -5,17 +5,21 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { VEGETARIAN_STATUSES, VEGETARIAN_STATUS_LABEL } from "@/lib/vegetarianStatus"
 import { allergenService } from "@/services/allergenService"
 import { ingredientService } from "@/services/ingredientService"
+import { VegetarianStatus } from "@/types"
 import type { Allergen, Ingredient } from "@/types"
 
 // BE `IngredientRequest.allergenIds` @Size(max = 20).
 const MAX_ALLERGENS = 20
 
-interface IngredientAllergenDialogProps {
+interface IngredientTagsDialogProps {
   /** The ingredient being edited; `null` closes the dialog. */
   ingredient: Ingredient | null
   onClose: () => void
@@ -23,17 +27,19 @@ interface IngredientAllergenDialogProps {
 }
 
 /**
- * Tags allergens on one ingredient (`PUT /api/v1/ingredients/{id}` with `allergenIds`, which replaces the set).
- * The options are the active allergens plus the ones already tagged: `GET /allergens` omits inactive ones, and
+ * Edits the vegetarian tag and the allergens of one ingredient in a single `PUT /api/v1/ingredients/{id}`
+ * (`allergenIds` replaces the set).
+ * The allergen options are the active allergens plus the ones already tagged: `GET /allergens` omits inactive ones, and
  * building the list from it alone would silently drop a deactivated allergen on save. The BE keeps an already
  * tagged allergen even when inactive, but won't accept it again once removed.
  */
-export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: IngredientAllergenDialogProps) {
+export function IngredientTagsDialog({ ingredient, onClose, onSaved }: IngredientTagsDialogProps) {
   const [active, setActive] = useState<Allergen[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [vegetarian, setVegetarian] = useState<VegetarianStatus>(VegetarianStatus.Unknown)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -43,6 +49,7 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
     if (!ingredientId) return
     setSaveError(null)
     setSelected(new Set((ingredient?.allergens ?? []).map((a) => a.id)))
+    setVegetarian(ingredient?.vegetarianStatus ?? VegetarianStatus.Unknown)
     // Only re-seed when a different ingredient is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ingredientId])
@@ -102,11 +109,16 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
     setIsSaving(true)
     setSaveError(null)
     try {
-      const saved = await ingredientService.update(ingredient.id, { name: ingredient.name, allergenIds: [...selected] })
+      const saved = await ingredientService.update(ingredient.id, {
+        name: ingredient.name,
+        vegetarianStatus: vegetarian,
+        // Omitted = unchanged: without the options on screen there was nothing to edit.
+        allergenIds: loadError ? undefined : [...selected],
+      })
       onSaved(saved)
       onClose()
     } catch (err) {
-      setSaveError(getRecipeErrorMessage(err, "Không lưu được thông tin dị ứng. Vui lòng thử lại."))
+      setSaveError(getRecipeErrorMessage(err, "Không lưu được nhãn của nguyên liệu. Vui lòng thử lại."))
       // An allergen switched off since the dialog opened: reload the list and untick it.
       if (getApiErrorCode(err) === "INVALID_ALLERGEN_SELECTION") await dropUnavailable()
     } finally {
@@ -134,7 +146,7 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
       )
     }
     return (
-      <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto pr-1">
+      <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto pr-1">
         {options.map((allergen) => {
           const checked = selected.has(allergen.id)
           const inputId = `ingredient-allergen-${allergen.id}`
@@ -172,9 +184,9 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
     <Dialog open={!!ingredient} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Chất gây dị ứng của “{ingredient?.name ?? ""}”</DialogTitle>
+          <DialogTitle>Dị ứng và ăn chay của “{ingredient?.name ?? ""}”</DialogTitle>
           <DialogDescription>
-            Món chứa nguyên liệu này sẽ được cảnh báo cho khách đã khai báo dị ứng. Bỏ chọn hết nếu nguyên liệu không chứa chất nào.
+            Dùng để cảnh báo khách đã khai báo dị ứng và nhận biết món chay.
           </DialogDescription>
         </DialogHeader>
 
@@ -184,7 +196,33 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
           </p>
         )}
 
-        {renderOptions()}
+        <div className="flex flex-col gap-2">
+          <p id="ingredient-vegetarian-label" className="text-sm font-semibold">Ăn chay</p>
+          <RadioGroup
+            aria-labelledby="ingredient-vegetarian-label"
+            className="flex flex-wrap gap-x-6 gap-y-2"
+            value={vegetarian}
+            disabled={isSaving}
+            onValueChange={(next) => setVegetarian(next as VegetarianStatus)}
+          >
+            {VEGETARIAN_STATUSES.map((status) => (
+              <div key={status} className="flex items-center gap-2">
+                <RadioGroupItem id={`ingredient-vegetarian-${status}`} value={status} />
+                <Label htmlFor={`ingredient-vegetarian-${status}`} className="cursor-pointer font-normal">
+                  {VEGETARIAN_STATUS_LABEL[status]}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <div>
+            <p className="text-sm font-semibold">Chất gây dị ứng</p>
+            <p className="text-xs text-muted-foreground">Bỏ chọn hết nếu nguyên liệu không chứa chất nào.</p>
+          </div>
+          {renderOptions()}
+        </div>
 
         {!isLoading && !loadError && options.length > 0 && (
           <p className="text-xs text-muted-foreground">
@@ -197,7 +235,7 @@ export function IngredientAllergenDialog({ ingredient, onClose, onSaved }: Ingre
           <Button type="button" variant="outline" disabled={isSaving} onClick={onClose}>
             Đóng
           </Button>
-          <Button type="button" disabled={isSaving || isLoading || !!loadError} onClick={() => void handleSave()}>
+          <Button type="button" disabled={isSaving || isLoading} onClick={() => void handleSave()}>
             {isSaving && <Loader2 className="size-4 animate-spin" />}
             {isSaving ? "Đang lưu…" : "Lưu"}
           </Button>

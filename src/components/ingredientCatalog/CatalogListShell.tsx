@@ -18,12 +18,13 @@ interface CatalogListState {
   page: number
   totalPages: number
   setPage(page: number): void
+  rowNumber(index: number): number
 }
 
 interface CatalogListShellProps {
   list: CatalogListState
   searchPlaceholder: string
-  /** e.g. "12 đơn vị" — shown once loaded. */
+  /** e.g. "12 đơn vị" — shown below the table once loaded (in the toolbar it would resize the search box). */
   countLabel: string
   addLabel: string
   onAdd: () => void
@@ -33,7 +34,7 @@ interface CatalogListShellProps {
   skeletonColumns: ComponentProps<typeof TableRowsSkeleton>["columns"]
   /** The `<TableHeader>` of the populated table — kept visible (with skeleton rows below it) while loading. */
   tableHeader?: ReactNode
-  /** Extra controls left of the count (e.g. a status filter). */
+  /** Extra controls right of the search box (e.g. a status filter). */
   filters?: ReactNode
   /** Extra buttons left of the add button. */
   extraActions?: ReactNode
@@ -59,16 +60,15 @@ export function CatalogListShell({
 }: CatalogListShellProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:max-w-sm">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:w-40 sm:max-w-sm sm:grow">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label={searchPlaceholder} className="pl-9" placeholder={searchPlaceholder} value={list.searchInput} onChange={(e) => list.setSearchInput(e.target.value)} />
           </div>
           {filters}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {!list.isLoading && !list.loadError && <p className="text-sm text-muted-foreground">{countLabel}</p>}
           {extraActions}
           <Button onClick={onAdd}>
             <Plus className="size-4" /> {addLabel}
@@ -115,7 +115,21 @@ export function CatalogListShell({
         </CardContent>
       </Card>
 
-      {list.totalPages > 1 && <DataPagination page={list.page + 1} totalPages={list.totalPages} onPageChange={(p) => list.setPage(p - 1)} />}
+      <div className="flex flex-col items-center gap-3 sm:flex-row">
+        {!list.isLoading && !list.loadError && list.items.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Hiển thị {list.rowNumber(0)}–{list.rowNumber(list.items.length - 1)} / {countLabel}
+          </p>
+        )}
+        {list.totalPages > 1 && (
+          <DataPagination
+            page={list.page + 1}
+            totalPages={list.totalPages}
+            onPageChange={(p) => list.setPage(p - 1)}
+            className="sm:mr-0 sm:ml-auto sm:w-auto"
+          />
+        )}
+      </div>
     </div>
   )
 }

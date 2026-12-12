@@ -44,17 +44,17 @@ interface CatalogRowActionsProps {
   /** Shown only for AI_GENERATED items. */
   onApprove?: () => void
   onAliases?: () => void
-  /** Ingredients only. */
-  onAllergens?: () => void
+  /** Allergens + vegetarian tag; ingredients only. */
+  onEditTags?: () => void
   onRename: () => void
   onDelete: () => void
 }
 
 /**
- * Duyệt / Dị ứng / Tên gọi khác / Đổi tên / Xóa. Delete is disabled while `usageCount > 0` — the BE refuses it with
+ * Duyệt / Sửa nhãn / Tên gọi khác / Đổi tên / Xóa. Delete is disabled while `usageCount > 0` — the BE refuses it with
  * `*_IN_USE` anyway.
  */
-export function CatalogRowActions({ item, onApprove, onAliases, onAllergens, onRename, onDelete }: CatalogRowActionsProps) {
+export function CatalogRowActions({ item, onApprove, onAliases, onEditTags, onRename, onDelete }: CatalogRowActionsProps) {
   const inUse = (item.usageCount ?? 0) > 0
   return (
     <div className="flex justify-end gap-1">
@@ -63,9 +63,9 @@ export function CatalogRowActions({ item, onApprove, onAliases, onAllergens, onR
           <CheckCircle2 className="size-4" /> Duyệt
         </Button>
       )}
-      {onAllergens && (
-        <Button variant="ghost" size="sm" onClick={onAllergens}>
-          <ShieldAlert className="size-4" /> Dị ứng
+      {onEditTags && (
+        <Button variant="ghost" size="sm" title="Sửa chất gây dị ứng và nhãn ăn chay" onClick={onEditTags}>
+          <ShieldAlert className="size-4" /> Sửa nhãn
         </Button>
       )}
       {onAliases && (

@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom"
+
 import { PageHeader } from "@/components/common/PageHeader"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUrlState } from "@/hooks/useUrlState"
@@ -13,7 +15,13 @@ type CatalogTab = (typeof TAB_VALUES)[number]
 /** Shared recipe catalogs (BAKER_STAFF). Tools and recipe categories are both plain `{ name }` lists. */
 export default function IngredientCatalogPage() {
   // Active tab lives in the URL so reload/Back/shared links reopen the same tab.
-  const [tab, setTab] = useUrlState<CatalogTab>("tab", "ingredients", TAB_VALUES)
+  const [tab] = useUrlState<CatalogTab>("tab", "ingredients", TAB_VALUES)
+  const [, setSearchParams] = useSearchParams()
+
+  /** Replaces the whole query: the tabs share `q`, `status` and `page`, so one tab's filters must not reach the next. */
+  function changeTab(next: string) {
+    setSearchParams(next === "ingredients" ? {} : { tab: next }, { replace: true, preventScrollReset: true })
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -22,12 +30,12 @@ export default function IngredientCatalogPage() {
         description="Nguyên liệu, đơn vị, dụng cụ và danh mục công thức dùng chung cho mọi công thức."
       />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as CatalogTab)}>
+      <Tabs value={tab} onValueChange={changeTab}>
         <TabsList>
           <TabsTrigger value="ingredients">Nguyên liệu</TabsTrigger>
           <TabsTrigger value="units">Đơn vị</TabsTrigger>
           <TabsTrigger value="tools">Dụng cụ</TabsTrigger>
-          <TabsTrigger value="recipe-categories">Danh mục công thức</TabsTrigger>
+          <TabsTrigger value="recipe-categories">Danh mục</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ingredients" className="mt-4">

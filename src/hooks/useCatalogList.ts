@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getRecipeErrorMessage } from "@/lib/apiError"
 import { CatalogStatus, type ApiPageResponse, type PageParams } from "@/types"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
+const STATUS_VALUES = Object.values(CatalogStatus)
+
 /**
  * Debounced search + paging state for one catalog tab. `fetchPage` must be referentially stable (a module-level
  * service method, or a `useCallback`) — a new reference refetches. Sorted by `name,asc`.
+ * Keyword and page live in the URL (`?q=&page=`), shared by every tab: the page clears them when the tab changes.
  */
 export function useCatalogList<T>(
   fetchPage: (search: string | undefined, params: PageParams) => Promise<ApiPageResponse<T>>,
   loadErrorMessage: string,
 ) {
-  const [searchInput, setSearchInput] = useState("")
-  const [search, setSearch] = useState("")
-  const [page, setPage] = useState(0)
+  const [search, setSearch] = useUrlState("q", "")
+  const [searchInput, setSearchInput] = useState(search)
+  const [page, setPage] = useUrlPage()
   const [items, setItems] = useState<T[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
@@ -24,9 +28,12 @@ export function useCatalogList<T>(
   const [reloadKey, setReloadKey] = useState(0)
 
   useDebouncedEffect(() => {
-    setSearch(searchInput.trim())
+    const next = searchInput.trim()
+    // Skip the first run on load, which would wipe a `?page=` restored from the URL.
+    if (next === search) return
+    setSearch(next)
     setPage(0)
-  }, [searchInput], 400)
+  }, [searchInput, search], 400)
 
   useEffect(() => {
     let cancelled = false
@@ -53,7 +60,7 @@ export function useCatalogList<T>(
     return () => {
       cancelled = true
     }
-  }, [fetchPage, loadErrorMessage, search, page, reloadKey])
+  }, [fetchPage, loadErrorMessage, search, page, setPage, reloadKey])
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), [])
 
@@ -77,14 +84,14 @@ export function useCatalogList<T>(
 
 /**
  * `useCatalogList` plus the PUBLISHED / AI_GENERATED filter of the approvable catalogs (ingredients, tools,
- * units). With `approvable = false` no `status` is sent and the view stays on PUBLISHED.
+ * units), kept in the URL as `?status=`. With `approvable = false` no `status` is sent and the view stays on PUBLISHED.
  */
 export function useApprovableCatalogList<T>(
   fetchPage: (search: string | undefined, params: PageParams & { status?: CatalogStatus }) => Promise<ApiPageResponse<T>>,
   loadErrorMessage: string,
   approvable = true,
 ) {
-  const [status, setStatus] = useState<CatalogStatus>(CatalogStatus.Published)
+  const [status, setStatus] = useUrlState<CatalogStatus>("status", CatalogStatus.Published, STATUS_VALUES)
   const fetchWithStatus = useCallback(
     (search: string | undefined, params: PageParams) => fetchPage(search, approvable ? { ...params, status } : params),
     [fetchPage, approvable, status],
@@ -97,8 +104,8 @@ export function useApprovableCatalogList<T>(
       setStatus(next)
       setPage(0)
     },
-    [setPage],
+    [setStatus, setPage],
   )
 
-  return { ...list, status, changeStatus, isPendingView: status === CatalogStatus.AiGenerated }
+  return { ...list, status, changeStatus, isPendingView: approvable && status === CatalogStatus.AiGenerated }
 }
