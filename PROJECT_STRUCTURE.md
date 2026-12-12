@@ -24,8 +24,8 @@ src/
 │   ├── common/                # Reusable app components (PageHeader, DataPagination, Banner, CopyableId, ...)
 │   ├── layout/                # Sidebar, Header, Breadcrumbs
 │   ├── ui/                    # shadcn/ui primitives
-│   └── <feature>/             # Dialogs, tabs and pickers of one feature: customers, ingredientCatalog,
-│                                inventory, inventoryChecks, orders, products, purchaseReceipts, recipeEditor, recipes, ...
+│   └── <feature>/             # Dialogs, tabs and pickers of one feature: customers, damagedGoods,
+│                                ingredientCatalog, inventoryChecks, orders, products, purchaseReceipts, recipeEditor, ...
 ├── config/
 │   ├── navigation.ts          # Sidebar items and the roles that see them
 │   └── routes.ts              # ROUTES path constants
