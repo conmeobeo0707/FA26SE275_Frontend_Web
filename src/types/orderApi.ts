@@ -66,6 +66,8 @@ export interface ApiOrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  expiryDiscountQuantity?: number | null;
+  expiryDiscountUnitPrice?: number | null;
 }
 
 export interface ApiOrder {

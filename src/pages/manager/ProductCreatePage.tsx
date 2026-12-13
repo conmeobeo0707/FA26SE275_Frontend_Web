@@ -5,6 +5,7 @@ import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { PRODUCT_STATUS_LABEL } from "@/lib/productStatus"
 import { getApiErrorMessage } from "@/lib/apiError"
+import { formatDate, formatNumber, formatVND } from "@/lib/format"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -44,6 +45,9 @@ interface ProductFormState {
   categoryId: string
   brand: string
   discountPercent: string
+  expiryDiscountEnabled: boolean
+  expiryDiscountDays: string
+  expiryDiscountPercent: string
   storageGuide: string
   minStock: string
   maxStock: string
@@ -60,6 +64,9 @@ const EMPTY_FORM: ProductFormState = {
   categoryId: "",
   brand: "",
   discountPercent: "0",
+  expiryDiscountEnabled: false,
+  expiryDiscountDays: "7",
+  expiryDiscountPercent: "",
   storageGuide: "",
   minStock: "0",
   maxStock: "",
@@ -129,6 +136,9 @@ function ProductForm({ productId }: { productId?: string }) {
           categoryId: product.categoryId ?? "",
           brand: product.brand ?? "",
           discountPercent: String(product.discountPercent ?? 0),
+          expiryDiscountEnabled: product.expiryDiscount?.enabled ?? false,
+          expiryDiscountDays: String(product.expiryDiscount?.withinDays ?? 7),
+          expiryDiscountPercent: String(product.expiryDiscount?.percent ?? ""),
           storageGuide: product.storageGuide ?? "",
           minStock: String(product.minStock ?? 0),
           maxStock: product.maxStock == null ? "" : String(product.maxStock),
@@ -262,6 +272,16 @@ function ProductForm({ productId }: { productId?: string }) {
     if (!Number.isFinite(Number(form.discountPercent)) || Number(form.discountPercent) < 0 || Number(form.discountPercent) > 100) {
       return "Phần trăm giảm giá phải nằm trong khoảng từ 0 đến 100."
     }
+    if (!form.combo && form.expiryDiscountEnabled) {
+      const days = Number(form.expiryDiscountDays)
+      const percent = Number(form.expiryDiscountPercent)
+      if (!form.expiryDiscountDays.trim() || !Number.isInteger(days) || days < 0 || days > 3650) {
+        return "Số ngày còn lại phải là số nguyên từ 0 đến 3650."
+      }
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 99.99) {
+        return "Mức giảm giá cận hạn phải lớn hơn 0% và tối đa 99,99%."
+      }
+    }
     if (form.minStock && (!Number.isFinite(Number(form.minStock)) || Number(form.minStock) < 0 || Number(form.minStock) > 99999999.99)) {
       return "Tồn tối thiểu phải là số không âm."
     }
@@ -314,6 +334,9 @@ function ProductForm({ productId }: { productId?: string }) {
         categoryId: form.categoryId,
         imgUrl: form.imgUrl || undefined,
         discountPercent: form.discountPercent === "" ? undefined : Number(form.discountPercent),
+        expiryDiscount: !form.combo && form.expiryDiscountEnabled
+          ? { enabled: true, withinDays: Number(form.expiryDiscountDays), percent: Number(form.expiryDiscountPercent) }
+          : { enabled: false },
         storageGuide: form.storageGuide.trim() || undefined,
         minStock: form.minStock === "" ? undefined : Number(form.minStock),
         maxStock: form.maxStock === "" ? undefined : Number(form.maxStock),
@@ -452,6 +475,51 @@ function ProductForm({ productId }: { productId?: string }) {
                 </div>
               </div>
             </section>
+
+            {!form.combo && (
+              <section className="grid gap-4 border-t pt-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="expiry-discount-enabled">Giảm giá hàng sắp hết hạn</Label>
+                    <p className="mt-1 text-sm text-muted-foreground">Áp dụng theo số lượng còn bán được của các lô đủ điều kiện.</p>
+                  </div>
+                  <Switch
+                    id="expiry-discount-enabled"
+                    checked={form.expiryDiscountEnabled}
+                    onCheckedChange={(expiryDiscountEnabled) => setForm((currentForm) => ({ ...currentForm, expiryDiscountEnabled }))}
+                  />
+                </div>
+                {form.expiryDiscountEnabled && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                      <Label htmlFor="expiry-discount-days">Số ngày còn lại tối đa</Label>
+                      <Input id="expiry-discount-days" type="number" required min="0" max="3650" step="1" value={form.expiryDiscountDays}
+                        onChange={(event) => setForm((currentForm) => ({ ...currentForm, expiryDiscountDays: event.target.value }))} />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="expiry-discount-percent">Mức giảm (%)</Label>
+                      <Input id="expiry-discount-percent" type="number" required min="0.01" max="99.99" step="0.01" value={form.expiryDiscountPercent}
+                        onChange={(event) => setForm((currentForm) => ({ ...currentForm, expiryDiscountPercent: event.target.value }))} />
+                    </div>
+                  </div>
+                )}
+                {form.expiryDiscountEnabled && loadedProduct?.expiryDiscount?.enabled && (
+                  <div className="grid gap-1 rounded-md bg-muted p-3 text-sm">
+                    <p className="font-medium">Theo cấu hình đã lưu</p>
+                    <p className="text-muted-foreground">
+                      Hạn gần nhất của hàng còn bán được: {loadedProduct.nearestSaleableExpiryDate
+                        ? formatDate(loadedProduct.nearestSaleableExpiryDate) : "—"}
+                    </p>
+                    {loadedProduct.units.filter((unit) => unit.status === ApiProductStatus.Active && unit.sale).map((unit) => (
+                      <p key={unit.unitId}>
+                        Còn {formatNumber(unit.expiryDiscountQuantity ?? 0)} {unit.unitName} được giảm giá
+                        {unit.expiryDiscountUnitPrice != null && ` · ${formatVND(unit.expiryDiscountUnitPrice)}/${unit.unitName}`}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {form.combo && (
               <section className="grid gap-3 border-t pt-5">

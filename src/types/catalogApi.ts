@@ -16,6 +16,12 @@ export const ApiProductStatus = {
 
 export type ApiProductStatus = (typeof ApiProductStatus)[keyof typeof ApiProductStatus];
 
+export interface ExpiryDiscountConfig {
+  enabled: boolean;
+  withinDays?: number | null;
+  percent?: number | null;
+}
+
 export interface ProductUnit {
   unitId: string;
   unitName: string;
@@ -26,6 +32,8 @@ export interface ProductUnit {
   status?: ApiProductStatus;
   weightGram?: number;
   availableQuantity?: number;
+  expiryDiscountQuantity?: number;
+  expiryDiscountUnitPrice?: number | null;
 }
 
 export interface ProductUnitRequest {
@@ -52,6 +60,9 @@ export interface ApiProduct {
   maxStock?: number;
   stockQuantity: number;
   saleableQuantity?: number;
+  expiryDiscount?: ExpiryDiscountConfig;
+  nearestSaleableExpiryDate?: string | null;
+  expiryDiscountQuantity?: number;
   status: ApiProductStatus;
   brand?: string;
   combo: boolean;
@@ -67,6 +78,7 @@ export interface ProductUpsertRequest {
   categoryId?: string;
   imgUrl?: string;
   discountPercent?: number;
+  expiryDiscount?: ExpiryDiscountConfig;
   storageGuide?: string;
   minStock?: number;
   maxStock?: number;

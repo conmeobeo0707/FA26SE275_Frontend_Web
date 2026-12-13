@@ -526,6 +526,8 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                           {u.unitName} · {formatVND(u.sellingPrice)}
                           {u.availableQuantity !== undefined &&
                             (u.availableQuantity === 0 ? " · Hết hàng" : ` · Còn ${u.availableQuantity}`)}
+                          {(u.expiryDiscountQuantity ?? 0) > 0 && u.expiryDiscountUnitPrice != null &&
+                            ` · Còn ${u.expiryDiscountQuantity} giảm giá ${formatVND(u.expiryDiscountUnitPrice)}`}
                         </SelectItem>
                       ))}
                     </SelectContent>
