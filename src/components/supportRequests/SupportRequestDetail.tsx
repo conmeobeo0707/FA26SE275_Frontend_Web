@@ -37,6 +37,7 @@ export function SupportRequestDetail({ request, order, currentUserId, hasRefundC
   const isMine = !!request.claimedBy && request.claimedBy.id === currentUserId
   const items = request.items ?? []
   const evidenceUrls = request.evidenceUrls ?? []
+  const orderCode = request.orderCode ?? order?.code
 
   return (
     <>
@@ -66,7 +67,7 @@ export function SupportRequestDetail({ request, order, currentUserId, hasRefundC
           <div className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link className="font-medium text-primary underline-offset-4 hover:underline" to={orderLink(request.orderId)}>
-                {order ? `Đơn ${order.code}` : "Mở đơn hàng"}
+                {orderCode ? `Đơn ${orderCode}` : "Mở đơn hàng"}
               </Link>
               {order && <Badge className={STATUS_TONE_CLASS[ORDER_STATUS_TONE[order.status]]}>{ORDER_STATUS_LABEL[order.status]}</Badge>}
             </div>
@@ -100,7 +101,7 @@ export function SupportRequestDetail({ request, order, currentUserId, hasRefundC
               copyValue={request.refundAmount === null ? undefined : String(Math.round(request.refundAmount))}
               copyLabel="số tiền"
             />
-            {order && <CopyRow label="Nội dung" value={`Hoan tien ${order.code}`} copyLabel="nội dung chuyển khoản" />}
+            {orderCode && <CopyRow label="Nội dung" value={`Hoan tien ${orderCode}`} copyLabel="nội dung chuyển khoản" />}
           </dl>
         </Section>
       ) : (

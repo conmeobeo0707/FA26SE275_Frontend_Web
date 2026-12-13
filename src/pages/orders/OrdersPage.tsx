@@ -24,7 +24,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
-import { ApiOrderStatus } from "@/types"
+import { ApiOrderStatus, ApiOrderType } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment, ApiShipmentStatus } from "@/types"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
@@ -98,12 +98,11 @@ const SHIPMENT_STATUS_LABEL: Record<ApiShipmentStatus, string> = {
 }
 
 /**
- * A free order sent for items missing from an earlier one. The BE has an order type but doesn't return it, so this goes
- * by the money: a list row by its 0đ COD total (any other order has at least a shipping fee), the detail by every line
- * being 0đ.
+ * A free order sent for items missing from an earlier one. The detail has a `type`, but list rows don't, so those go by
+ * their 0đ COD total (any other order has at least a shipping fee).
  */
 const isReplacementRow = (o: ApiOrderSummary) => o.total === 0 && o.paymentMethod === "COD"
-const isReplacementOrder = (o: ApiOrder) => o.productsPrice === 0 && o.items.length > 0 && o.items.every((i) => i.unitPrice === 0)
+const isReplacementOrder = (o: ApiOrder) => o.type === ApiOrderType.Replacement
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export default function OrdersPage() {
@@ -454,6 +453,11 @@ export default function OrdersPage() {
                     <Badge variant="outline">Đơn giao bù</Badge>
                   ) : (
                     <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
+                  )}
+                  {order.originalOrderId && (
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSelectedId(order.originalOrderId)}>
+                      Xem đơn gốc
+                    </Button>
                   )}
                 </div>
 

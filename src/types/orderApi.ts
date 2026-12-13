@@ -20,6 +20,14 @@ export const ApiOrderPaymentMethod = {
 
 export type ApiOrderPaymentMethod = (typeof ApiOrderPaymentMethod)[keyof typeof ApiOrderPaymentMethod];
 
+export const ApiOrderType = {
+  Normal: "NORMAL",
+  /** Sent free of charge for items missing from an earlier order. */
+  Replacement: "REPLACEMENT",
+} as const;
+
+export type ApiOrderType = (typeof ApiOrderType)[keyof typeof ApiOrderType];
+
 export const ApiOrderHistoryAction = {
   Created: "CREATED",
   StatusChanged: "STATUS_CHANGED",
@@ -102,8 +110,12 @@ export interface ApiOrder {
   receivedConfirmedAt: string | null;
   createdAt: string;
   items: ApiOrderItem[];
+  type: ApiOrderType;
+  /** The order a REPLACEMENT was made for; `null` on normal orders. */
+  originalOrderId: string | null;
 }
 
+/** Unlike `ApiOrder`, it has no `type`. */
 export interface ApiOrderSummary {
   id: string;
   code: string;
