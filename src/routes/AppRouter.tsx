@@ -22,7 +22,6 @@ const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
 const Onboarding = lazy(() => import("@/pages/auth/Onboarding"));
 const Unauthorized = lazy(() => import("@/pages/errors/Unauthorized"));
 const CustomerNotice = lazy(() => import("@/pages/errors/CustomerNotice"));
-const Dashboard = lazy(() => import("@/pages/dashboard/Dashboard"));
 const Settings = lazy(() => import("@/pages/dashboard/Settings"));
 const Notifications = lazy(() => import("@/pages/dashboard/Notifications"));
 const Profile = lazy(() => import("@/pages/profile/Profile"));
@@ -30,39 +29,59 @@ const EditProfile = lazy(() => import("@/pages/profile/EditProfile"));
 const Recipes = lazy(() => import("@/pages/recipes/Recipes"));
 const RecipeDetails = lazy(() => import("@/pages/recipes/RecipeDetails"));
 const Support = lazy(() => import("@/pages/support/Support"));
+
+// Admin
+const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboardPage"));
 const UserManagement = lazy(() => import("@/pages/admin/UserManagementPage"));
 const StaffManagement = lazy(() => import("@/pages/admin/StaffManagementPage"));
-const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledge"));
-const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTraining"));
+const RecommendationKnowledge = lazy(() => import("@/pages/admin/RecommendationKnowledgePage"));
+const RecommendationModelTraining = lazy(() => import("@/pages/admin/RecommendationModelTrainingPage"));
 const HobbyManagement = lazy(() => import("@/pages/admin/HobbyManagementPage"));
-const ProductManagement = lazy(() => import("@/pages/manager/ProductManagementPage"));
+const AllergenManagement = lazy(() => import("@/pages/admin/AllergenManagementPage"));
+
+// Manager
+const ManagerDashboard = lazy(() => import("@/pages/manager/ManagerDashboardPage"));
+const ManagerOrders = lazy(() => import("@/pages/manager/ManagerOrdersPage"));
+const ManagerRequestQuotes = lazy(() => import("@/pages/manager/ManagerRequestQuotesPage"));
+const ManagerReceiptVouchers = lazy(() => import("@/pages/manager/ManagerReceiptVouchersPage"));
+const ManagerExpenseVouchers = lazy(() => import("@/pages/manager/ManagerExpenseVouchersPage"));
+const ManagerPurchaseReceipts = lazy(() => import("@/pages/manager/ManagerPurchaseReceiptsPage"));
+const ManagerSuppliers = lazy(() => import("@/pages/manager/ManagerSuppliersPage"));
+const ManagerProducts = lazy(() => import("@/pages/manager/ManagerProductsPage"));
+const ManagerInventoryCheck = lazy(() => import("@/pages/manager/ManagerInventoryCheckPage"));
+const ManagerStockTransactions = lazy(() => import("@/pages/manager/ManagerStockTransactionsPage"));
+const ManagerDamagedGoods = lazy(() => import("@/pages/manager/ManagerDamagedGoodsPage"));
 const ProductCreatePage = lazy(() => import("@/pages/manager/ProductCreatePage"));
 const ProductCategoryManagement = lazy(() => import("@/pages/manager/ProductCategoryManagementPage"));
-const ManagerOrderManagement = lazy(() => import("@/pages/manager/OrderManagementPage"));
 const ManagerVoucherManagement = lazy(() => import("@/pages/manager/VoucherManagementPage"));
-const ExpenseVouchers = lazy(() => import("@/pages/expenseVouchers/ExpenseVoucherPage"));
 const CashFlow = lazy(() => import("@/pages/manager/CashFlowPage"));
-const SupplierDebt = lazy(() => import("@/pages/manager/SupplierDebt"));
-const ManagerSupplierManagement = lazy(() => import("@/pages/manager/SupplierManagementPage"));
+const SupplierDebt = lazy(() => import("@/pages/manager/SupplierDebtPage"));
 const ManagerInventoryManagement = lazy(() => import("@/pages/manager/InventoryPage"));
-const DamagedGoods = lazy(() => import("@/pages/manager/DamagedGoodsPage"));
 const FinancialReportPage = lazy(() => import("@/pages/manager/FinancialReportPage"));
-const StaffOrderManagement = lazy(() => import("@/pages/staff/StaffOrdersPage"));
-const RequestQuotes = lazy(() => import("@/pages/requestQuotes/RequestQuotesPage"));
-const ReceiptVouchers = lazy(() => import("@/pages/receiptVouchers/ReceiptVoucherPage"));
-const PurchaseReceipt = lazy(() => import("@/pages/purchaseReceipts/PurchaseReceiptPage"));
-const StaffSupplierManagement = lazy(() => import("@/pages/staff/StaffSupplierPage"));
-const InventoryCheck = lazy(() => import("@/pages/inventoryChecks/InventoryCheckPage"));
-const BatchManagement = lazy(() => import("@/pages/staff/BatchManagementPage"));
-const StaffInventoryManagement = lazy(() => import("@/pages/staff/StaffInventoryPage"));
+const SupportRequests = lazy(() => import("@/pages/manager/SupportRequestsPage"));
+
+// Staff
+const StaffDashboard = lazy(() => import("@/pages/staff/StaffDashboardPage"));
+const StaffOrders = lazy(() => import("@/pages/staff/StaffOrdersPage"));
+const StaffRequestQuotes = lazy(() => import("@/pages/staff/StaffRequestQuotesPage"));
+const StaffReceiptVouchers = lazy(() => import("@/pages/staff/StaffReceiptVouchersPage"));
+const StaffExpenseVouchers = lazy(() => import("@/pages/staff/StaffExpenseVouchersPage"));
+const StaffPurchaseReceipts = lazy(() => import("@/pages/staff/StaffPurchaseReceiptsPage"));
+const StaffSuppliers = lazy(() => import("@/pages/staff/StaffSuppliersPage"));
+const StaffProducts = lazy(() => import("@/pages/staff/StaffProductsPage"));
+const StaffBatches = lazy(() => import("@/pages/staff/StaffBatchesPage"));
+const StaffInventoryCheck = lazy(() => import("@/pages/staff/StaffInventoryCheckPage"));
+const StaffStockTransactions = lazy(() => import("@/pages/staff/StaffStockTransactionsPage"));
 const StaffDamagedGoods = lazy(() => import("@/pages/staff/StaffDamagedGoodsPage"));
+
+// Bakerstaff
+const BakerstaffDashboard = lazy(() => import("@/pages/bakerstaff/BakerstaffDashboardPage"));
 const MyRecipes = lazy(() => import("@/pages/bakerstaff/MyRecipesPage"));
 const RecipeEditor = lazy(() => import("@/pages/bakerstaff/RecipeEditorPage"));
 const RecipeDetail = lazy(() => import("@/pages/bakerstaff/RecipeDetailPage"));
-const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGeneration"));
-const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagement"));
-const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverview"));
-const StockTransactionHistoryPage = lazy(() => import("@/components/common/StockTransactionHistoryPage"));
+const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGenerationPage"));
+const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagementPage"));
+const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverviewPage"));
 const IngredientCatalogPage = lazy(() => import("@/pages/bakerstaff/IngredientCatalogPage"));
 
 function DashboardRedirect() {
@@ -116,56 +135,58 @@ export function AppRouter() {
 
           {/* Admin only */}
           <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
-            <Route path={ROUTES.ADMIN.dashboard} element={<Dashboard />} />
+            <Route path={ROUTES.ADMIN.dashboard} element={<AdminDashboard />} />
             <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
             <Route path={ROUTES.ADMIN.recommendationTraining} element={<RecommendationModelTraining />} />
             <Route path={ROUTES.ADMIN.hobbies} element={<HobbyManagement />} />
+            <Route path={ROUTES.ADMIN.allergens} element={<AllergenManagement />} />
           </Route>
 
           {/* Manager only */}
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
-            <Route path={ROUTES.MANAGER.dashboard} element={<Dashboard />} />
-            <Route path={ROUTES.MANAGER.products} element={<ProductManagement />} />
+            <Route path={ROUTES.MANAGER.dashboard} element={<ManagerDashboard />} />
+            <Route path={ROUTES.MANAGER.products} element={<ManagerProducts />} />
             <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productEditPattern} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productCategories} element={<ProductCategoryManagement />} />
-            <Route path={ROUTES.MANAGER.orders} element={<ManagerOrderManagement />} />
+            <Route path={ROUTES.MANAGER.orders} element={<ManagerOrders />} />
             <Route path={ROUTES.MANAGER.vouchers} element={<ManagerVoucherManagement />} />
-            <Route path={ROUTES.MANAGER.expenseVouchers} element={<ExpenseVouchers />} />
+            <Route path={ROUTES.MANAGER.expenseVouchers} element={<ManagerExpenseVouchers />} />
             <Route path={ROUTES.MANAGER.cashFlow} element={<CashFlow />} />
             <Route path={ROUTES.MANAGER.supplierDebt} element={<SupplierDebt />} />
-            <Route path={ROUTES.MANAGER.suppliers} element={<ManagerSupplierManagement />} />
+            <Route path={ROUTES.MANAGER.suppliers} element={<ManagerSuppliers />} />
             <Route path={ROUTES.MANAGER.inventory} element={<ManagerInventoryManagement />} />
-            <Route path={ROUTES.MANAGER.purchaseReceipts} element={<PurchaseReceipt />} />
-            <Route path={ROUTES.MANAGER.inventoryCheck} element={<InventoryCheck />} />
-            <Route path={ROUTES.MANAGER.stockTransactions} element={<StockTransactionHistoryPage />} />
-            <Route path={ROUTES.MANAGER.damagedGoods} element={<DamagedGoods />} />
-            <Route path={ROUTES.MANAGER.requestQuotes} element={<RequestQuotes />} />
-            <Route path={ROUTES.MANAGER.receiptVouchers} element={<ReceiptVouchers />} />
+            <Route path={ROUTES.MANAGER.purchaseReceipts} element={<ManagerPurchaseReceipts />} />
+            <Route path={ROUTES.MANAGER.inventoryCheck} element={<ManagerInventoryCheck />} />
+            <Route path={ROUTES.MANAGER.stockTransactions} element={<ManagerStockTransactions />} />
+            <Route path={ROUTES.MANAGER.damagedGoods} element={<ManagerDamagedGoods />} />
+            <Route path={ROUTES.MANAGER.requestQuotes} element={<ManagerRequestQuotes />} />
+            <Route path={ROUTES.MANAGER.supportRequests} element={<SupportRequests />} />
+            <Route path={ROUTES.MANAGER.receiptVouchers} element={<ManagerReceiptVouchers />} />
             <Route path={ROUTES.MANAGER.financialReport} element={<FinancialReportPage />} />
           </Route>
 
           {/* Staff only */}
           <Route element={<RoleGuard allowedRoles={["STAFF"]} />}>
-            <Route path={ROUTES.STAFF.dashboard} element={<Dashboard />} />
-            <Route path={ROUTES.STAFF.orders} element={<StaffOrderManagement />} />
-            <Route path={ROUTES.STAFF.purchaseReceipts} element={<PurchaseReceipt />} />
-            <Route path={ROUTES.STAFF.suppliers} element={<StaffSupplierManagement />} />
-            <Route path={ROUTES.STAFF.inventoryCheck} element={<InventoryCheck />} />
-            <Route path={ROUTES.STAFF.stockTransactions} element={<StockTransactionHistoryPage />} />
-            <Route path={ROUTES.STAFF.batches} element={<BatchManagement />} />
-            <Route path={ROUTES.STAFF.inventory} element={<StaffInventoryManagement />} />
+            <Route path={ROUTES.STAFF.dashboard} element={<StaffDashboard />} />
+            <Route path={ROUTES.STAFF.orders} element={<StaffOrders />} />
+            <Route path={ROUTES.STAFF.purchaseReceipts} element={<StaffPurchaseReceipts />} />
+            <Route path={ROUTES.STAFF.suppliers} element={<StaffSuppliers />} />
+            <Route path={ROUTES.STAFF.inventoryCheck} element={<StaffInventoryCheck />} />
+            <Route path={ROUTES.STAFF.stockTransactions} element={<StaffStockTransactions />} />
+            <Route path={ROUTES.STAFF.batches} element={<StaffBatches />} />
+            <Route path={ROUTES.STAFF.inventory} element={<StaffProducts />} />
             <Route path={ROUTES.STAFF.damagedGoods} element={<StaffDamagedGoods />} />
-            <Route path={ROUTES.STAFF.requestQuotes} element={<RequestQuotes />} />
-            <Route path={ROUTES.STAFF.receiptVouchers} element={<ReceiptVouchers />} />
-            <Route path={ROUTES.STAFF.expenseVouchers} element={<ExpenseVouchers />} />
+            <Route path={ROUTES.STAFF.requestQuotes} element={<StaffRequestQuotes />} />
+            <Route path={ROUTES.STAFF.receiptVouchers} element={<StaffReceiptVouchers />} />
+            <Route path={ROUTES.STAFF.expenseVouchers} element={<StaffExpenseVouchers />} />
           </Route>
 
           {/* Bakerstaff only */}
           <Route element={<RoleGuard allowedRoles={["BAKER_STAFF"]} />}>
-            <Route path={ROUTES.BAKERSTAFF.dashboard} element={<Dashboard />} />
+            <Route path={ROUTES.BAKERSTAFF.dashboard} element={<BakerstaffDashboard />} />
             <Route path={ROUTES.BAKERSTAFF.recipes} element={<MyRecipes />} />
             <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />

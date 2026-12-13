@@ -8,6 +8,7 @@ import type {
   IngredientRequest,
   PageParams,
   SaveIngredientAliasRequest,
+  VegetarianStatus,
 } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
@@ -18,11 +19,26 @@ import { toPageParams } from "./pageParams";
  * reference by `ingredientId`; the old `/api/v1/management/ingredient-catalog/**` no longer exists.
  */
 export const ingredientService = {
-  /** `search` matches the ingredient `name` only (BE `findByNameContainingIgnoreCase`), not aliases. Default sort `name,asc`. */
-  async list(search?: string, params?: PageParams & { status?: CatalogStatus }): Promise<ApiPageResponse<Ingredient>> {
-    const { status, ...page } = params ?? {};
+  /**
+   * `search` matches the ingredient `name` only (BE `findByNameContainingIgnoreCase`), not aliases. Default sort `name,asc`.
+   * `allergenId`: only ingredients tagged with it. `missingAllergenInfo`: only ingredients with no allergen tagged
+   * (the BE then ignores `allergenId`). `vegetarianStatus`: only ingredients with that tag. The BE applies just one of
+   * the three, in the order `missingAllergenInfo` > `allergenId` > `vegetarianStatus`, so send one at a time.
+   */
+  async list(
+    search?: string,
+    params?: PageParams & { status?: CatalogStatus; allergenId?: string; missingAllergenInfo?: boolean; vegetarianStatus?: VegetarianStatus },
+  ): Promise<ApiPageResponse<Ingredient>> {
+    const { status, allergenId, missingAllergenInfo, vegetarianStatus, ...page } = params ?? {};
     const res = await api.get<ApiEnvelope<ApiPageResponse<Ingredient>>>("/api/v1/ingredients", {
-      params: { search, status, ...toPageParams(page) },
+      params: {
+        search,
+        status,
+        allergenId,
+        missingAllergenInfo: missingAllergenInfo || undefined,
+        vegetarianStatus,
+        ...toPageParams(page),
+      },
     });
     return res.data.data;
   },
@@ -39,7 +55,7 @@ export const ingredientService = {
     return res.data.data;
   },
 
-  /** Renames only — `aliases` in the body is ignored on update. */
+  /** Renames and/or replaces `allergenIds` / `vegetarianStatus` (omit one to keep its current value) — `aliases` in the body is ignored on update. */
   async update(ingredientId: string, payload: IngredientRequest): Promise<Ingredient> {
     const res = await api.put<ApiEnvelope<Ingredient>>(`/api/v1/ingredients/${ingredientId}`, payload);
     return res.data.data;

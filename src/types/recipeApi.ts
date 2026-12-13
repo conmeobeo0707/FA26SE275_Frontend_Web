@@ -1,3 +1,5 @@
+import type { Allergen } from "./allergen";
+
 export const ApiRecipeDifficulty = {
   Easy: "EASY",
   Medium: "MEDIUM",
@@ -42,6 +44,18 @@ export interface RecipeCategoryRequest {
   name: string;
 }
 
+/**
+ * Lacto-ovo vegetarian (eggs and milk allowed) tag of an ingredient — BE `VegetarianStatus`. A recipe counts as
+ * vegetarian only when every ingredient is `VEGETARIAN`; `UNKNOWN` = not tagged yet.
+ */
+export const VegetarianStatus = {
+  Vegetarian: "VEGETARIAN",
+  NonVegetarian: "NON_VEGETARIAN",
+  Unknown: "UNKNOWN",
+} as const;
+
+export type VegetarianStatus = (typeof VegetarianStatus)[keyof typeof VegetarianStatus];
+
 /** Flat catalog entity — BE `IngredientResponse` (`/api/v1/ingredients`). See `RecipeIngredientItem` for recipe rows. */
 export interface Ingredient {
   id: string;
@@ -51,6 +65,10 @@ export interface Ingredient {
   usageCount?: number;
   /** Only on `GET /ingredients/{id}` (and create/update responses) — the paged list omits it. */
   aliases?: IngredientAlias[];
+  /** Allergens tagged on it, inactive ones included. Optional only for an older BE that predates V67. */
+  allergens?: Allergen[];
+  /** Optional only for an older BE that predates V68. */
+  vegetarianStatus?: VegetarianStatus;
 }
 
 /** `POST`/`PUT /api/v1/ingredients` — no unit: the unit lives on each recipe row (`IngredientEmbeddedRequest.unitId`). */
@@ -58,6 +76,13 @@ export interface IngredientRequest {
   name: string;
   /** Create only (max 20) — the BE ignores it on update; edit aliases via `/ingredients/{id}/aliases`. */
   aliases?: SaveIngredientAliasRequest[];
+  /**
+   * Max 20. On PUT: omitted/`null` keeps the current set, `[]` clears it, a list replaces it. Newly added ids must be
+   * active (400 `INVALID_ALLERGEN_SELECTION`); ids already tagged stay allowed even after an admin deactivates them.
+   */
+  allergenIds?: string[];
+  /** Omitted: `UNKNOWN` on create, unchanged on update. */
+  vegetarianStatus?: VegetarianStatus;
 }
 
 /** Flat catalog entity — BE `ToolResponse` (`/api/v1/tools`). */

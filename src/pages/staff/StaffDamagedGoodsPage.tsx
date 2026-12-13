@@ -1,5 +1,2 @@
-import { StockOutManagementPage } from "@/components/common/StockOutManagementPage"
-
-export default function StaffDamagedGoodsPage() {
-  return <StockOutManagementPage />
-}
+// Entry point only: the page is shared between roles, edit it in `pages/damagedGoods/DamagedGoodsPage.tsx`.
+export { default } from "@/pages/damagedGoods/DamagedGoodsPage"

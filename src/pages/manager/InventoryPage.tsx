@@ -1,5 +1,5 @@
-import BatchManagementPage from "@/pages/staff/BatchManagementPage"
-import { InventoryView } from "@/components/inventory/InventoryView"
+import BatchManagementPage from "@/pages/batches/BatchManagementPage"
+import { InventoryOverviewTab } from "@/components/inventory/InventoryOverviewTab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUrlState } from "@/hooks/useUrlState"
 
@@ -16,6 +16,6 @@ export default function InventoryPage() {
       <TabsTrigger value="overview">Tổng quan tồn kho</TabsTrigger>
     </TabsList>
     <TabsContent value="lots"><BatchManagementPage /></TabsContent>
-    <TabsContent value="overview"><InventoryView canManage /></TabsContent>
+    <TabsContent value="overview"><InventoryOverviewTab canManage /></TabsContent>
   </Tabs>
 }

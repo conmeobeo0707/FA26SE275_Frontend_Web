@@ -51,6 +51,15 @@ export function formatRelativeTimeUtc(s: string): string {
   return formatDistanceToNow(parseUtcLocalDateTime(s), { addSuffix: true, locale: vi });
 }
 
+/** Lower-case without Vietnamese diacritics, for client-side search: "Đậu phộng" → "dau phong". */
+export function normalizeForSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
 /** Initials for an avatar fallback, e.g. "Nguyễn Văn A" → "NA". */
 export function initialsOf(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean)

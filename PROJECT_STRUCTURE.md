@@ -1,178 +1,99 @@
 # FA26SE275_Frontend — Project Structure
 
-React 19 + TypeScript + Vite web application. This document describes the layering
-strategy used in `src/`, why it's organized this way, and how a new feature or role
-should be slotted in.
+React 19 + TypeScript + Vite web application. This document describes how `src/` is organized
+and where a new page, dialog or helper should go.
 
 ## Stack
 
 - **React 19** + **TypeScript**, bundled with **Vite 6**
 - **react-router-dom v7** for routing (declarative `<Routes>`, nested layouts, route guards)
 - **Tailwind CSS 4** for styling, **shadcn/ui** (Radix primitives) for the component kit
-- **react-hook-form** + **zod** for form state/validation
-- **axios** for HTTP, **@tanstack/react-query** for server-state caching (installed, not yet wired up)
-- **zustand** for client-side state (installed; `src/stores/` currently empty — reserved for future use)
+- **react-hook-form** + **zod** for the larger forms; small dialogs use plain `useState`
+- **axios** for HTTP; **@tanstack/react-query** on some pages, plain `useEffect` loading on the rest
+- **zustand** for client-side state (`src/stores/`)
 
-## Top-level layering pattern: package by *layer*, with role/feature subfolders inside `pages/`
+## Layout of `src/`
 
-The codebase is organized primarily as **package by technical layer** (`components`,
-`pages`, `services`, `routes`, `types`, etc. are the first-level folders), not package
-by feature/module. Inside the `pages` layer specifically, folders are further split
-**by role/feature** (`admin/`, `manager/`, `staff/`, `bakerstaff/`, `recipes/`, ...), which is
-a hybrid: layer-first, then role-second.
+Folders are split by technical layer first. Inside `pages/`, they are split by role or by feature.
 
 ```
 src/
-├── App.tsx                # Root component, mounts providers + router
-├── main.tsx                # Vite/React entry point
-├── vite-env.d.ts
-│
-├── assets/                 # Static assets (images, svgs) imported by components
-│
-├── components/              ── LAYER: presentation building blocks
-│   ├── common/               # App-specific reusable components (cards, headers)
-│   ├── layout/                # Structural/chrome components (Sidebar, Header, Breadcrumbs)
-│   └── ui/                    # Generic shadcn/ui primitives (button, dialog, table, ...)
-│
-├── config/                  ── LAYER: static configuration
-│   ├── navigation.ts          # Sidebar/nav menu definitions (likely role-aware)
-│   └── routes.ts               # Centralized ROUTES path constants (single source of truth)
-│
-├── contexts/                ── LAYER: React context providers
-│   └── AuthContext.tsx        # Auth state provider (current user, login/logout)
-│
-├── hooks/                   ── LAYER: reusable hooks
-│   └── useAuth.ts             # Consumes AuthContext
-│
-├── layouts/                 ── LAYER: page shells / route-level layout components
-│   ├── PublicLayout.tsx        # Wraps unauthenticated/public pages
-│   ├── AuthLayout.tsx           # Wraps login/register/forgot-password pages
-│   └── DashboardLayout.tsx      # Wraps authenticated app shell (sidebar + header)
-│
-├── lib/                     ── LAYER: framework-agnostic helpers
-│   └── utils.ts                # e.g. `cn()` class-merging helper for Tailwind
-│
-├── mockdata/                ── LAYER: static mock/fixture data (pre-backend-integration)
-│   ├── dashboard.ts, notifications.ts, recipes.ts, comments.ts, users.ts
-│   ├── products.ts, inventory.ts, suppliers.ts, orders.ts, payments.ts, stores.ts
-│
-├── pages/                   ── LAYER: route-level screens, sub-split BY ROLE/FEATURE
-│   ├── public/                 # Unauthenticated pages (Home)
-│   ├── auth/                   # Login, Register, ForgotPassword, ResetPassword
-│   ├── dashboard/               # Role-specific dashboard variants + shared Settings/Notifications
-│   ├── profile/                  # Profile, EditProfile (shared across roles)
-│   ├── recipes/                   # Recipe browsing/detail (public)
-│   ├── reports/, support/           # Shared features
-│   ├── errors/                       # NotFound, Unauthorized
-│   ├── admin/                          # role="admin" — users, staff, + pre-existing moderation/reports pages
-│   ├── manager/                         # role="manager" — products, orders, payments, expenses,
-│   │                                      suppliers, supplier debt, inventory, shrinkage
-│   ├── staff/                           # role="staff" — orders, goods receipts, suppliers,
-│   │                                      stocktaking, lots, inventory, shrinkage
-│   └── bakerstaff/                      # role="bakerstaff" — recipe authoring, AI video generation,
-│                                          comment replies, rating overview
-│
-├── routes/                  ── LAYER: routing/guard logic
-│   ├── AppRouter.tsx            # Central route tree (see below)
-│   ├── ProtectedRoute.tsx        # Redirects unauthenticated users to /login
-│   ├── PublicRoute.tsx            # Redirects authenticated users away from auth pages
-│   └── RoleGuard.tsx               # Restricts a route subtree to `allowedRoles`
-│
-├── services/                ── LAYER: API access (one file per backend resource)
-│   ├── api.ts                   # Shared axios instance (baseURL from VITE_API_BASE_URL)
-│   ├── authService.ts, recipeService.ts, reportService.ts
-│   ├── adminService.ts, managerService.ts, staffService.ts, bakerstaffService.ts
-│
-├── stores/                  ── LAYER: zustand client-state stores (currently empty/reserved)
-│
-├── styles/                  ── LAYER: global CSS
-│   └── globals.css
-│
-├── types/                   ── LAYER: shared TypeScript types
-│   └── auth.ts, user.ts, recipe.ts, product.ts, inventory.ts, supplier.ts, order.ts,
-│       payment.ts, comment.ts, index.ts
-│
-└── utils/                   ── LAYER: generic utility functions (currently empty/reserved)
+├── App.tsx, main.tsx        # Root component and Vite entry point
+├── assets/                  # Static assets
+├── components/
+│   ├── common/                # Reusable app components (PageHeader, DataPagination, Banner, CopyableId, ...)
+│   ├── layout/                # Sidebar, Header, Breadcrumbs
+│   ├── ui/                    # shadcn/ui primitives
+│   └── <feature>/             # Dialogs, tabs and pickers of one feature: customers, damagedGoods,
+│                                expenseVouchers, ingredientCatalog, inventoryChecks, orders, purchaseReceipts, ...
+├── config/
+│   ├── navigation.ts          # Sidebar items and the roles that see them
+│   └── routes.ts              # ROUTES path constants
+├── contexts/                # AuthContext
+├── hooks/                   # All custom hooks (useAuth, useUrlState, useDebouncedEffect, useCatalogList, ...)
+├── layouts/                 # PublicLayout, AuthLayout, DashboardLayout
+├── lib/                     # Helpers and label/tone maps (apiError, format, orderStatus, ...)
+├── pages/                   # Route-level screens, see below
+├── routes/                  # AppRouter, ProtectedRoute, PublicRoute, RoleGuard
+├── services/                # API access, one file per backend resource, on the axios instance in api.ts
+├── stores/                  # zustand stores (notifications, breadcrumb labels)
+├── styles/                  # globals.css (Tailwind theme tokens)
+└── types/                   # Shared types, re-exported from index.ts
 ```
 
-> `_archived/` at the repo root (outside `src/`) holds pages/services from the previous
-> recipe-marketplace domain (Campaigns, ModerationQueue, SupportRequests, BakerComingSoon,
-> campaignService) that no longer fit the current role model. Kept for reference, not wired
-> into routing.
+## Where pages go
+
+| Case | Location | Examples |
+|---|---|---|
+| Used by one role | `pages/<role>/` | `manager/CashFlowPage`, `admin/HobbyManagementPage`, `bakerstaff/MyRecipesPage` |
+| Shared by several roles: the real page | `pages/<feature>/XPage.tsx` | `orders/OrdersPage`, `suppliers/SuppliersPage`, `purchaseReceipts/PurchaseReceiptPage` |
+| Shared by several roles: one entry file per role | `pages/<role>/<Role>XPage.tsx` | `manager/ManagerOrdersPage`, `staff/StaffOrdersPage` |
+| Dashboard content per role | `pages/dashboard/` | `ManagerDashboard`, `StaffDashboard` |
+
+Rules:
+
+- No subfolders inside a `pages/<role>/` or `pages/<feature>/` folder.
+- Opening `pages/<role>/` shows every page of that role, and that role's routes only point there.
+- A file named `<Role>XPage` (`StaffOrdersPage`) is an entry file: one `export { default } from` line to the real
+  page. Put no logic in it. If roles see different actions, the real page checks `useAuth().user.role`.
+- A role folder never imports from another role folder.
+- Route pages in role and feature folders end in `Page`. The `auth`, `dashboard`, `errors`, `profile`,
+  `public`, `recipes` and `support` folders don't use the suffix.
+- `pages/` holds pages only, and `components/` holds no pages: anything with its own route goes in `pages/`.
+  New dialogs, tabs, pickers and detail panels go in `components/<feature>/`,
+  even when a single page uses them. Some older pages still have their dialogs inline.
+- Summary cards are the exception: `XSummaryCards.tsx` sits beside its page.
+- Custom hooks go in `hooks/`; label maps and other non-component helpers go in `lib/`.
+- Debounce search boxes with `useDebouncedEffect` instead of a hand-written `setTimeout`.
 
 ## Role model
 
-<<<<<<< Updated upstream
-Roles are defined implicitly by string literals used in `RoleGuard` and `types/user.ts`:
-**`admin` | `staff` | `store` | `baker`**, plus an implicit "authenticated, no special role"
-tier (shared dashboard/profile/recipes pages) and a "guest" (unauthenticated) tier.
+Roles are the `UserRole` values in `types/user.ts`, matching the backend exactly, and are enforced
+with `RoleGuard`: **`ADMIN` | `MANAGER` | `STAFF` | `BAKER_STAFF` | `CUSTOMER`**.
 
-> Roles are split by platform (see `project_context.md`): Baker on web only sees a
-> "coming soon" page (`pages/baker/BakerComingSoon.tsx`); Learner is mobile-only.
-=======
-Roles are defined by the `UserRole` union in `types/user.ts` and enforced via `RoleGuard`:
-**`admin` | `manager` | `staff` | `bakerstaff`**, plus an implicit "authenticated, no special
-role" tier (shared dashboard/profile/recipes pages) and a "guest" (unauthenticated) tier.
-A `customer` role exists but is **mobile-only** (Flutter app) — it is never added to this web app.
+- **`ADMIN`**: customer and staff accounts, hobbies, allergens, recommendation knowledge and training.
+- **`MANAGER`**: products, orders, quotes, support requests, vouchers, receipts and expenses, cash flow,
+  financial report, suppliers and supplier debt, inventory, stocktaking, damaged goods.
+- **`STAFF`**: orders, quotes, purchase receipts, receipt and expense vouchers, suppliers, stocktaking,
+  batches, inventory, damaged goods.
+- **`BAKER_STAFF`**: recipes, the ingredient catalog, AI video generation, comments, ratings.
+- **`CUSTOMER`**: mobile app only. Web login is refused for this role.
 
-The app is a bakery shop management system:
+## Routing (`src/routes/AppRouter.tsx`)
 
-- **`admin`** — manages platform users and staff accounts (plus legacy moderation/reports screens).
-- **`manager`** (formerly `store`) — runs day-to-day bakery operations: products, orders,
-  payments, expense vouchers, supplier debt, suppliers, inventory, shrinkage.
-- **`staff`** (formerly `qa_staff` + `staff_helper`, merged) — shop-floor operations: orders,
-  goods receipts, suppliers, stocktaking, lots, inventory, shrinkage.
-- **`bakerstaff`** (formerly `baker`, now a full web role rather than a mobile-only
-  "coming soon" placeholder) — authors recipes, triggers AI video generation, replies to
-  comments, and reviews ratings.
->>>>>>> Stashed changes
+1. **`PublicLayout`**: public routes (home, recipes, unauthorized, customer notice).
+2. **`PublicRoute` → `AuthLayout`**: guest-only auth pages. Signed-in users are redirected away.
+3. **`ProtectedRoute` → `DashboardLayout`**: everything that needs a login. Shared pages (profile,
+   settings, notifications, support) have no role guard; the rest sit in one
+   `<RoleGuard allowedRoles={[...]} />` block per role.
 
-## Routing architecture (`src/routes/AppRouter.tsx`)
+All paths live in `src/config/routes.ts` (`ROUTES.ADMIN.*`, `ROUTES.MANAGER.*`, `ROUTES.STAFF.*`,
+`ROUTES.BAKERSTAFF.*`, plus top-level keys for public and shared routes). Never hardcode a path.
 
-Routes are nested three levels deep to compose layout + auth-guard + role-guard:
+## Adding a feature
 
-1. **`PublicLayout`** — public routes (`/`, `/recipes`, `/recipes/:id`, `/unauthorized`), no auth required.
-2. **`PublicRoute` → `AuthLayout`** — guest-only auth pages (login/register/forgot/reset);
-   `PublicRoute` redirects *away* if already authenticated.
-3. **`ProtectedRoute` → `DashboardLayout`** — everything requiring authentication.
-   Inside this branch, common authenticated pages (dashboard, profile, settings,
-   notifications, recipes, reports, support) are unguarded by role, while
-   role-exclusive subtrees are wrapped in `<RoleGuard allowedRoles={[...]} />`
-<<<<<<< Updated upstream
-   (one guard block per role: admin, staff, store).
-=======
-   (one guard block per role: admin, manager, staff, bakerstaff).
->>>>>>> Stashed changes
-
-All path strings are centralized in `src/config/routes.ts` (`ROUTES` object), grouped by
-role namespace (`ROUTES.ADMIN.*`, `ROUTES.MANAGER.*`, `ROUTES.STAFF.*`, `ROUTES.BAKERSTAFF.*`)
-plus flat top-level keys for public/shared routes — components should reference `ROUTES.xxx`,
-never hardcode path strings.
-
-## Data flow / where things live
-
-- **Auth state**: `contexts/AuthContext.tsx`, consumed via `hooks/useAuth.ts`.
-- **Server calls**: one function-per-resource file in `services/`, all built on the
-  shared `axios` instance in `services/api.ts`.
-- **Mock data**: `mockdata/` provides static fixtures for pages built ahead of backend
-  endpoints being ready; expect these to be swapped for real `services/*` calls over time.
-- **Forms**: `react-hook-form` + `zod` resolvers (`@hookform/resolvers`) — form schemas
-  are expected to live near their page or in `types/`.
-- **Styling**: Tailwind utility classes; shared/generic primitives in `components/ui/`
-  (shadcn-generated, treat as vendored — avoid hand-editing beyond what shadcn's CLI
-  produces); app-specific composites in `components/common/`; structural chrome in
-  `components/layout/`.
-
-## Conventions to follow when adding a feature
-
-- **New shared page** (visible to any authenticated role): add under the relevant
-  existing `pages/<feature>/` folder (or create one), route it inside the
-  `ProtectedRoute → DashboardLayout` block in `AppRouter.tsx`, and add its path to
-  `ROUTES`.
-- **New role-exclusive page**: add under `pages/<role>/`, route it inside that role's
-  existing `<RoleGuard allowedRoles={["<role>"]} />` block (create a new one only for
-  a genuinely new role).
-- **New API resource**: add a `xxxService.ts` in `services/`, using the shared `api`
-  axios instance — don't instantiate a new axios client per service.
-- **New generic UI primitive**: prefer generating via shadcn's CLI into `components/ui/`;
-  reusable app-specific components go in `components/common/`.
+- **Page**: pick the folder from the table above (a shared page also needs an entry file per role), add its path to `ROUTES`, register it in every role's
+  block in `AppRouter.tsx`, and add a sidebar item in `config/navigation.ts`.
+- **API resource**: add `xxxService.ts` in `services/` using the shared `api` instance.
+- **UI primitive**: generate it with the shadcn CLI into `components/ui/`.
+- **Component**: `components/<feature>/` if it belongs to one feature, `components/common/` if several use it.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Cpu, Library, RefreshCw, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowRight, Cpu, Library, RefreshCw, ShieldAlert, Sparkles, UserCog, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -246,6 +246,7 @@ const QUICK_LINKS = [
   { to: ROUTES.ADMIN.staff, label: "Quản lý nhân sự", description: "Tạo, phân quyền, khóa tài khoản", icon: UserCog },
   { to: ROUTES.ADMIN.customers, label: "Quản lý khách hàng", description: "Thông tin và trạng thái khách", icon: Users },
   { to: ROUTES.ADMIN.hobbies, label: "Sở thích", description: "Danh sách sở thích khách chọn", icon: Sparkles },
+  { to: ROUTES.ADMIN.allergens, label: "Chất gây dị ứng", description: "Danh mục dị ứng khách khai báo", icon: ShieldAlert },
   { to: ROUTES.ADMIN.recommendationKnowledge, label: "Kho tri thức gợi ý", description: "Dữ liệu hệ thống đã học", icon: Library },
   { to: ROUTES.ADMIN.recommendationTraining, label: "Huấn luyện model", description: "Học lại trọng số gợi ý", icon: Cpu },
 ];

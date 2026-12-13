@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 import type { UserRole } from "@/types";
 import { AdminDashboard } from "./AdminDashboard";
-import ManagerDashboard from "@/pages/manager/DashboardPage";
+import { ManagerDashboard } from "./ManagerDashboard";
 import { StaffDashboard } from "./StaffDashboard";
 import { BakerstaffDashboard } from "./BakerstaffDashboard";
 

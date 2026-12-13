@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { RecipeImportDialog } from "./RecipeImportDialog"
+import { RecipeImportDialog } from "@/components/recipes/RecipeImportDialog"
 import {
   ChefHat,
   Clock,
@@ -34,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataPagination } from "@/components/common/DataPagination"
 import { ROUTES } from "@/config/routes"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { useAuth } from "@/hooks/useAuth"
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
@@ -111,17 +112,14 @@ export default function MyRecipesPage() {
   const reload = () => setReloadKey((key) => key + 1)
 
   // Debounce the search box; any filter change goes back to the first page.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const next = searchInput.trim()
-      // Only a real keyword change resets the page — not the first run on load,
-      // which would wipe a `?page=` restored from the URL.
-      if (next === search) return
-      setSearch(next)
-      setPage(0)
-    }, SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [searchInput, search, setSearch, setPage])
+  useDebouncedEffect(() => {
+    const next = searchInput.trim()
+    // Only a real keyword change resets the page — not the first run on load,
+    // which would wipe a `?page=` restored from the URL.
+    if (next === search) return
+    setSearch(next)
+    setPage(0)
+  }, [searchInput, search], SEARCH_DEBOUNCE_MS)
 
   useEffect(() => {
     recipeCategoryService
