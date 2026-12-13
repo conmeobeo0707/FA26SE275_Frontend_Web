@@ -8,12 +8,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { LinesSkeleton, ListItemCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { IconCircle } from "@/components/common/IconCircle";
+import { AiCards } from "@/components/dashboard/admin/AiCards";
+import { CustomerCards } from "@/components/dashboard/admin/CustomerCards";
+import { RecommendationCards } from "@/components/dashboard/admin/RecommendationCards";
+import { RangeFilter } from "@/components/dashboard/RangeFilter";
 import { ROUTES } from "@/config/routes";
+import { useDashboardRange } from "@/hooks/useDashboardRange";
 import { formatNumber, formatRelativeTimeUtc } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { adminAccountService } from "@/services/adminAccountService";
 import { adminCustomerService } from "@/services/adminCustomerService";
 import { recommendationApiService } from "@/services/recommendationApiService";
+import { AdminDashboardInsightCards } from "./AdminDashboardInsightCards";
 import { AdminDashboardSummaryCards } from "./AdminDashboardSummaryCards";
 import { AccountStatus, StaffRole, type KnowledgeResponse } from "@/types";
 
@@ -305,13 +311,14 @@ const loadRecentCustomers = async (): Promise<RecentAccount[]> => {
 const loadKnowledge = () => recommendationApiService.getKnowledge();
 
 /**
- * Admin dashboard. Account count cards come from `GET /api/v1/admin/dashboard/summary`
- * (pending on BE, see ADMIN_DASHBOARD_SUMMARY_API_SPEC.md); everything else uses existing endpoints.
+ * Admin dashboard. Account count cards come from `GET /api/v1/admin/dashboard/summary`; the customer, AI and
+ * recommendation blocks follow the 7/30/90-day filter, the rest is a snapshot.
  */
 export function AdminDashboard() {
   const knowledge = useSection(loadKnowledge);
   const recentStaff = useSection(loadRecentStaff);
   const recentCustomers = useSection(loadRecentCustomers);
+  const { days, setDays, range, previous } = useDashboardRange();
 
   return (
     <div className="flex flex-col gap-6">
@@ -324,6 +331,17 @@ export function AdminDashboard() {
         <h2 className="text-sm font-medium text-muted-foreground">Hệ thống gợi ý công thức</h2>
         <RecommendationStats section={knowledge} />
       </section> */}
+
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-medium text-muted-foreground">Khách hàng và AI theo kỳ</h2>
+          <RangeFilter value={days} onChange={setDays} />
+        </div>
+        <AdminDashboardInsightCards range={range} previous={previous} />
+        <CustomerCards range={range} />
+        <AiCards range={range} />
+        <RecommendationCards range={range} />
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <TopHobbiesCard section={knowledge} />

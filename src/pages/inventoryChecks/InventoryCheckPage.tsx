@@ -11,11 +11,22 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useStocktakeDetail } from "@/hooks/useStocktakeDetail";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { STOCKTAKE_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import { productApiService } from "@/services/productApiService";
 import { stocktakeService, type StocktakeAssignee } from "@/services/stocktakeService";
 import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus } from "@/types";
+
+const STATUS_TAB_VALUES = [
+  "ALL",
+  "DRAFT",
+  "ASSIGNED",
+  "PENDING_REVIEW",
+  "PENDING_DISPOSAL",
+  "COMPLETED",
+  "CANCELLED",
+] as const satisfies readonly (ApiStocktakeStatus | "ALL")[];
 
 /** Stocktakes. Manager creates, assigns and reviews them; Staff count the lots and create the disposal note. */
 export default function InventoryCheckPage() {
@@ -24,10 +35,10 @@ export default function InventoryCheckPage() {
   const [assignees, setAssignees] = useState<StocktakeAssignee[]>([]);
   const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
   const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [status, setStatus] = useState<ApiStocktakeStatus | "ALL">("ALL");
+  const [status, setStatus] = useUrlState<(typeof STATUS_TAB_VALUES)[number]>("status", "ALL", STATUS_TAB_VALUES);
   const [keyword, setKeyword] = useState("");
   const latestNotesRequest = useRef(0);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useUrlPage();
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +126,7 @@ export default function InventoryCheckPage() {
         }}
       >
         <TabsList className="h-auto flex-wrap">
-          {(["ALL", "DRAFT", "ASSIGNED", "PENDING_REVIEW", "PENDING_DISPOSAL", "COMPLETED", "CANCELLED"] as const).map((tab) => (
+          {STATUS_TAB_VALUES.map((tab) => (
             <TabsTrigger key={tab} value={tab}>
               {tab === "ALL" ? "Tất cả" : STOCKTAKE_STATUS_LABEL[tab]}
             </TabsTrigger>

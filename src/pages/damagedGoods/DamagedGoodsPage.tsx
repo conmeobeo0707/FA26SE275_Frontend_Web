@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useDisposalDetail } from "@/hooks/useDisposalDetail";
 import { useDisposalForm } from "@/hooks/useDisposalForm";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { STOCK_OUT_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import { productApiService } from "@/services/productApiService";
@@ -19,13 +20,15 @@ import { stockOutService } from "@/services/stockOutService";
 import type { ApiNoteStatus, ApiProduct, ApiStockOutNote } from "@/types";
 import { DamagedGoodsSummaryCards } from "./DamagedGoodsSummaryCards";
 
+const STATUS_TAB_VALUES = ["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const satisfies readonly (ApiNoteStatus | "ALL")[];
+
 /** Stock-out (disposal) notes. Staff create and complete them; Manager approves and sees the waste summary. */
 export default function DamagedGoodsPage() {
   const { user } = useAuth();
   const [notes, setNotes] = useState<ApiStockOutNote[]>([]);
   const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [status, setStatus] = useState<ApiNoteStatus | "ALL">("ALL");
-  const [page, setPage] = useState(0);
+  const [status, setStatus] = useUrlState<(typeof STATUS_TAB_VALUES)[number]>("status", "ALL", STATUS_TAB_VALUES);
+  const [page, setPage] = useUrlPage();
   const [keyword, setKeyword] = useState("");
   const latestNotesRequest = useRef(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -104,7 +107,7 @@ export default function DamagedGoodsPage() {
         }}
       >
         <TabsList className="h-auto flex-wrap">
-          {(["ALL", "PENDING", "COMPLETED", "CANCELLED"] as const).map((value) => (
+          {STATUS_TAB_VALUES.map((value) => (
             <TabsTrigger key={value} value={value}>
               {value === "ALL" ? "Tất cả" : STOCK_OUT_STATUS_LABEL[value]}
             </TabsTrigger>

@@ -1,0 +1,127 @@
+import { BarList } from "@/components/dashboard/BarList"
+import { DailyAreaChart } from "@/components/dashboard/DailyAreaChart"
+import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { Figure } from "@/components/dashboard/Figure"
+import { BarChartSkeleton, LinesSkeleton } from "@/components/ui/skeleton-patterns"
+import { useDashboardQuery } from "@/hooks/useDashboardQuery"
+import { formatRate } from "@/lib/dashboardRange"
+import { formatNumber } from "@/lib/format"
+import { roleDashboardService } from "@/services/roleDashboardService"
+import type { AiErrorGroup, AiReliability } from "@/types"
+
+const HEIGHT = 240
+
+type Feature = AiReliability["features"][number]
+
+const FEATURE_LABEL: Record<Feature["feature"], string> = {
+  RECIPE_VIDEO: "Trích công thức từ video",
+  INGREDIENT_IMAGE: "Nhận diện nguyên liệu từ ảnh",
+}
+
+const ERROR_LABEL: Record<AiErrorGroup, string> = {
+  CAPACITY: "Hết quota, quá tải",
+  SYSTEM: "Lỗi AI, hệ thống",
+  INPUT: "Video không phù hợp",
+  UNKNOWN: "Chưa rõ nguyên nhân",
+}
+
+/** The BE lists errors by code; one bar per group, with the codes under it for looking up logs. */
+function errorItems(errors: Feature["errors"]) {
+  const groups = new Map<AiErrorGroup, { count: number; codes: string[] }>()
+  for (const { group, code, count } of errors) {
+    const entry = groups.get(group) ?? { count: 0, codes: [] }
+    entry.count += count
+    if (code) entry.codes.push(`${code} (${formatNumber(count)})`)
+    groups.set(group, entry)
+  }
+  return [...groups]
+    .sort(([, a], [, b]) => b.count - a.count)
+    .map(([group, { count, codes }]) => ({
+      key: group,
+      label: ERROR_LABEL[group] ?? group,
+      value: count,
+      display: formatNumber(count),
+      hint: codes.join(", ") || undefined,
+    }))
+}
+
+function FeatureReliability({ feature }: { feature: Feature }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-4">
+      <h3 className="text-sm font-medium">{FEATURE_LABEL[feature.feature] ?? feature.feature}</h3>
+      <div className="grid grid-cols-2 gap-4">
+        <Figure
+          label="Thành công"
+          value={formatRate(feature.successRate)}
+          note={`${formatNumber(feature.succeeded)}/${formatNumber(feature.succeeded + feature.failed)} lượt`}
+        />
+        <Figure
+          label="Thời gian xử lý"
+          value={feature.medianSeconds === null ? "—" : `${formatNumber(feature.medianSeconds)} giây`}
+          note={feature.medianSeconds === null ? "Chưa có số đo" : "Trung vị"}
+        />
+      </div>
+      {feature.errors.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Không có lượt lỗi.</p>
+      ) : (
+        <BarList items={errorItems(feature.errors)} />
+      )}
+    </section>
+  )
+}
+
+export function AiCards({ range }: { range: { from: string; to: string } }) {
+  // Same keys as the insight cards, so each is only fetched once.
+  const usage = useDashboardQuery(["ai-usage", range], () => roleDashboardService.aiUsage(range))
+  const reliability = useDashboardQuery(["ai-reliability", range], () => roleDashboardService.aiReliability(range))
+
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <DashboardCard
+        title="Lượt dùng AI"
+        description="Không gồm lượt bị chặn vì hết điểm hoặc hết hạn mức ngày"
+        query={usage}
+        skeleton={<BarChartSkeleton height={HEIGHT} />}
+        isEmpty={(data) => data.points.every((point) => point.ingredientImage === 0 && point.recipeVideo === 0)}
+        emptyText="Chưa có lượt dùng AI nào trong khoảng này."
+      >
+        {(data) => (
+          <div className="flex flex-col gap-5">
+            <div className="grid grid-cols-3 gap-4">
+              <Figure label="Nhận diện ảnh" value={formatNumber(data.totals.ingredientImage)} note="lượt" />
+              <Figure label="Trích video" value={formatNumber(data.totals.recipeVideo)} note="lượt" />
+              <Figure label="Khách dùng AI" value={formatNumber(data.totals.aiCustomers)} note="khách" />
+            </div>
+            <DailyAreaChart
+              data={data.points}
+              dateKey="date"
+              series={[
+                { key: "ingredientImage", name: "Nhận diện ảnh", color: "var(--color-series-3)" },
+                { key: "recipeVideo", name: "Trích video", color: "var(--color-series-1)" },
+              ]}
+              stacked
+              height={HEIGHT}
+            />
+          </div>
+        )}
+      </DashboardCard>
+
+      <DashboardCard
+        title="Độ ổn định của AI"
+        description="Số lượt lỗi theo nguyên nhân. Hệ thống chưa lưu nguyên nhân lỗi nhận diện ảnh"
+        query={reliability}
+        skeleton={<LinesSkeleton lines={6} className="h-10 w-full" />}
+        isEmpty={(data) => data.features.every((feature) => feature.succeeded + feature.failed === 0)}
+        emptyText="Chưa có lượt dùng AI nào trong khoảng này."
+      >
+        {(data) => (
+          <div className="grid gap-8 xl:grid-cols-2 xl:gap-6">
+            {data.features.map((feature) => (
+              <FeatureReliability key={feature.feature} feature={feature} />
+            ))}
+          </div>
+        )}
+      </DashboardCard>
+    </div>
+  )
+}
