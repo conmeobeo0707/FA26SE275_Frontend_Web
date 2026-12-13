@@ -22,11 +22,10 @@ const registeredOf = (funnel: CustomerFunnel) => funnel.steps.find((step) => ste
 
 export function CustomerCards({ range }: { range: { from: string; to: string } }) {
   const funnel = useDashboardQuery(["customer-funnel", range], () => roleDashboardService.customerFunnel(range))
-  // Same key as the insight cards, so it is only fetched once.
   const activity = useDashboardQuery(["customer-activity", range], () => roleDashboardService.customerActivity(range))
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <DashboardCard
         title="Từ đăng ký đến mua lại"
         description="Khách đăng ký trong kỳ đã đi tới bước nào"

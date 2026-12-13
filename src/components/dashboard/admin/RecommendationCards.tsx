@@ -1,18 +1,20 @@
 import { useState } from "react"
-import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts"
 import { Link } from "react-router-dom"
 
-import {
-  GRID_PROPS,
-  LEGEND_PROPS,
-  TOOLTIP_PROPS,
-  X_AXIS_PROPS,
-  Y_AXIS_PROPS,
-} from "@/components/dashboard/chartProps"
+import { GRID_PROPS, LEGEND_PROPS, X_AXIS_PROPS, Y_AXIS_PROPS } from "@/components/dashboard/chartProps"
 import { DailyAreaChart } from "@/components/dashboard/DailyAreaChart"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { Figure } from "@/components/dashboard/Figure"
 import { Button } from "@/components/ui/button"
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BarChartSkeleton } from "@/components/ui/skeleton-patterns"
 import { ROUTES } from "@/config/routes"
@@ -23,6 +25,12 @@ import { roleDashboardService } from "@/services/roleDashboardService"
 import type { RecommendationPerformance } from "@/types"
 
 const HEIGHT = 240
+
+const MODEL_CONFIG = {
+  baseline: { label: "Baseline", color: "var(--color-series-2)" },
+  defaults: { label: "Trọng số mặc định", color: "var(--color-series-3)" },
+  trained: { label: "Sau huấn luyện", color: "var(--color-series-1)" },
+} satisfies ChartConfig
 
 type Share = RecommendationPerformance["views"]
 type Model = RecommendationPerformance["models"][number]
@@ -40,7 +48,8 @@ function ModelScores({ models }: { models: Model[] }) {
     { metric: `Hit@${model.evalK}`, ...scoresOf(model, "hitRate") },
     { metric: "MRR", ...scoresOf(model, "mrr") },
   ]
-  const bar = { maxBarSize: 24, radius: [4, 4, 0, 0] as [number, number, number, number], isAnimationActive: false }
+  // Bars are at least as wide as their label ("55,8%"), so neighbouring labels do not overlap (checked from 375px up).
+  const bar = { maxBarSize: 48, radius: [4, 4, 0, 0] as [number, number, number, number], isAnimationActive: false }
   const label = (
     <LabelList position="top" formatter={formatScore} fill="var(--color-foreground)" stroke="none" fontSize={11} />
   )
@@ -60,24 +69,24 @@ function ModelScores({ models }: { models: Model[] }) {
           ))}
         </SelectContent>
       </Select>
-      <ResponsiveContainer width="100%" height={HEIGHT}>
-        <BarChart data={data} margin={{ top: 20, right: 8, bottom: 0, left: 0 }} barGap={2}>
+      <ChartContainer config={MODEL_CONFIG} className="aspect-auto w-full" style={{ height: HEIGHT }}>
+        <BarChart data={data} margin={{ top: 20, right: 8, bottom: 0, left: 0 }} barGap={4} barCategoryGap="6%">
           <CartesianGrid {...GRID_PROPS} />
           <XAxis {...X_AXIS_PROPS} dataKey="metric" />
           <YAxis {...Y_AXIS_PROPS} allowDecimals width={48} tickFormatter={formatScore} />
-          <Tooltip {...TOOLTIP_PROPS} formatter={(value, name) => [formatScore(value), name]} />
-          <Legend {...LEGEND_PROPS} />
-          <Bar {...bar} dataKey="baseline" name="Baseline" fill="var(--color-series-2)">
+          <ChartTooltip content={<ChartTooltipContent valueFormatter={formatScore} />} />
+          <ChartLegend {...LEGEND_PROPS} content={<ChartLegendContent />} />
+          <Bar {...bar} dataKey="baseline" fill="var(--color-baseline)">
             {label}
           </Bar>
-          <Bar {...bar} dataKey="defaults" name="Trọng số mặc định" fill="var(--color-series-3)">
+          <Bar {...bar} dataKey="defaults" fill="var(--color-defaults)">
             {label}
           </Bar>
-          <Bar {...bar} dataKey="trained" name="Sau huấn luyện" fill="var(--color-series-1)">
+          <Bar {...bar} dataKey="trained" fill="var(--color-trained)">
             {label}
           </Bar>
         </BarChart>
-      </ResponsiveContainer>
+      </ChartContainer>
       <p className="text-xs text-muted-foreground">
         Huấn luyện {formatInstant(model.trainedAt)} · Kiểm tra trên {formatNumber(model.testCustomers)} khách
       </p>
@@ -95,7 +104,7 @@ export function RecommendationCards({ range }: { range: { from: string; to: stri
   )
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <DashboardCard
         title="Lượt xem công thức đến từ gợi ý"
         description="Tỷ trọng trên tổng lượt xem, không phải tỷ lệ bấm vào gợi ý"

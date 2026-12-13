@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Cpu, Library, RefreshCw, ShieldAlert, Sparkles, UserCog, Users } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { LinesSkeleton, ListItemCardSkeleton } from "@/components/ui/skeleton-patterns";
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns";
 import { IconCircle } from "@/components/common/IconCircle";
 import { AiCards } from "@/components/dashboard/admin/AiCards";
 import { CustomerCards } from "@/components/dashboard/admin/CustomerCards";
@@ -14,38 +12,12 @@ import { RecommendationCards } from "@/components/dashboard/admin/Recommendation
 import { RangeFilter } from "@/components/dashboard/RangeFilter";
 import { ROUTES } from "@/config/routes";
 import { useDashboardRange } from "@/hooks/useDashboardRange";
-import { formatNumber, formatRelativeTimeUtc } from "@/lib/format";
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
-import { adminAccountService } from "@/services/adminAccountService";
-import { adminCustomerService } from "@/services/adminCustomerService";
+import { formatNumber } from "@/lib/format";
 import { recommendationApiService } from "@/services/recommendationApiService";
-import { AdminDashboardInsightCards } from "./AdminDashboardInsightCards";
 import { AdminDashboardSummaryCards } from "./AdminDashboardSummaryCards";
-import { AccountStatus, StaffRole, type KnowledgeResponse } from "@/types";
+import type { KnowledgeResponse } from "@/types";
 
-const RECENT_LIMIT = 5;
 const TOP_HOBBIES = 5;
-
-const ROLE_LABELS: Record<StaffRole, string> = {
-  [StaffRole.Staff]: "Nhân viên",
-  [StaffRole.Manager]: "Quản lý",
-  [StaffRole.BakerStaff]: "Nhân viên làm bánh",
-};
-
-const STATUS_LABELS: Record<AccountStatus, { label: string; className: string }> = {
-  [AccountStatus.Active]: { label: "Hoạt động", className: STATUS_TONE_CLASS.success },
-  [AccountStatus.Blocked]: { label: "Bị khóa", className: STATUS_TONE_CLASS.danger },
-  [AccountStatus.Inactive]: { label: "Ngừng", className: STATUS_TONE_CLASS.warning },
-};
-
-interface RecentAccount {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-  subtitle: string;
-  status: AccountStatus;
-  createdAt: string;
-}
 
 /** Load one async section independently, so a failing endpoint only breaks its own card. */
 function useSection<T>(load: () => Promise<T>) {
@@ -72,11 +44,6 @@ function useSection<T>(load: () => Promise<T>) {
   return { data, isLoading, error, reload: run };
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-}
-
 function SectionError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 py-8 text-center">
@@ -86,70 +53,6 @@ function SectionError({ onRetry }: { onRetry: () => void }) {
         Thử lại
       </Button>
     </div>
-  );
-}
-
-function RecentAccountsCard({
-  title,
-  description,
-  icon,
-  viewAllTo,
-  section,
-}: {
-  title: string;
-  description: string;
-  icon: ComponentType<{ className?: string }>;
-  viewAllTo: string;
-  section: ReturnType<typeof useSection<RecentAccount[]>>;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
-        <div className="flex items-start gap-3">
-          <IconCircle icon={icon} size="sm" tone="primary" />
-          <div>
-            <CardTitle className="text-base">{title}</CardTitle>
-            <CardDescription>{description}</CardDescription>
-          </div>
-        </div>
-        <Button variant="ghost" size="sm" asChild>
-          <Link to={viewAllTo}>
-            Xem tất cả
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {section.isLoading ? (
-          <ListItemCardSkeleton items={RECENT_LIMIT} />
-        ) : section.error ? (
-          <SectionError onRetry={() => void section.reload()} />
-        ) : !section.data || section.data.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Chưa có tài khoản nào.</p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {section.data.map((account) => (
-              <li key={account.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <Avatar className="size-9">
-                  {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name} />}
-                  <AvatarFallback className="text-xs">{initials(account.name)}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{account.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{account.subtitle}</p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Badge className={STATUS_LABELS[account.status]?.className ?? STATUS_TONE_CLASS.neutral}>
-                    {STATUS_LABELS[account.status]?.label ?? account.status}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">{formatRelativeTimeUtc(account.createdAt)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
   );
 }
 
@@ -283,31 +186,6 @@ function QuickLinksCard() {
   );
 }
 
-// Both list endpoints already default to newest first (accounts: createdAt desc, customers: user.createdAt desc).
-const loadRecentStaff = async (): Promise<RecentAccount[]> => {
-  const page = await adminAccountService.list({ page: 0, size: RECENT_LIMIT });
-  return page.content.map((a) => ({
-    id: a.id,
-    name: a.fullName,
-    avatarUrl: a.avatarUrl,
-    subtitle: `${ROLE_LABELS[a.role] ?? a.role} · ${a.email}`,
-    status: a.status,
-    createdAt: a.createdAt,
-  }));
-};
-
-const loadRecentCustomers = async (): Promise<RecentAccount[]> => {
-  const page = await adminCustomerService.list({ page: 0, size: RECENT_LIMIT });
-  return page.content.map((c) => ({
-    id: c.customerId,
-    name: c.fullName,
-    avatarUrl: c.avatarUrl,
-    subtitle: c.email,
-    status: c.status,
-    createdAt: c.createdAt,
-  }));
-};
-
 const loadKnowledge = () => recommendationApiService.getKnowledge();
 
 /**
@@ -316,9 +194,7 @@ const loadKnowledge = () => recommendationApiService.getKnowledge();
  */
 export function AdminDashboard() {
   const knowledge = useSection(loadKnowledge);
-  const recentStaff = useSection(loadRecentStaff);
-  const recentCustomers = useSection(loadRecentCustomers);
-  const { days, setDays, range, previous } = useDashboardRange();
+  const { days, setDays, range } = useDashboardRange();
 
   return (
     <div className="flex flex-col gap-6">
@@ -337,7 +213,6 @@ export function AdminDashboard() {
           <h2 className="text-sm font-medium text-muted-foreground">Khách hàng và AI theo kỳ</h2>
           <RangeFilter value={days} onChange={setDays} />
         </div>
-        <AdminDashboardInsightCards range={range} previous={previous} />
         <CustomerCards range={range} />
         <AiCards range={range} />
         <RecommendationCards range={range} />
@@ -346,23 +221,6 @@ export function AdminDashboard() {
       <div className="grid gap-6 lg:grid-cols-3">
         <TopHobbiesCard section={knowledge} />
         <QuickLinksCard />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <RecentAccountsCard
-          title="Nhân sự mới nhất"
-          description="Tài khoản quản lý và nhân viên vừa tạo"
-          icon={UserCog}
-          viewAllTo={ROUTES.ADMIN.staff}
-          section={recentStaff}
-        />
-        <RecentAccountsCard
-          title="Khách hàng mới nhất"
-          description="Khách vừa đăng ký trên ứng dụng"
-          icon={Users}
-          viewAllTo={ROUTES.ADMIN.customers}
-          section={recentCustomers}
-        />
       </div>
     </div>
   );

@@ -1,6 +1,14 @@
-import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
-import { GRID_PROPS, LEGEND_PROPS, TOOLTIP_PROPS, X_AXIS_PROPS, Y_AXIS_PROPS } from "@/components/dashboard/chartProps"
+import { GRID_PROPS, LEGEND_PROPS, X_AXIS_PROPS, Y_AXIS_PROPS } from "@/components/dashboard/chartProps"
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import { formatDate, formatNumber } from "@/lib/format"
 
 interface DailyAreaChartProps<T extends object> {
@@ -25,39 +33,42 @@ export function DailyAreaChart<T extends object>({
   formatValue = formatNumber,
   formatTick = formatValue,
 }: DailyAreaChartProps<T>) {
+  const config: ChartConfig = Object.fromEntries(
+    series.map((item) => [item.key, { label: item.name, color: item.color }]),
+  )
+
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
       <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid {...GRID_PROPS} />
         <XAxis
           {...X_AXIS_PROPS}
-          dataKey={(point: T) => String(point[dateKey])}
+          dataKey={dateKey as string}
           tickFormatter={(day: string) => formatDate(day).slice(0, 5)}
           minTickGap={24}
         />
         <YAxis {...Y_AXIS_PROPS} width={52} tickFormatter={formatTick} />
-        <Tooltip
-          {...TOOLTIP_PROPS}
-          labelFormatter={(label) => formatDate(String(label))}
-          formatter={(value, name) => [formatValue(Number(value)), name]}
+        <ChartTooltip
+          content={
+            <ChartTooltipContent labelFormatter={(label) => formatDate(String(label))} valueFormatter={formatValue} />
+          }
         />
-        {series.length > 1 && <Legend {...LEGEND_PROPS} />}
+        {series.length > 1 && <ChartLegend {...LEGEND_PROPS} content={<ChartLegendContent />} />}
         {series.map((item) => (
           <Area
             key={item.key}
-            dataKey={(point: T) => Number(point[item.key])}
-            name={item.name}
+            dataKey={item.key as string}
             stackId={stacked ? "total" : undefined}
             type="linear"
-            stroke={item.color}
+            stroke={`var(--color-${item.key})`}
             strokeWidth={2}
-            fill={item.color}
+            fill={`var(--color-${item.key})`}
             fillOpacity={0.12}
             activeDot={{ r: 4, stroke: "var(--color-card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
         ))}
       </AreaChart>
-    </ResponsiveContainer>
+    </ChartContainer>
   )
 }

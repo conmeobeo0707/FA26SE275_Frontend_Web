@@ -45,38 +45,40 @@ function errorItems(errors: Feature["errors"]) {
     }))
 }
 
+/** Numbers on the left, error causes on the right; stacked when the card itself is narrow. */
 function FeatureReliability({ feature }: { feature: Feature }) {
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4 py-5 first:pt-0 last:pb-0">
       <h3 className="text-sm font-medium">{FEATURE_LABEL[feature.feature] ?? feature.feature}</h3>
-      <div className="grid grid-cols-2 gap-4">
-        <Figure
-          label="Thành công"
-          value={formatRate(feature.successRate)}
-          note={`${formatNumber(feature.succeeded)}/${formatNumber(feature.succeeded + feature.failed)} lượt`}
-        />
-        <Figure
-          label="Thời gian xử lý"
-          value={feature.medianSeconds === null ? "—" : `${formatNumber(feature.medianSeconds)} giây`}
-          note={feature.medianSeconds === null ? "Chưa có số đo" : "Trung vị"}
-        />
+      <div className="grid gap-x-6 gap-y-4 @md:grid-cols-2">
+        <div className="grid grid-cols-2 gap-4">
+          <Figure
+            label="Thành công"
+            value={formatRate(feature.successRate)}
+            note={`${formatNumber(feature.succeeded)}/${formatNumber(feature.succeeded + feature.failed)} lượt`}
+          />
+          <Figure
+            label="Thời gian xử lý"
+            value={feature.medianSeconds === null ? "—" : `${formatNumber(feature.medianSeconds)} giây`}
+            note={feature.medianSeconds === null ? "Chưa có số đo" : "Trung vị"}
+          />
+        </div>
+        {feature.errors.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Không có lượt lỗi.</p>
+        ) : (
+          <BarList items={errorItems(feature.errors)} />
+        )}
       </div>
-      {feature.errors.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Không có lượt lỗi.</p>
-      ) : (
-        <BarList items={errorItems(feature.errors)} />
-      )}
     </section>
   )
 }
 
 export function AiCards({ range }: { range: { from: string; to: string } }) {
-  // Same keys as the insight cards, so each is only fetched once.
   const usage = useDashboardQuery(["ai-usage", range], () => roleDashboardService.aiUsage(range))
   const reliability = useDashboardQuery(["ai-reliability", range], () => roleDashboardService.aiReliability(range))
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <DashboardCard
         title="Lượt dùng AI"
         description="Không gồm lượt bị chặn vì hết điểm hoặc hết hạn mức ngày"
@@ -115,7 +117,7 @@ export function AiCards({ range }: { range: { from: string; to: string } }) {
         emptyText="Chưa có lượt dùng AI nào trong khoảng này."
       >
         {(data) => (
-          <div className="grid gap-8 xl:grid-cols-2 xl:gap-6">
+          <div className="@container flex flex-col divide-y">
             {data.features.map((feature) => (
               <FeatureReliability key={feature.feature} feature={feature} />
             ))}
