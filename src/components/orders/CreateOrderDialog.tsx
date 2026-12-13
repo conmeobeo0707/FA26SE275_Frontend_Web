@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -15,17 +16,19 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
-import { formatVND } from "@/lib/format"
+import { formatNumber, formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
+import { requestQuoteService } from "@/services/requestQuoteService"
 import { shippingService } from "@/services/shippingService"
 import { staffCustomerAddressService } from "@/services/staffCustomerAddressService"
 import { staffCustomerService } from "@/services/staffCustomerService"
-import { staffOrderService } from "@/services/staffOrderService"
+import { readChangedQuotePrice, staffOrderService } from "@/services/staffOrderService"
 import type {
   ApiCustomerAddress,
   ApiOrder,
   ApiOrderPaymentMethod,
   ApiProduct,
+  ApiRequestQuoteCheckoutPrice,
   ApiRequestQuoteItem,
   ApiShippingRate,
   ProductUnit,
@@ -104,9 +107,28 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
   const [isLoadingRates, setIsLoadingRates] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmedPrice, setConfirmedPrice] = useState<ApiRequestQuoteCheckoutPrice | null>(null)
+  const [changedPrice, setChangedPrice] = useState<ApiRequestQuoteCheckoutPrice | null>(null)
+  const quoteId = initialQuote?.requestQuoteId
+  const priceQuery = useQuery({
+    queryKey: ["quote-order-pricing", quoteId, paymentMethod],
+    queryFn: () => requestQuoteService.orderPricing(quoteId!, paymentMethod),
+    enabled: open && Boolean(quoteId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  })
+  const checkoutPrice = confirmedPrice ?? priceQuery.data
+  const pricingPreview = checkoutPrice?.pricingPreview
+  const visiblePricing = changedPrice?.pricingPreview ?? pricingPreview
+  const quoteLinePrices = new Map(visiblePricing?.items.map((line) => [line.productUnitId, line]))
+  const quotePriceBlocked = Boolean(quoteId) && (
+    visiblePricing?.productsTotal == null || Boolean(changedPrice) ||
+    (!confirmedPrice && (priceQuery.isFetching || priceQuery.isError))
+  )
 
   useEffect(() => {
-    if (!open) return
+    if (!open || quoteId) return
     let cancelled = false
     setProducts([])
     productApiService
@@ -118,7 +140,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
         if (!cancelled) setError("Không tải được danh sách sản phẩm.")
       })
     return () => { cancelled = true }
-  }, [open])
+  }, [open, quoteId])
 
   useEffect(() => {
     if (!open || !initialQuote) return
@@ -145,6 +167,8 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     setLines([newLine()])
     setPaymentMethod("COD")
     setDiscount("")
+    setConfirmedPrice(null)
+    setChangedPrice(null)
     setVoucherCode("")
     setNote("")
     setRates([])
@@ -161,6 +185,22 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
   function invalidateRates() {
     setRates([])
     setRateId("")
+  }
+
+  function updatePaymentMethod(method: ApiOrderPaymentMethod) {
+    setPaymentMethod(method)
+    setConfirmedPrice(null)
+    setChangedPrice(null)
+    setError(null)
+    invalidateRates()
+  }
+
+  function handlePriceChange(error: unknown): boolean {
+    const current = readChangedQuotePrice(error)
+    if (!current) return false
+    setChangedPrice(current)
+    invalidateRates()
+    return true
   }
 
   async function searchCustomers() {
@@ -275,20 +315,27 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       setError(itemsError)
       return
     }
+    if (quotePriceBlocked) return
     setError(null)
     setIsLoadingRates(true)
     try {
-      const result = await shippingService.rates({
+      const destination = {
         paymentMethod,
         provinceCode: address.provinceCode,
         districtCode: address.districtCode,
         wardCode: address.wardCode,
-        items: parsedItems.map(({ productUnitId, quantity }) => ({ productUnitId, quantity })),
-      })
+      }
+      const result = quoteId && checkoutPrice
+        ? await staffOrderService.quoteShippingRates({ ...destination, requestQuoteId: quoteId, priceToken: checkoutPrice.priceToken })
+        : await shippingService.rates({
+          ...destination,
+          items: parsedItems.map(({ productUnitId, quantity }) => ({ productUnitId, quantity })),
+        })
       setRates(result)
       setRateId(result[0]?.id ?? "")
       if (result.length === 0) setError("Không có đơn vị vận chuyển nào cho địa chỉ này.")
     } catch (e) {
+      if (handlePriceChange(e)) return
       // BE `resolveLines` rejects inactive / not-for-sale units before quoting shipping.
       setError(
         getApiErrorCode(e) === "PRODUCT_NOT_AVAILABLE"
@@ -310,13 +357,14 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lines, products],
   )
-  const discountNumber = discount.trim() === "" ? 0 : Number(discount)
+  const discountNumber = isFromQuote || discount.trim() === "" ? 0 : Number(discount)
   const rate = rates.find((r) => r.id === rateId)
 
   async function handleSubmit() {
     if (!selectedCustomer) return setError("Hãy tìm và chọn khách hàng.")
     if (!address) return setError("Hãy chọn địa chỉ giao hàng.")
-    const itemsError = validateItems()
+    if (quotePriceBlocked) return
+    const itemsError = validateItems({ checkStock: !isFromQuote })
     if (itemsError) return setError(itemsError)
     if (!Number.isFinite(discountNumber) || discountNumber < 0 || discountNumber > 100) {
       return setError("Phần trăm giảm giá phải từ 0 đến 100.")
@@ -332,6 +380,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
         customerId: selectedCustomer.customerId,
         discountPercent: discountNumber || undefined,
         requestQuoteId: initialQuote?.requestQuoteId,
+        priceToken: quoteId ? checkoutPrice?.priceToken : undefined,
         order: {
           paymentMethod,
           note: note.trim() || undefined,
@@ -350,6 +399,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
       onCreated(created)
       handleOpenChange(false)
     } catch (e) {
+      if (handlePriceChange(e)) return
       if (getApiErrorCode(e) === "PRODUCT_NOT_AVAILABLE") {
         setError(
           isFromQuote
@@ -370,11 +420,13 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (next || (!isSaving && !isLoadingRates)) handleOpenChange(next)
+    }}>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Tạo đơn hộ khách</DialogTitle>
-          <DialogDescription>Dùng cho khách đặt sỉ / qua điện thoại. Có thể áp dụng giảm giá thủ công.</DialogDescription>
+          <DialogDescription>{isFromQuote ? "Kiểm tra giá đặt sỉ và chọn phương thức thanh toán." : "Tạo đơn cho khách mua qua điện thoại."}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
@@ -431,6 +483,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             {addresses && addresses.length > 0 && (
               <Select
                 value={addressId}
+                disabled={isSaving || isLoadingRates}
                 onValueChange={(v) => {
                   setAddressId(v)
                   invalidateRates()
@@ -463,35 +516,54 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             </div>
             {isFromQuote && initialQuote && (
               <>
-                <p className="text-xs text-muted-foreground">
-                  Sản phẩm lấy đúng theo yêu cầu đặt sỉ của khách, không thể chỉnh sửa.
-                </p>
+                {priceQuery.isFetching && !confirmedPrice && <p className="text-sm text-muted-foreground">Đang tính giá đặt sỉ…</p>}
+                {priceQuery.isError && !confirmedPrice && (
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+                    <p>{getApiErrorMessage(priceQuery.error, "Không tải được giá đặt sỉ.")}</p>
+                    <Button type="button" size="sm" variant="outline" onClick={() => void priceQuery.refetch()}>Thử lại</Button>
+                  </div>
+                )}
+                {changedPrice && (
+                  <div role="alert" className="grid gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+                    <p className="font-medium">Giá đặt sỉ đã thay đổi</p>
+                    <p>Tiền hàng trước đó {pricingPreview?.productsTotal == null ? "—" : formatVND(pricingPreview.productsTotal)}</p>
+                    <p>Tiền hàng mới {changedPrice.pricingPreview.productsTotal == null ? "—" : formatVND(changedPrice.pricingPreview.productsTotal)}</p>
+                    <Button type="button" size="sm" className="justify-self-start" onClick={() => {
+                      setConfirmedPrice(changedPrice)
+                      setChangedPrice(null)
+                    }}>Xác nhận giá mới</Button>
+                  </div>
+                )}
                 <ul className="divide-y rounded-md border text-sm">
                   {initialQuote.items.map((item) => {
-                    const unit = saleUnits(item.productId ?? "").find((u) => u.unitId === item.productUnitId)
-                    const notSellable = products.length > 0 && !unit
-                    const shortage =
-                      unit?.availableQuantity !== undefined && item.quantity > unit.availableQuantity
+                    const price = quoteLinePrices.get(item.productUnitId)
+                    const regular = item.quantity - (price?.expiryDiscountQuantity ?? 0)
                     return (
                       <li key={item.productUnitId} className="flex items-start justify-between gap-4 p-3">
                         <div className="min-w-0">
                           <p className="truncate font-medium">{item.productName ?? "Sản phẩm không còn tồn tại"}</p>
                           <p className="text-xs text-muted-foreground">
                             {[item.sku, item.unitName].filter(Boolean).join(" · ") || "—"}
-                            {unit && ` · ${formatVND(unit.sellingPrice)}`}
                           </p>
-                          {notSellable && <p className="text-xs text-destructive">Đơn vị này không còn bán.</p>}
-                          {shortage && (
-                            <p className="text-xs text-destructive">
-                              Chỉ còn {unit.availableQuantity} {unit.unitName} trong kho.
+                          {price?.wholesaleDiscountPercent != null && (
+                            <p className="text-xs text-muted-foreground">
+                              Bậc sỉ {formatNumber(price.wholesaleDiscountPercent)}%
                             </p>
                           )}
+                          {price && regular > 0 && (
+                            <p className="text-xs text-muted-foreground">{regular} × {formatVND(price.unitPrice)}</p>
+                          )}
+                          {price && price.expiryDiscountQuantity > 0 && price.expiryDiscountUnitPrice != null && (
+                            <p className="text-xs text-warning">
+                              {price.expiryDiscountQuantity} × {formatVND(price.expiryDiscountUnitPrice)} · Cận hạn
+                            </p>
+                          )}
+                          {visiblePricing && !price && <p className="text-xs text-destructive">Chưa thể tính giá cho đơn vị này.</p>}
+                          {price?.insufficientStock && <p className="text-xs text-destructive">Tồn kho chưa đủ cho yêu cầu này.</p>}
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="font-medium">× {item.quantity}</p>
-                          {unit && (
-                            <p className="text-xs text-muted-foreground">{formatVND(unit.sellingPrice * item.quantity)}</p>
-                          )}
+                          {price && <p className="text-xs text-muted-foreground">{formatVND(price.lineTotal)}</p>}
                         </div>
                       </li>
                     )
@@ -565,10 +637,8 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
               <Label htmlFor="order-payment-method">Phương thức thanh toán</Label>
               <Select
                 value={paymentMethod}
-                onValueChange={(v) => {
-                  setPaymentMethod(v as ApiOrderPaymentMethod)
-                  invalidateRates()
-                }}
+                disabled={isSaving || isLoadingRates}
+                onValueChange={(v) => updatePaymentMethod(v as ApiOrderPaymentMethod)}
               >
                 <SelectTrigger id="order-payment-method" className="w-full">
                   <SelectValue />
@@ -579,7 +649,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-2">
+            {!isFromQuote && <div className="flex flex-col gap-2">
               <Label htmlFor="co-discount">Giảm giá (%)</Label>
               <Input
                 id="co-discount"
@@ -590,7 +660,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 value={discount}
                 onChange={(e) => setDiscount(e.target.value)}
               />
-            </div>
+            </div>}
             <div className="flex flex-col gap-2">
               <Label htmlFor="co-voucher">Mã voucher</Label>
               <Input
@@ -607,7 +677,8 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="order-shipping">Vận chuyển</Label>
-              <Button type="button" variant="outline" size="sm" disabled={isLoadingRates} onClick={loadRates}>
+              <Button type="button" variant="outline" size="sm"
+                disabled={isLoadingRates || isSaving || quotePriceBlocked} onClick={loadRates}>
                 Lấy phí vận chuyển
               </Button>
             </div>
@@ -619,7 +690,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
                 <SelectContent>
                   {rates.map((r) => (
                     <SelectItem key={r.id} value={r.id}>
-                      {r.carrierName} · {r.service} · {formatVND(r.totalFee)} · {r.expected}
+                      {r.carrierName} · {r.service} · {formatVND(r.totalFee + (r.codFee ?? 0))} · {r.expected}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -634,9 +705,15 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
 
           <div className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tạm tính</span>
-              <span>{formatVND(subtotal)}</span>
+              <span className="text-muted-foreground">{isFromQuote ? "Tiền hàng đã giảm" : "Tạm tính"}</span>
+              <span>{isFromQuote ? (visiblePricing?.productsTotal == null ? "—" : formatVND(visiblePricing.productsTotal)) : formatVND(subtotal)}</span>
             </div>
+            {isFromQuote && visiblePricing?.discountAmount != null && visiblePricing.discountAmount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Đã giảm trên giá sản phẩm</span>
+                <span>−{formatVND(visiblePricing.discountAmount)}</span>
+              </div>
+            )}
             {discountNumber > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Giảm giá</span>
@@ -653,17 +730,23 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">Phí vận chuyển</span>
-              <span>{rate ? formatVND(rate.totalFee) : "—"}</span>
+              <span>{rate ? formatVND(rate.totalFee + (rate.codFee ?? 0)) : "—"}</span>
             </div>
+            {isFromQuote && rate && visiblePricing?.productsTotal != null && (
+              <div className="flex justify-between border-t pt-2 font-semibold">
+                <span>{voucherCode ? "Tổng trước voucher" : "Tổng dự kiến"}</span>
+                <span>{formatVND(visiblePricing.productsTotal + rate.totalFee + (rate.codFee ?? 0))}</span>
+              </div>
+            )}
             <p className="pt-1 text-xs text-muted-foreground">Tổng chính xác do hệ thống tính khi tạo đơn.</p>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isSaving}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isSaving || isLoadingRates}>
             Đóng
           </Button>
-          <Button onClick={handleSubmit} disabled={isSaving}>
+          <Button onClick={handleSubmit} disabled={isSaving || isLoadingRates || quotePriceBlocked}>
             Tạo đơn
           </Button>
         </DialogFooter>

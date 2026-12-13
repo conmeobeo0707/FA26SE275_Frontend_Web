@@ -429,6 +429,12 @@ export function OrdersView() {
                           <p className="text-xs text-muted-foreground">
                             {item.sku}{regular > 0 && ` · ${regular} ${item.unitName} × ${formatVND(item.unitPrice)}`}
                           </p>
+                          {item.wholesaleDiscountPercent != null && (
+                            <p className="text-xs text-muted-foreground">
+                              Bậc sỉ {item.wholesaleDiscountPercent}%
+                              {regular > 0 && item.appliedDiscountPercent != null && ` · Áp dụng giảm ${item.appliedDiscountPercent}%`}
+                            </p>
+                          )}
                           {discounted > 0 && item.expiryDiscountUnitPrice != null && (
                             <p className="text-xs text-warning">
                               {discounted} {item.unitName} × {formatVND(item.expiryDiscountUnitPrice)} · Giảm giá cận hạn

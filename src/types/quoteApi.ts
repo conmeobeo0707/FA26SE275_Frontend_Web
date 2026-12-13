@@ -1,4 +1,5 @@
 import type { ApiActorSummary } from "./common";
+import type { ApiOrderItem } from "./orderApi";
 
 export const ApiRequestQuoteStatus = {
   Pending: "PENDING",
@@ -34,6 +35,45 @@ export interface ApiRequestQuoteItem {
   quantity: number;
 }
 
+export interface ApiRequestQuoteLinePrice {
+  productUnitId: string;
+  quantity: number;
+  requestedBaseQuantity: number;
+  baseUnitName: string | null;
+  wholesaleMinBaseQuantity: number | null;
+  wholesaleDiscountPercent: number | null;
+  originalUnitPrice: number;
+  unitPrice: number;
+  appliedDiscountPercent: number;
+  expiryDiscountQuantity: number;
+  expiryDiscountUnitPrice: number | null;
+  expiryDiscountUntil?: string | null;
+  discountAmount: number;
+  lineTotal: number;
+  insufficientStock: boolean;
+}
+
+export interface ApiRequestQuotePricingPreview {
+  items: ApiRequestQuoteLinePrice[];
+  subtotalBeforeDiscount: number | null;
+  discountAmount: number | null;
+  productsTotal: number | null;
+}
+
+export interface ApiRequestQuoteCheckoutPrice {
+  priceToken: string;
+  pricingPreview: ApiRequestQuotePricingPreview;
+}
+
+export interface ApiRequestQuoteOrderPricing {
+  items: ApiOrderItem[];
+  productsTotal: number;
+  shippingFee: number;
+  orderDiscountAmount: number;
+  voucherDiscountAmount: number;
+  total: number;
+}
+
 export interface ApiRequestQuote {
   id: string;
   customerId: string;
@@ -54,6 +94,8 @@ export interface ApiRequestQuote {
    */
   orderId?: string | null;
   orderCode?: string | null;
+  pricingPreview?: ApiRequestQuotePricingPreview | null;
+  orderPricing?: ApiRequestQuoteOrderPricing | null;
 }
 
 /** `PATCH /api/v1/staff/request-quotes/{id}/ordered` — body is optional; `resultNote` max 500 chars. */

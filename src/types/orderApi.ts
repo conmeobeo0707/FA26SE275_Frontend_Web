@@ -68,6 +68,10 @@ export interface ApiOrderItem {
   lineTotal: number;
   expiryDiscountQuantity?: number | null;
   expiryDiscountUnitPrice?: number | null;
+  wholesaleMinBaseQuantity?: number | null;
+  wholesaleDiscountPercent?: number | null;
+  appliedDiscountPercent?: number | null;
+  originalUnitPrice?: number | null;
 }
 
 export interface ApiOrder {
@@ -157,6 +161,7 @@ export interface StaffCreateOrderRequest {
    * caller must be its handler or a manager; on success BE moves it to ORDERED and links the order.
    */
   requestQuoteId?: string;
+  priceToken?: string;
 }
 
 export interface UpdateOrderStatusRequest {

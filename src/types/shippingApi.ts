@@ -25,6 +25,11 @@ export interface ShippingRatesRequest {
   items: OrderItemRequest[];
 }
 
+export interface QuoteShippingRatesRequest extends Omit<ShippingRatesRequest, "items"> {
+  requestQuoteId: string;
+  priceToken: string;
+}
+
 export interface ApiShippingRate {
   id: string;
   carrierName: string;
