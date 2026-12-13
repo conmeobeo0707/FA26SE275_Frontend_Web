@@ -1,11 +1,15 @@
 import type { ApiRecipe, ApiRecipeDifficulty, ApiRecipeSummary, Recipe, RecipeDifficulty } from "@/types";
 
-export const RECIPE_PLACEHOLDER_IMAGE = "https://placehold.co/800x450/f5e6d3/8b4513?text=Recipe";
-
 const DIFFICULTY_MAP: Record<ApiRecipeDifficulty, RecipeDifficulty> = {
   EASY: "easy",
   MEDIUM: "medium",
   HARD: "hard",
+};
+
+export const RECIPE_DIFFICULTY_LABEL: Record<RecipeDifficulty, string> = {
+  easy: "Dễ",
+  medium: "Trung bình",
+  hard: "Khó",
 };
 
 export function apiDifficultyToUi(difficulty?: ApiRecipeDifficulty): RecipeDifficulty {
@@ -15,16 +19,16 @@ export function apiDifficultyToUi(difficulty?: ApiRecipeDifficulty): RecipeDiffi
 /**
  * Adapts the real `ApiRecipe` DTO onto the mock-era `Recipe` shape that
  * `RecipeCard` renders, so the existing card component doesn't need to
- * change. Fields the backend doesn't expose on this DTO (author display
- * name, aggregate rating/review count, category display name) fall back to
- * honest defaults rather than fabricated values — see inline notes.
+ * change. Fields the backend doesn't expose on this DTO (category display
+ * name) fall back to honest defaults rather than fabricated values — see
+ * inline notes.
  */
 export function mapApiRecipeToCard(recipe: ApiRecipe | ApiRecipeSummary, categoryName?: string): Recipe {
   return {
     id: recipe.id,
     title: recipe.title,
     description: recipe.description ?? "",
-    imageUrl: recipe.imageUrls?.[0] ?? RECIPE_PLACEHOLDER_IMAGE,
+    imageUrl: recipe.imageUrls?.[0] ?? "",
     authorId: recipe.userId,
     // Backend only returns the author's userId here, not a display name —
     // resolving that would need a separate user lookup per recipe.
@@ -55,10 +59,9 @@ export function mapApiRecipeToCard(recipe: ApiRecipe | ApiRecipeSummary, categor
               imageUrl: step.imageUrls?.[0],
             }))
         : [],
-    // No aggregate rating on this DTO — recipeRatingService has the raw
-    // per-user scores if a page needs a real average (see RecipeDetails.tsx).
-    rating: 0,
-    reviewCount: 0,
+    rating: Number(recipe.averageRating ?? 0),
+    reviewCount: recipe.ratingCount ?? 0,
+    vegetarianStatus: recipe.vegetarianStatus,
     videoStatus: recipe.videoUrl ? "ready" : "not_generated",
     videoUrl: recipe.videoUrl,
     createdAt: recipe.createdAt,

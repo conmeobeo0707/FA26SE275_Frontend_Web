@@ -57,7 +57,7 @@ export default function Recipes() {
   }, [query, page], SEARCH_DEBOUNCE_MS);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
       <PageHeader
         title="Công thức"
         description="Khám phá công thức, hoặc tìm theo tên hay danh mục để biết bạn có thể làm món gì ngay bây giờ."

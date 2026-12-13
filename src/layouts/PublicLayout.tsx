@@ -1,5 +1,5 @@
-import { Suspense } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Suspense, useEffect } from "react";
+import { Link, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { RouteErrorBoundary } from "@/components/common/ErrorBoundary";
 import { PageLoading } from "@/components/common/PageLoading";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,15 @@ import { ROUTES, dashboardPathForRole } from "@/config/routes";
 
 export function PublicLayout() {
   const { isAuthenticated, user } = useAuth();
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // The router keeps the scroll position, so a card clicked halfway down the landing page would open its
+  // recipe halfway down too. Back/Forward (POP) keeps the position the browser restores.
+  useEffect(() => {
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
