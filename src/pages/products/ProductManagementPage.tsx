@@ -7,7 +7,7 @@ import { LayoutGrid, List, Package, Search } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
-import { formatDateTime, formatVND } from "@/lib/format"
+import { formatDate, formatDateTime, formatNumber, formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
@@ -56,6 +56,9 @@ interface Product {
   price: number
   stockQty: number
   saleableQuantity?: number
+  expiryDiscountQuantity: number
+  expiryDiscountUnitPrice?: number | null
+  nearestSaleableExpiryDate?: string | null
   unit: ProductUnit
   status: ApiProductStatus
   image: string
@@ -74,6 +77,9 @@ function toProduct(apiProduct: ApiProduct, categoryNames: Map<string, string>): 
     price: baseUnit?.sellingPrice ?? 0,
     stockQty: apiProduct.stockQuantity,
     saleableQuantity: apiProduct.status === ApiProductStatus.Active ? apiProduct.saleableQuantity : 0,
+    expiryDiscountQuantity: baseUnit?.expiryDiscountQuantity ?? 0,
+    expiryDiscountUnitPrice: baseUnit?.expiryDiscountUnitPrice,
+    nearestSaleableExpiryDate: apiProduct.nearestSaleableExpiryDate,
     unit: (baseUnit?.unitName ?? "cái") as ProductUnit,
     status: apiProduct.status,
     image: apiProduct.imgUrl || PLACEHOLDER_IMG,
@@ -85,6 +91,20 @@ function stockClass(qty: number) {
   if (qty === 0) return "text-destructive"
   if (qty < 10) return "text-warning"
   return "text-success"
+}
+
+function ProductExpiryDiscount({ product }: { product: Product }) {
+  if (product.expiryDiscountQuantity <= 0 || product.expiryDiscountUnitPrice == null) return null
+  return (
+    <div className="text-xs">
+      <p className="font-medium text-warning">
+        Còn {formatNumber(product.expiryDiscountQuantity)} {product.unit} giảm giá · {formatVND(product.expiryDiscountUnitPrice)}/{product.unit}
+      </p>
+      {product.nearestSaleableExpiryDate && (
+        <p className="text-muted-foreground">Hạn gần nhất {formatDate(product.nearestSaleableExpiryDate)}</p>
+      )}
+    </div>
+  )
 }
 
 type StatusFilter = Product["status"] | "all"
@@ -242,6 +262,7 @@ export default function ProductManagementPage() {
                 </div>
                 <div>
                   <p className="text-lg font-bold">{formatVND(product.price)}</p>
+                  <ProductExpiryDiscount product={product} />
                 </div>
                 <p className={`text-sm font-medium ${stockClass(product.stockQty)}`}>
                   Tồn kho: {product.stockQty} {product.unit}
@@ -294,7 +315,10 @@ export default function ProductManagementPage() {
                     <TableCell>
                       <Badge variant="outline">{product.category.name}</Badge>
                     </TableCell>
-                    <TableCell>{formatVND(product.price)}</TableCell>
+                    <TableCell>
+                      {formatVND(product.price)}
+                      <ProductExpiryDiscount product={product} />
+                    </TableCell>
                     <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
                     <TableCell>{product.saleableQuantity ?? "—"}</TableCell>
                     <TableCell>{product.unit}</TableCell>

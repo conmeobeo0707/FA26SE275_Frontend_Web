@@ -465,17 +465,32 @@ export default function OrdersPage() {
 
                 <Separator />
                 <div className="flex flex-col gap-3">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{item.productName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.sku} · {item.quantity} {item.unitName} × {formatVND(item.unitPrice)}
-                        </p>
+                  {order.items.map((item) => {
+                    const discounted = item.expiryDiscountQuantity ?? 0
+                    const regular = item.quantity - discounted
+                    return (
+                      <div key={item.id} className="flex items-center gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{item.productName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.sku}{regular > 0 && ` · ${regular} ${item.unitName} × ${formatVND(item.unitPrice)}`}
+                          </p>
+                          {item.wholesaleDiscountPercent != null && (
+                            <p className="text-xs text-muted-foreground">
+                              Bậc sỉ {item.wholesaleDiscountPercent}%
+                              {regular > 0 && item.appliedDiscountPercent != null && ` · Áp dụng giảm ${item.appliedDiscountPercent}%`}
+                            </p>
+                          )}
+                          {discounted > 0 && item.expiryDiscountUnitPrice != null && (
+                            <p className="text-xs text-warning">
+                              {discounted} {item.unitName} × {formatVND(item.expiryDiscountUnitPrice)} · Giảm giá cận hạn
+                            </p>
+                          )}
+                        </div>
+                        <p className="text-sm font-medium">{formatVND(item.lineTotal)}</p>
                       </div>
-                      <p className="text-sm font-medium">{formatVND(item.lineTotal)}</p>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
 
                 <div className="flex flex-col gap-1 text-sm">
