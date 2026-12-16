@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, BadgeCheck, Check, Copy, Search, UserX } from "lucide-react"
+import { useState } from "react"
+import { AlertTriangle, BadgeCheck, Search, UserX } from "lucide-react"
 import { adminCustomerService } from "@/services/adminCustomerService"
-import { CustomerLoyaltyPanel } from "./CustomerLoyaltyPanel"
+import { CustomerLoyaltyPanel } from "@/components/customers/CustomerLoyaltyPanel"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
-import { copyToClipboard } from "@/lib/clipboard"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { formatDate, initialsOf, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -55,6 +56,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 // ─── NOTES ───
 // Backend only manages CUSTOMER accounts here — STAFF/MANAGER/BAKER_STAFF accounts
@@ -84,7 +86,6 @@ const SKILL_BADGE_CLASS: Record<SkillLevel, string> = {
   [SkillLevel.Advanced]: STATUS_TONE_CLASS.success,
 }
 
-const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 300
 
 type StatusFilter = AccountStatus | "all"
@@ -124,8 +125,6 @@ export default function UserManagementPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<AdminCustomerResponse | null>(null)
   const [detailTarget, setDetailTarget] = useState<AdminCustomerResponse | null>(null)
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   async function loadCustomers() {
     setIsLoading(true)
     setIsError(false)
@@ -134,7 +133,7 @@ export default function UserManagementPage() {
         status: statusFilter === "all" ? undefined : statusFilter,
         search: search.trim() || undefined,
         page: page - 1,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setCustomers(result.content)
       setTotalPages(Math.max(1, result.totalPages))
@@ -145,14 +144,7 @@ export default function UserManagementPage() {
     }
   }
 
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(loadCustomers, SEARCH_DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statusFilter, page])
+  useDebouncedEffect(() => void loadCustomers(), [search, statusFilter, page], SEARCH_DEBOUNCE_MS)
 
   function openEditDialog(customer: AdminCustomerResponse) {
     setEditingCustomer(customer)
@@ -242,16 +234,12 @@ export default function UserManagementPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={["text", "text", "icon-text", "text", "text", "badge", "text", "actions"]}
-            />
-          ) : isError ? (
+          {!isLoading && isError ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <AlertTriangle className="size-8 text-destructive" />
               <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
             </div>
-          ) : customers.length === 0 ? (
+          ) : !isLoading && customers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <UserX className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
@@ -271,7 +259,13 @@ export default function UserManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "icon-text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : customers.map((customer) => (
                   <TableRow key={customer.customerId}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-1.5">
@@ -503,35 +497,6 @@ export default function UserManagementPage() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
-  )
-}
-
-function CopyableId({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
-      <div className="flex flex-col overflow-hidden">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="truncate font-mono text-xs" title={value}>
-          {value}
-        </span>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-7 shrink-0"
-        aria-label={copied ? `Đã sao chép ${label}` : `Sao chép ${label}`}
-        title={`Sao chép ${label}`}
-        onClick={async () => {
-          await copyToClipboard(value, label)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        }}
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      </Button>
     </div>
   )
 }

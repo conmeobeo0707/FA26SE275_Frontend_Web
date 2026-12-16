@@ -20,7 +20,9 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { ProductUnitPriceHistoryDialog } from "./ProductUnitPriceHistoryDialog"
+import { ProductUnitPriceHistoryDialog } from "@/components/products/ProductUnitPriceHistoryDialog"
+import { Skeleton } from "@/components/ui/skeleton"
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 
 interface ProductUnitDraft {
   unitId?: string
@@ -430,7 +432,13 @@ function ProductForm({ productId }: { productId?: string }) {
   }
 
   if (isLoadingProduct) {
-    return <div className="mx-auto w-full max-w-5xl py-12 text-center text-muted-foreground">Đang tải thông tin sản phẩm…</div>
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 py-6" aria-busy="true" aria-label="Đang tải thông tin sản phẩm">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-40 w-full" />
+        <LinesSkeleton lines={4} className="h-10 w-full" />
+      </div>
+    )
   }
 
   return (
@@ -636,7 +644,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     comboComponents: [...currentForm.comboComponents, { productId: "", quantity: "1" }],
                   }))}><Plus className="mr-2 size-4" />Thêm thành phần</Button>
                 </div>
-                {isLoadingProducts && <p className="text-sm text-muted-foreground">Đang tải sản phẩm...</p>}
+                {isLoadingProducts && <Skeleton className="h-9 w-full" />}
                 {nestedWeights.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(nestedWeights.error, "Không thể tính khối lượng thành phần.")}</p>}
                 {comboProducts.isError && (
                   <div role="alert" className="flex items-center gap-2 text-sm text-destructive">

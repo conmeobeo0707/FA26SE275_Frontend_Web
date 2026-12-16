@@ -12,6 +12,7 @@ import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
+import { fetchAllPages } from "@/services/pageParams"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 interface Transaction {
@@ -26,10 +27,21 @@ interface Transaction {
 const YEARS = [2025, 2026, 2027]
 const RECEIPT_FETCH_SIZE = 100
 
+// BE-FALLBACK(#3): receipt vouchers can't be filtered by date. They come newest first, so pages
+// are walked until one reaches past the chosen month.
+async function fetchReceiptsOfMonth(monthKey: string) {
+  const matches = []
+  for (let page = 0; ; page++) {
+    const result = await receiptVoucherService.list(undefined, { page, size: RECEIPT_FETCH_SIZE })
+    matches.push(...result.content.filter((r) => r.createdAt.startsWith(monthKey)))
+    const oldest = result.content.at(-1)
+    if (!oldest || page + 1 >= result.totalPages || oldest.createdAt.slice(0, 7) < monthKey) return matches
+  }
+}
+
 // Income in the chart = revenue of delivered orders; expense = expense vouchers. The transaction
 // list below additionally shows manually recorded receipt vouchers (money-in) next to expense
-// vouchers for the chosen month. Receipt vouchers have no month filter on the backend, so only the
-// newest RECEIPT_FETCH_SIZE are fetched and filtered client-side.
+// vouchers for the chosen month.
 export default function CashFlowPage() {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
@@ -48,13 +60,12 @@ export default function CashFlowPage() {
       const monthKey = `${year}-${String(month).padStart(2, "0")}`
       try {
         const [expenses, receipts] = await Promise.all([
-          expenseVoucherService.reportDetail(monthKey, undefined, { page: 0, size: 200 }),
-          receiptVoucherService.list(undefined, { page: 0, size: RECEIPT_FETCH_SIZE }),
+          fetchAllPages((params) => expenseVoucherService.reportDetail(monthKey, undefined, params)),
+          fetchReceiptsOfMonth(monthKey),
         ])
         if (cancelled) return
         const rows: Transaction[] = [
-          ...receipts.content
-            .filter((r) => r.createdAt.startsWith(monthKey))
+          ...receipts
             .map((r) => ({
               id: `r-${r.id}`,
               type: "income" as const,
@@ -63,7 +74,7 @@ export default function CashFlowPage() {
               description: r.note ?? r.code,
               date: r.createdAt,
             })),
-          ...expenses.content
+          ...expenses
             .filter((e) => e.status === "ACTIVE")
             .map((e) => ({
               id: `e-${e.id}`,
@@ -188,9 +199,7 @@ export default function CashFlowPage() {
 
       <Card>
         <CardContent className="p-0">
-          {txLoading ? (
-            <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
-          ) : transactions.length === 0 ? (
+          {!txLoading && transactions.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Không có giao dịch trong tháng này</div>
           ) : (
             <Table>
@@ -204,7 +213,13 @@ export default function CashFlowPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {transactions.map((t) => (
+                {txLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={5} className="p-0">
+                      <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
+                    </TableCell>
+                  </TableRow>
+                ) : transactions.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="text-muted-foreground">{formatDateTime(t.date)}</TableCell>
                     <TableCell>

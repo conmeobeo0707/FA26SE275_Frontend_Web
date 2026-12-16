@@ -6,6 +6,7 @@ export const ExpenseCategoryType = {
   Marketing: "MARKETING",
   Shipping: "SHIPPING",
   Utility: "UTILITY",
+  Refund: "REFUND",
   Other: "OTHER",
 } as const;
 

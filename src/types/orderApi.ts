@@ -7,6 +7,7 @@ export const ApiOrderStatus = {
   ReadyToShip: "READY_TO_SHIP",
   Shipping: "SHIPPING",
   Delivered: "DELIVERED",
+  Returned: "RETURNED",
   Cancelled: "CANCELLED",
 } as const;
 

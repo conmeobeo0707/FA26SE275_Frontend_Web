@@ -6,7 +6,9 @@ export const ApiShipmentStatus = {
   InTransit: "IN_TRANSIT",
   Delivered: "DELIVERED",
   Failed: "FAILED",
+  Returning: "RETURNING",
   Returned: "RETURNED",
+  Lost: "LOST",
   Cancelled: "CANCELLED",
 } as const;
 

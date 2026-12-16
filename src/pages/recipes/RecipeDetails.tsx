@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Clock, Flag, Heart, Star } from "lucide-react";
+import { DataPagination } from "@/components/common/DataPagination";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,24 +11,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { recipeCommentService } from "@/services/recipeCommentService";
-import { recipeRatingService } from "@/services/recipeRatingService";
 import { apiDifficultyToUi, RECIPE_PLACEHOLDER_IMAGE } from "@/lib/recipeAdapters";
 import { RATING_STAR_CLASS } from "@/lib/statusStyles";
 import { ROUTES } from "@/config/routes";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import type { ApiRecipe, ApiRecipeComment } from "@/types";
-
-// recipeRatingService only returns raw per-user scores, not an aggregate —
-// this averages whatever page comes back (default size) rather than every
-// rating, so it's a reasonable approximation for recipes with a normal
-// number of ratings rather than an exact figure for very heavily-rated ones.
-const RATING_SAMPLE_SIZE = 100;
 
 export default function RecipeDetails() {
   const { id } = useParams<{ id: string }>();
   const [recipe, setRecipe] = useState<ApiRecipe | undefined>();
   const [categoryName, setCategoryName] = useState<string | null>(null);
   const [comments, setComments] = useState<ApiRecipeComment[]>([]);
-  const [rating, setRating] = useState<{ average: number; count: number } | null>(null);
+  const [commentPage, setCommentPage] = useState(0);
+  const [commentTotals, setCommentTotals] = useState({ elements: 0, pages: 0 });
+  const [commentError, setCommentError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -43,22 +40,10 @@ export default function RecipeDetails() {
         if (cancelled) return;
         setRecipe(foundRecipe);
 
-        const [commentPage, ratingPage, category] = await Promise.all([
-          recipeCommentService.listByRecipe(id),
-          recipeRatingService.listByRecipe(id, undefined, { size: RATING_SAMPLE_SIZE }),
-          foundRecipe.categoryId ? recipeCategoryService.get(foundRecipe.categoryId).catch(() => null) : null,
-        ]);
+        const category = foundRecipe.categoryId
+          ? await recipeCategoryService.get(foundRecipe.categoryId).catch(() => null)
+          : null;
         if (cancelled) return;
-
-        setComments(commentPage.content);
-        setRating(
-          ratingPage.content.length > 0
-            ? {
-                average: ratingPage.content.reduce((sum, item) => sum + item.score, 0) / ratingPage.content.length,
-                count: ratingPage.totalElements,
-              }
-            : null,
-        );
         setCategoryName(category?.name ?? null);
       })
       .catch(() => {
@@ -72,6 +57,29 @@ export default function RecipeDetails() {
       cancelled = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    setCommentPage(0);
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    setCommentError(false);
+    recipeCommentService
+      .listByRecipe(id, undefined, { page: commentPage, size: LIST_PAGE_SIZE })
+      .then((result) => {
+        if (cancelled) return;
+        setComments(result.content);
+        setCommentTotals({ elements: result.totalElements, pages: result.totalPages });
+      })
+      .catch(() => {
+        if (!cancelled) setCommentError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, commentPage]);
 
   if (isLoading) {
     return (
@@ -111,6 +119,7 @@ export default function RecipeDetails() {
   }
 
   const durationMinutes = (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0);
+  const rating = recipe.ratingCount ? { average: Number(recipe.averageRating ?? 0), count: recipe.ratingCount } : null;
   const steps = recipe.steps.slice().sort((a, b) => a.stepNumber - b.stepNumber);
 
   return (
@@ -162,7 +171,7 @@ export default function RecipeDetails() {
         <TabsList>
           <TabsTrigger value="steps">Các bước</TabsTrigger>
           <TabsTrigger value="ingredients">Nguyên liệu</TabsTrigger>
-          <TabsTrigger value="comments">Bình luận ({comments.length})</TabsTrigger>
+          <TabsTrigger value="comments">Bình luận ({commentTotals.elements})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="steps" className="mt-4 space-y-3">
@@ -197,7 +206,8 @@ export default function RecipeDetails() {
         </TabsContent>
 
         <TabsContent value="comments" className="mt-4 space-y-3">
-          {comments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận nào.</p>}
+          {commentError && <p className="text-sm text-destructive">Không thể tải bình luận. Vui lòng thử lại.</p>}
+          {!commentError && comments.length === 0 && <p className="text-sm text-muted-foreground">Chưa có bình luận nào.</p>}
           {comments.map((comment) => (
             <Card key={comment.id}>
               <CardContent className="flex gap-3 py-4">
@@ -214,6 +224,7 @@ export default function RecipeDetails() {
               </CardContent>
             </Card>
           ))}
+          <DataPagination page={commentPage + 1} totalPages={commentTotals.pages} onPageChange={(p) => setCommentPage(p - 1)} />
         </TabsContent>
       </Tabs>
     </div>

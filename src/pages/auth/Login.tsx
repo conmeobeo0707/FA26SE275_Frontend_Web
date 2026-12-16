@@ -3,13 +3,13 @@ import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/hooks/useAuth";
-import { ROUTES, dashboardPathForRole } from "@/config/routes";
+import { ROUTES } from "@/config/routes";
 import { getAuthErrorMessage } from "@/lib/authErrors";
 
 const loginSchema = z.object({
@@ -41,8 +41,6 @@ function writeRememberedEmail(email: string | null): void {
 
 export default function Login() {
   const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -55,14 +53,14 @@ export default function Login() {
     })(),
   });
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
-
   async function onSubmit(values: LoginFormValues) {
     setFormError(null);
     try {
-      const loggedInUser = await login(values);
+      await login(values);
       writeRememberedEmail(values.rememberMe ? values.email : null);
-      navigate(from ?? dashboardPathForRole(loggedInUser.role), { replace: true });
+      // No navigate() here: once the user is set, <PublicRoute> redirects to
+      // the originally requested page (or the dashboard). Navigating here too
+      // races that redirect and loses.
     } catch (error) {
       setFormError(getAuthErrorMessage(error, "Không thể đăng nhập."));
     }
@@ -72,7 +70,7 @@ export default function Login() {
     <Card>
       <CardHeader>
         <CardTitle>Chào mừng trở lại</CardTitle>
-        <CardDescription>Đăng nhập vào tài khoản CrumbTrail của bạn.</CardDescription>
+        <CardDescription>Đăng nhập vào tài khoản BakeAI của bạn.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Form {...form}>

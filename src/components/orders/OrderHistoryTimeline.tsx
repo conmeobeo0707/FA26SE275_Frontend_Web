@@ -2,6 +2,7 @@ import { formatDateTime } from "@/lib/format"
 import { ORDER_STATUS_LABEL } from "@/lib/orderStatus"
 import { ApiOrderActorType, ApiOrderHistoryAction } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderStatus } from "@/types"
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 
 interface OrderHistoryTimelineProps {
   order: ApiOrder
@@ -53,7 +54,7 @@ export function OrderHistoryTimeline({ order, history, error }: OrderHistoryTime
       {error ? (
         <p className="text-muted-foreground">{error}</p>
       ) : history === null ? (
-        <p className="text-muted-foreground">Đang tải...</p>
+        <LinesSkeleton lines={3} />
       ) : history.length === 0 ? (
         <p className="text-muted-foreground">Chưa có lịch sử.</p>
       ) : (

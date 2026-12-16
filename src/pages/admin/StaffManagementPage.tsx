@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react"
-import { Check, Copy, Search, Users } from "lucide-react"
+import { useState } from "react"
+import { Search, Users } from "lucide-react"
 import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
 import { getApiErrorCode } from "@/lib/apiError"
-import { copyToClipboard } from "@/lib/clipboard"
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { formatDate, initialsOf, formatDateTimeUtc } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -56,6 +57,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
 // ─── INTERFACES ───
 // Backend only manages STAFF/MANAGER/BAKER_STAFF accounts here (not ADMIN or
@@ -87,7 +89,6 @@ const ROLE_BADGE_CLASS: Record<StaffRole, string> = {
 
 type StatusFilter = AccountStatus | "all"
 
-const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 300
 
 interface StaffFormState {
@@ -132,8 +133,6 @@ export default function StaffManagementPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
   const [detailTarget, setDetailTarget] = useState<StaffAccount | null>(null)
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   async function loadStaff() {
     setIsLoading(true)
     setError(null)
@@ -142,7 +141,7 @@ export default function StaffManagementPage() {
         status: statusFilter === "all" ? undefined : statusFilter,
         search: search.trim() || undefined,
         page: page - 1,
-        size: PAGE_SIZE,
+        size: LIST_PAGE_SIZE,
       })
       setStaff(result.content)
       setTotalPages(Math.max(1, result.totalPages))
@@ -153,14 +152,7 @@ export default function StaffManagementPage() {
     }
   }
 
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(loadStaff, SEARCH_DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statusFilter, page])
+  useDebouncedEffect(() => void loadStaff(), [search, statusFilter, page], SEARCH_DEBOUNCE_MS)
 
   function openCreateDialog() {
     setEditingStaff(null)
@@ -272,11 +264,7 @@ export default function StaffManagementPage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <TableRowsSkeleton
-              columns={["text", "text", "text", "text", "badge", "text", "actions"]}
-            />
-          ) : staff.length === 0 ? (
+          {!isLoading && staff.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center">
               <Users className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">Chưa có nhân viên nào</p>
@@ -295,7 +283,13 @@ export default function StaffManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {staff.map((member) => (
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="p-0">
+                      <TableRowsSkeleton columns={["text", "text", "text", "text", "badge", "text", "actions"]} />
+                    </TableCell>
+                  </TableRow>
+                ) : staff.map((member) => (
                   <TableRow key={member.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-1.5">
@@ -497,35 +491,6 @@ export default function StaffManagementPage() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
-  )
-}
-
-function CopyableId({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2">
-      <div className="flex flex-col overflow-hidden">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="truncate font-mono text-xs" title={value}>
-          {value}
-        </span>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-7 shrink-0"
-        aria-label={copied ? `Đã sao chép ${label}` : `Sao chép ${label}`}
-        title={`Sao chép ${label}`}
-        onClick={async () => {
-          await copyToClipboard(value, label)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        }}
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      </Button>
     </div>
   )
 }

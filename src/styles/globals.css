@@ -23,6 +23,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-returned: var(--returned);
+  --color-active: var(--active);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -110,6 +112,10 @@
   --success:                oklch(0.455 0.1050 152.0);
   /* Warning — amber family, darkened for AA text contrast on white */
   --warning:                oklch(0.470 0.1400 65.0);
+  /* Returned — plum, for goods sent back to the shop; mobile mirrors it as AppColors.returned */
+  --returned:               oklch(0.450 0.1300 335.0);  /* #7f3471 */
+  /* Active — slate blue, for something under way (e.g. being delivered); mobile mirrors it as AppColors.active */
+  --active:                 oklch(0.450 0.0900 255.0);  /* #305686 */
 
   /* Borders / inputs */
   --border:                 oklch(0.915 0.0137 78.2);   /* #e8e2d9 — Natural Grain */
@@ -169,6 +175,10 @@
   --success:                oklch(0.780 0.1100 152.0);
   /* Warning — lightened for AA text contrast on dark surfaces */
   --warning:                oklch(0.800 0.1300 65.0);
+  /* Returned — lightened for AA text contrast on dark surfaces */
+  --returned:               oklch(0.820 0.0900 335.0);  /* #e9aedb */
+  /* Active — lightened for AA text contrast on dark surfaces */
+  --active:                 oklch(0.820 0.0800 255.0);  /* #a1c7f8 */
 
   /* Borders / inputs */
   --border:                 oklch(0.400 0.0269 39.2);   /* #55433d */

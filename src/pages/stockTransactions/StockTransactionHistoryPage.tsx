@@ -1,0 +1,200 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataPagination } from "@/components/common/DataPagination";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLotCodes } from "@/hooks/useLotCodes";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
+import { STOCK_TRANSACTION_REF_LABEL, STOCK_TRANSACTION_REF_TYPES, STOCK_TRANSACTION_TYPES, STOCK_TRANSACTION_TYPE_LABEL, STOCK_TRANSACTION_TYPE_TONE } from "@/lib/stockTransactionType";
+import { inventoryService } from "@/services/inventoryService";
+import { productApiService } from "@/services/productApiService";
+import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
+import type { ApiProduct, ApiStockLot, ApiStockTransaction, ApiStockTransactionRefType, ApiStockTransactionType, SpringPage } from "@/types";
+import { LIST_PAGE_SIZE } from "@/lib/pagination";
+
+const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
+const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
+
+interface FilterState {
+  productId: string;
+  stockLotId: string;
+  transactionType: string;
+  refType: string;
+  refCode: string;
+  from: string;
+  to: string;
+}
+
+const EMPTY_FILTERS: FilterState = {
+  productId: "ALL",
+  stockLotId: "ALL",
+  transactionType: "ALL",
+  refType: "ALL",
+  refCode: "",
+  from: "",
+  to: "",
+};
+
+export default function StockTransactionHistoryPage() {
+  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const [lots, setLots] = useState<ApiStockLot[]>([]);
+  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [transactionsPage, setTransactionsPage] = useState<SpringPage<ApiStockTransaction> | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [isLoadingLots, setIsLoadingLots] = useState(false);
+  const [page, setPage] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const productNames = useMemo(() => new Map(products.map((product) => [product.productId, product.name])), [products]);
+  const transactions = transactionsPage?.content ?? EMPTY_TRANSACTIONS;
+  const transactionProductIds = useMemo(() => [...new Set(transactions.map((transaction) => transaction.productId))], [transactions]);
+  const lotCodes = useLotCodes(transactionProductIds);
+
+  useEffect(() => {
+    let isMounted = true;
+    productApiService.listAll({ sort: "name,asc" })
+      .then((result) => { if (isMounted) setProducts(result); })
+      .catch(() => { if (isMounted) setError("Không thể tải danh sách sản phẩm cho bộ lọc."); })
+      .finally(() => { if (isMounted) setIsLoadingProducts(false); });
+    return () => { isMounted = false; };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (filters.productId === "ALL") {
+      setLots([]);
+      setFilters((current) => current.stockLotId === "ALL" ? current : { ...current, stockLotId: "ALL" });
+      return;
+    }
+    setIsLoadingLots(true);
+    inventoryService.lots(filters.productId, true)
+      .then((result) => { if (isMounted) setLots(result); })
+      .catch(() => { if (isMounted) setError("Không thể tải danh sách lô của sản phẩm đã chọn."); })
+      .finally(() => { if (isMounted) setIsLoadingLots(false); });
+    return () => { isMounted = false; };
+  }, [filters.productId]);
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+    setError(null);
+    const params: ListStockTransactionsParams = {
+      productId: appliedFilters.productId === "ALL" ? undefined : appliedFilters.productId,
+      stockLotId: appliedFilters.stockLotId === "ALL" ? undefined : appliedFilters.stockLotId,
+      transactionType: appliedFilters.transactionType === "ALL" ? undefined : appliedFilters.transactionType as ApiStockTransactionType,
+      refType: appliedFilters.refType === "ALL" ? undefined : appliedFilters.refType as ApiStockTransactionRefType,
+      refCode: appliedFilters.refCode.trim() || undefined,
+      from: appliedFilters.from || undefined,
+      to: appliedFilters.to || undefined,
+      page,
+      size: LIST_PAGE_SIZE,
+      sort: "createdAt,desc",
+    };
+    stockTransactionService.list(params)
+      .then((result) => { if (isMounted) setTransactionsPage(result); })
+      .catch(() => { if (isMounted) setError("Không thể tải lịch sử giao dịch kho."); })
+      .finally(() => { if (isMounted) setIsLoading(false); });
+    return () => { isMounted = false; };
+  }, [appliedFilters, page]);
+
+  function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
+    setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (filters.from && filters.to && new Date(filters.from) > new Date(filters.to)) {
+      setError("Thời điểm bắt đầu không được sau thời điểm kết thúc.");
+      return;
+    }
+    setError(null);
+    setPage(0);
+    setAppliedFilters({ ...filters, refCode: filters.refCode.trim() });
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setPage(0);
+    setError(null);
+  }
+
+  return <div className="flex flex-col gap-6">
+    <PageHeader
+      title="Lịch sử giao dịch kho"
+      description="Tra cứu các lần nhập, xuất và điều chỉnh tồn theo từng lô."
+    />
+
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+    <Card><CardContent className="p-4">
+      <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" onSubmit={applyFilters}>
+        <div className="grid gap-2"><Label htmlFor="stx-product">Sản phẩm</Label>
+          <Select value={filters.productId} onValueChange={(value) => { updateFilter("productId", value); updateFilter("stockLotId", "ALL"); }} disabled={isLoadingProducts}>
+            <SelectTrigger id="stx-product" className="w-full"><SelectValue placeholder={isLoadingProducts ? "Đang tải sản phẩm…" : "Tất cả sản phẩm"} /></SelectTrigger>
+            <SelectContent><SelectItem value="ALL">Tất cả sản phẩm</SelectItem>{products.map((product) => <SelectItem key={product.productId} value={product.productId}>{product.name} · {product.sku}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2"><Label htmlFor="stx-lot">Lô hàng</Label>
+          <Select value={filters.stockLotId} onValueChange={(value) => updateFilter("stockLotId", value)} disabled={filters.productId === "ALL" || isLoadingLots}>
+            <SelectTrigger id="stx-lot" className="w-full"><SelectValue placeholder={filters.productId === "ALL" ? "Chọn sản phẩm trước" : isLoadingLots ? "Đang tải lô…" : "Tất cả lô"} /></SelectTrigger>
+            <SelectContent><SelectItem value="ALL">Tất cả lô</SelectItem>{lots.map((lot) => <SelectItem key={lot.lotId} value={lot.lotId}>{lot.lotCode}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2"><Label htmlFor="stx-type">Loại giao dịch</Label>
+          <Select value={filters.transactionType} onValueChange={(value) => updateFilter("transactionType", value)}>
+            <SelectTrigger id="stx-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại</SelectItem>{STOCK_TRANSACTION_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_TYPE_LABEL[type]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2"><Label htmlFor="stx-ref-type">Loại phiếu tham chiếu</Label>
+          <Select value={filters.refType} onValueChange={(value) => updateFilter("refType", value)}>
+            <SelectTrigger id="stx-ref-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{STOCK_TRANSACTION_REF_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_REF_LABEL[type]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-2"><Label htmlFor="stx-from">Từ thời điểm</Label><Input id="stx-from" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
+        <div className="grid gap-2"><Label htmlFor="stx-to">Đến thời điểm</Label><Input id="stx-to" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
+        <div className="grid gap-2 sm:col-span-2"><Label htmlFor="stx-ref-code">Mã phiếu tham chiếu</Label><Input id="stx-ref-code" value={filters.refCode} onChange={(event) => updateFilter("refCode", event.target.value)} placeholder="Ví dụ STK-A1B2C3D4" /></div>
+        <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 xl:col-span-4">
+          <Button type="button" variant="outline" onClick={clearFilters}>Xóa bộ lọc</Button>
+          <Button type="submit" disabled={isLoading}>{isLoading ? "Đang tìm…" : "Tìm giao dịch"}</Button>
+        </div>
+      </form>
+    </CardContent></Card>
+
+    <Card><CardContent className="p-0">
+      <Table>
+        <TableHeader><TableRow>
+          <TableHead>Thời điểm</TableHead><TableHead>Sản phẩm</TableHead><TableHead>Lô</TableHead><TableHead>Loại giao dịch</TableHead>
+          <TableHead>Thay đổi</TableHead><TableHead>Số dư lô</TableHead><TableHead>Phiếu tham chiếu</TableHead><TableHead>Người thực hiện</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {isLoading ? <TableRow className="hover:bg-transparent"><TableCell colSpan={8} className="p-0"><TableRowsSkeleton columns={["text", "text", "text", "badge", "text", "text", "text", "text"]} /></TableCell></TableRow>
+            : transactions.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Không tìm thấy giao dịch phù hợp.</TableCell></TableRow>
+              : transactions.map((transaction) => <TableRow key={transaction.id}>
+                <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
+                <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? "Không rõ sản phẩm"}</TableCell>
+                <TableCell className="font-mono text-xs">{lotCodes.get(transaction.stockLotId) ?? "—"}</TableCell>
+                <TableCell><Badge variant="outline" className={STATUS_TONE_CLASS[STOCK_TRANSACTION_TYPE_TONE[transaction.transactionType]]}>{STOCK_TRANSACTION_TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
+                <TableCell className={transaction.quantityChange > 0 ? `font-medium ${TREND_TONE_CLASS.up}` : transaction.quantityChange < 0 ? `font-medium ${TREND_TONE_CLASS.down}` : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
+                <TableCell>{formatNumber(transaction.balanceAfter)}</TableCell>
+                <TableCell><div>{STOCK_TRANSACTION_REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
+                <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
+              </TableRow>)}
+        </TableBody>
+      </Table>
+    </CardContent></Card>
+
+    {transactionsPage && (
+      <DataPagination page={page + 1} totalPages={transactionsPage.totalPages} onPageChange={(p) => setPage(p - 1)} />
+    )}
+  </div>;
+}

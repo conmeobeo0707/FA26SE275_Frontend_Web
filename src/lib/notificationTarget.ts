@@ -32,9 +32,9 @@ export async function resolveNotificationTarget(
       if (isStaff) return `${ROUTES.STAFF.requestQuotes}?quote=${encodeURIComponent(refId)}`;
       return null;
     case "PRODUCT":
-      if (isManager) return ROUTES.MANAGER.productEdit(refId);
-      // Staff has no product page; low stock is followed up from inventory.
-      if (isStaff) return ROUTES.STAFF.inventory;
+      // PRODUCT notifications are low-stock alerts: follow up from inventory, not the product editor.
+      if (isManager) return `${ROUTES.MANAGER.inventory}?product=${encodeURIComponent(refId)}`;
+      if (isStaff) return `${ROUTES.STAFF.inventory}?product=${encodeURIComponent(refId)}`;
       return null;
     case "COMMENT":
     case "RATING": {

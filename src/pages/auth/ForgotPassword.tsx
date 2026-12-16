@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { authService } from "@/services/authService";
+import { getAuthErrorMessage } from "@/lib/authErrors";
 import { ROUTES } from "@/config/routes";
 
 const forgotPasswordSchema = z.object({
@@ -20,6 +21,7 @@ type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export default function ForgotPassword() {
   const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -28,8 +30,13 @@ export default function ForgotPassword() {
   });
 
   async function onSubmit(values: ForgotPasswordValues) {
-    await authService.requestPasswordReset(values.email);
-    setSubmitted(true);
+    setFormError(null);
+    try {
+      await authService.requestPasswordReset(values.email);
+      setSubmitted(true);
+    } catch (error) {
+      setFormError(getAuthErrorMessage(error, "Không thể gửi mã đặt lại mật khẩu."));
+    }
   }
 
   if (submitted) {
@@ -76,7 +83,8 @@ export default function ForgotPassword() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
+            <Button type="submit"className="w-full" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang gửi…" : "Gửi liên kết đặt lại"}
             </Button>
           </form>
