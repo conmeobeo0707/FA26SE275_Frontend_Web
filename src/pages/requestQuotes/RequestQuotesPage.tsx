@@ -1,15 +1,26 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { Link } from "react-router-dom"
+import { toast } from "sonner"
+import { AlertTriangle, Copy, Info, Phone } from "lucide-react"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
+import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
-import { RejectQuoteDialog } from "@/components/requestQuotes/RejectQuoteDialog"
-import { RequestQuoteDetailSheet } from "@/components/requestQuotes/RequestQuoteDetailSheet"
-import { RequestQuoteTable } from "@/components/requestQuotes/RequestQuoteTable"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { DetailPaneSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
-<<<<<<< HEAD
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
 import { copyToClipboard } from "@/lib/clipboard"
@@ -26,37 +37,89 @@ import type {
   ApiRequestQuoteSummary,
 } from "@/types"
 
-=======
-import { useRequestQuoteDetail } from "@/hooks/useRequestQuoteDetail"
-import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { getApiErrorMessage } from "@/lib/apiError"
-import { LIST_PAGE_SIZE } from "@/lib/pagination"
-import { handlerName, REQUEST_QUOTE_STATUS_LABEL } from "@/lib/requestQuoteStatus"
-import { requestQuoteService } from "@/services/requestQuoteService"
-import type { ApiOrder, ApiRequestQuoteStatus, ApiRequestQuoteSummary } from "@/types"
->>>>>>> 95e3bf30d530abb8e6b8db115141d656132f54c2
 import { RequestQuoteSummaryCards } from "./RequestQuoteSummaryCards"
+
+const PAGE_SIZE = 20
+const TEXT_MAX = 500
+const UNKNOWN_STAFF = "Nhân viên không xác định"
 
 type TabValue = ApiRequestQuoteStatus | "all"
 
+const STATUS_LABEL: Record<ApiRequestQuoteStatus, string> = {
+  PENDING: "Chờ tiếp nhận",
+  IN_PROGRESS: "Đang xử lý",
+  ORDERED: "Đã tạo đơn",
+  REJECTED: "Đã từ chối",
+  CANCELLED: "Khách đã hủy",
+}
+const STATUS_BADGE_CLASS: Record<ApiRequestQuoteStatus, string> = {
+  PENDING: STATUS_TONE_CLASS.warning,
+  IN_PROGRESS: STATUS_TONE_CLASS.info,
+  ORDERED: STATUS_TONE_CLASS.success,
+  REJECTED: STATUS_TONE_CLASS.danger,
+  CANCELLED: STATUS_TONE_CLASS.neutral,
+}
 const TABS: { value: TabValue; label: string }[] = [
   { value: "all", label: "Tất cả" },
-  { value: "PENDING", label: REQUEST_QUOTE_STATUS_LABEL.PENDING },
-  { value: "IN_PROGRESS", label: REQUEST_QUOTE_STATUS_LABEL.IN_PROGRESS },
-  { value: "ORDERED", label: REQUEST_QUOTE_STATUS_LABEL.ORDERED },
-  { value: "REJECTED", label: REQUEST_QUOTE_STATUS_LABEL.REJECTED },
-  { value: "CANCELLED", label: REQUEST_QUOTE_STATUS_LABEL.CANCELLED },
+  { value: "PENDING", label: STATUS_LABEL.PENDING },
+  { value: "IN_PROGRESS", label: STATUS_LABEL.IN_PROGRESS },
+  { value: "ORDERED", label: STATUS_LABEL.ORDERED },
+  { value: "REJECTED", label: STATUS_LABEL.REJECTED },
+  { value: "CANCELLED", label: STATUS_LABEL.CANCELLED },
 ]
 const TAB_VALUES = TABS.map((tab) => tab.value)
+const EMPTY_MESSAGE: Record<TabValue, string> = {
+  all: "Chưa có yêu cầu đặt sỉ nào",
+  PENDING: "Không có yêu cầu nào đang chờ tiếp nhận",
+  IN_PROGRESS: "Không có yêu cầu nào đang xử lý",
+  ORDERED: "Chưa có yêu cầu nào được tạo đơn",
+  REJECTED: "Chưa có yêu cầu nào bị từ chối",
+  CANCELLED: "Chưa có yêu cầu nào bị khách hủy",
+}
+
+/** Header of the "Kết quả" column: named after what it holds on the tabs where that is known. */
+const RESULT_HEADER: Partial<Record<TabValue, string>> = {
+  REJECTED: "Lý do từ chối",
+  ORDERED: "Ghi chú kết quả",
+}
+
+/**
+ * Outcome text a list row carries: the reject reason, or the staff's result note (ORDERED, or IN_PROGRESS
+ * after the linked order was cancelled and BE reopened the quote, keeping the old note).
+ */
+function resultText(r: ApiRequestQuoteSummary): string | null {
+  if (r.status === "REJECTED") return r.rejectReason ?? null
+  if (r.status === "ORDERED" || r.status === "IN_PROGRESS") return r.resultNote ?? null
+  return null
+}
+
+/** Error codes meaning "the quote changed under you": toast, then reload everything to show the real state. */
+const STALE_CODES = new Set(["REQUEST_QUOTE_ALREADY_HANDLED", "REQUEST_QUOTE_INVALID_STATUS_TRANSITION"])
 
 /** An action that may need the manager-override confirmation before its own dialog opens. */
 type GuardedAction = "reject" | "createOrder"
 
-/** Wholesale quote requests (`/api/v1/staff/request-quotes`). Shared by Manager and Staff. */
+type SortField = "itemCount" | "createdAt"
+
+const SORT_ACCESSOR: Record<SortField, (r: ApiRequestQuoteSummary) => number> = {
+  itemCount: (r) => r.itemCount,
+  createdAt: (r) => new Date(r.createdAt).getTime(),
+}
+
+/**
+ * Wholesale quote requests (`/api/v1/staff/request-quotes`). Shared by Manager and Staff.
+ *
+ * Permission model, as implemented by the backend:
+ * - claim: anyone, only while PENDING (409 otherwise — someone else claimed it, or the customer cancelled).
+ * - reject while PENDING: anyone (the rejecter becomes `handledBy`).
+ * - ordered / reject / create order while IN_PROGRESS: only the handler, or any MANAGER (403 otherwise).
+ */
 export default function RequestQuotesPage() {
   const { user } = useAuth()
+  const isManager = user?.role === "MANAGER"
+  const ordersPath = isManager ? ROUTES.MANAGER.orders : ROUTES.STAFF.orders
 
-  // Status tab and page live in the URL (survive reload/Back).
+  // Status tab, page and the open quote live in the URL (survive reload/Back; notifications link `?quote=`).
   const [statusTab, setStatusTab] = useUrlState<TabValue>("status", "all", TAB_VALUES)
   const [page, setPage] = useUrlPage()
   const [rows, setRows] = useState<ApiRequestQuoteSummary[]>([])
@@ -67,9 +130,30 @@ export default function RequestQuotesPage() {
   /** Bumped to make `RequestQuoteSummaryCards` reload its snapshot. */
   const [summaryKey, setSummaryKey] = useState(0)
 
+  const [sortField, setSortField] = useState<SortField | null>(null)
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+
+  function handleSort(field: SortField) {
+    if (sortField !== field) {
+      setSortField(field)
+      setSortDir("asc")
+    } else {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    }
+  }
+
+  const [selectedId, setSelectedId] = useUrlOptionalState("quote")
+  const [quote, setQuote] = useState<ApiRequestQuote | null>(null)
+  const [isDetailLoading, setIsDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  /** Id of the quote an action is running on (also disables the row's "Nhận xử lý" button). */
+  const [actingId, setActingId] = useState<string | null>(null)
+
   const [overrideAction, setOverrideAction] = useState<GuardedAction | null>(null)
-  /** The action whose dialog is open; `key` changes on every open so the reject form starts empty. */
-  const [dialog, setDialog] = useState<{ action: GuardedAction | null; key: number }>({ action: null, key: 0 })
+  const [isRejectOpen, setIsRejectOpen] = useState(false)
+  const [rejectReason, setRejectReason] = useState("")
+  const [rejectError, setRejectError] = useState<string | null>(null)
+  const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false)
 
   const loadList = useCallback(async () => {
     setIsLoading(true)
@@ -78,7 +162,7 @@ export default function RequestQuotesPage() {
       const result = await requestQuoteService.list({
         status: statusTab === "all" ? undefined : statusTab,
         page,
-        size: LIST_PAGE_SIZE,
+        size: PAGE_SIZE,
       })
       setRows(result.content)
       setTotalPages(result.totalPages)
@@ -89,30 +173,121 @@ export default function RequestQuotesPage() {
     }
   }, [statusTab, page])
 
+  const loadSummary = useCallback(() => setSummaryKey((k) => k + 1), [])
+
+  const loadDetail = useCallback(async (id: string) => {
+    setIsDetailLoading(true)
+    setDetailError(null)
+    try {
+      setQuote(await requestQuoteService.get(id))
+    } catch (e) {
+      setDetailError(getApiErrorMessage(e, "Không tải được chi tiết yêu cầu.", { 404: "Không tìm thấy yêu cầu này." }))
+    } finally {
+      setIsDetailLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     loadList()
   }, [loadList])
 
-  const refresh = useCallback(async () => {
-    setSummaryKey((k) => k + 1)
-    await loadList()
-  }, [loadList])
+  const sortedRows = useMemo(() => {
+    if (!sortField) return rows
+    const accessor = SORT_ACCESSOR[sortField]
+    const sorted = [...rows].sort((a, b) => accessor(a) - accessor(b))
+    return sortDir === "asc" ? sorted : sorted.reverse()
+  }, [rows, sortField, sortDir])
 
-  const detail = useRequestQuoteDetail({ refresh })
-  const { quote } = detail
+  useEffect(() => {
+    if (selectedId) loadDetail(selectedId)
+    else setQuote(null)
+  }, [selectedId, loadDetail])
+
+  // The customer may edit a PENDING quote (contact, note, items) while it is open here: reload it when the
+  // staff member comes back to this browser tab, so nobody claims it on stale data.
+  useEffect(() => {
+    if (!selectedId) return
+    const onFocus = () => {
+      if (document.visibilityState === "visible") loadDetail(selectedId)
+    }
+    window.addEventListener("focus", onFocus)
+    document.addEventListener("visibilitychange", onFocus)
+    return () => {
+      window.removeEventListener("focus", onFocus)
+      document.removeEventListener("visibilitychange", onFocus)
+    }
+  }, [selectedId, loadDetail])
+
+  /** After a successful action: put the fresh quote in the pane and refresh list + KPI cards. */
+  async function applyUpdated(updated: ApiRequestQuote) {
+    if (updated.id === selectedId) setQuote(updated)
+    await Promise.all([loadList(), loadSummary()])
+  }
+
+  /**
+   * Shared error handling for claim / reject. Stale-state and not-found errors are toasted and
+   * trigger a full refresh (returns `null`: nothing left to show inline); anything else is returned as a
+   * message for the caller to show where the user is looking.
+   */
+  async function handleActionError(e: unknown, id: string, fallback: string): Promise<string | null> {
+    const code = getApiErrorCode(e)
+    const message = getApiErrorMessage(e, fallback)
+    if (code && STALE_CODES.has(code)) {
+      toast.error(message)
+      await Promise.all([loadList(), loadSummary(), id === selectedId ? loadDetail(id) : Promise.resolve()])
+      return null
+    }
+    if (code === "REQUEST_QUOTE_NOT_FOUND") {
+      toast.error(message)
+      if (id === selectedId) setSelectedId(null)
+      await Promise.all([loadList(), loadSummary()])
+      return null
+    }
+    return message
+  }
+
+  async function handleClaim(id: string) {
+    setActingId(id)
+    setDetailError(null)
+    try {
+      const updated = await requestQuoteService.claim(id)
+      toast.success("Đã nhận xử lý yêu cầu. Hãy liên hệ khách để chốt giá.")
+      if (id !== selectedId) setSelectedId(id)
+      setQuote(updated)
+      await Promise.all([loadList(), loadSummary()])
+    } catch (e) {
+      const message = await handleActionError(e, id, "Không nhận được yêu cầu.")
+      if (message) {
+        if (id === selectedId) setDetailError(message)
+        else toast.error(message)
+      }
+    } finally {
+      setActingId(null)
+    }
+  }
+
+  const isHandler = !!quote && !!user && quote.handledBy?.id === user.id
+  const canClaim = quote?.status === "PENDING"
+  const canAct = quote?.status === "IN_PROGRESS" && (isHandler || isManager)
+  const canReject = canClaim || canAct
+  /** A manager acting on a quote another staff member holds: ask before overriding. */
+  const isOverride = quote?.status === "IN_PROGRESS" && isManager && !isHandler
 
   function openAction(action: GuardedAction) {
-    if (detail.isOverride) setOverrideAction(action)
+    if (isOverride) setOverrideAction(action)
     else startAction(action)
   }
+
   function startAction(action: GuardedAction) {
-    setDialog((current) => ({ action, key: current.key + 1 }))
-  }
-  function closeDialog() {
-    setDialog((current) => ({ ...current, action: null }))
+    if (action === "reject") {
+      setRejectReason("")
+      setRejectError(null)
+      setIsRejectOpen(true)
+    } else {
+      setIsCreateOrderOpen(true)
+    }
   }
 
-<<<<<<< HEAD
   async function handleReject() {
     if (!quote) return
     const reason = rejectReason.trim()
@@ -146,17 +321,19 @@ export default function RequestQuotesPage() {
     } catch (e) {
       setDetailError(getApiErrorMessage(e, "Đã tạo đơn. Không tải lại được chi tiết yêu cầu đặt sỉ."))
     }
-=======
-  function handleOrderCreated(order: ApiOrder) {
-    closeDialog()
-    void detail.completeOrder(order)
->>>>>>> 95e3bf30d530abb8e6b8db115141d656132f54c2
   }
 
   function changeTab(value: TabValue) {
     setStatusTab(value)
     setPage(0)
   }
+
+  const isActing = actingId !== null
+  // Hide columns that are always empty on the current tab: nobody handles a PENDING quote yet, and a
+  // cancelled one has no outcome text.
+  const showHandler = statusTab !== "PENDING"
+  const showResult = statusTab !== "PENDING" && statusTab !== "CANCELLED"
+  const handlerName = quote?.handledBy ? (quote.handledBy.fullName ?? UNKNOWN_STAFF) : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -176,17 +353,80 @@ export default function RequestQuotesPage() {
         </TabsList>
       </Tabs>
 
-      <RequestQuoteTable
-        rows={rows}
-        isLoading={isLoading}
-        statusTab={statusTab}
-        currentUserId={user?.id}
-        onView={detail.select}
-      />
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <TableRowsSkeleton
+              columns={[
+                "text",
+                "text",
+                "badge",
+                ...(showHandler ? (["text"] as const) : []),
+                ...(showResult ? (["text"] as const) : []),
+                "text",
+                "actions",
+              ]}
+            />
+          ) : sortedRows.length === 0 ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Liên hệ</TableHead>
+                  <SortableTableHead label="Số dòng hàng" field="itemCount" sortField={sortField} sortDir={sortDir} onSort={handleSort} className="text-right" />
+                  <TableHead>Trạng thái</TableHead>
+                  {showHandler && <TableHead>Người xử lý</TableHead>}
+                  {showResult && <TableHead>{RESULT_HEADER[statusTab] ?? "Ghi chú"}</TableHead>}
+                  <SortableTableHead label="Ngày gửi" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <TableHead className="text-right"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedRows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>
+                      <p className="font-medium">{r.contactName ?? r.contactPhone}</p>
+                      {r.contactName && <p className="text-xs text-muted-foreground">{r.contactPhone}</p>}
+                    </TableCell>
+                    <TableCell className="text-right">{r.itemCount}</TableCell>
+                    <TableCell>
+                      <Badge className={STATUS_BADGE_CLASS[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                    </TableCell>
+                    {showHandler && (
+                      <TableCell>
+                        {r.handledBy ? (
+                          r.handledBy.id === user?.id ? (
+                            <span className="font-medium">Bạn</span>
+                          ) : (
+                            <span className="text-muted-foreground">{r.handledBy.fullName ?? UNKNOWN_STAFF}</span>
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
+                    {showResult && (
+                      <TableCell className="max-w-64 text-muted-foreground">
+                        <TruncatedText text={resultText(r)} />
+                      </TableCell>
+                    )}
+                    <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setSelectedId(r.id)}>
+                        Xem
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
 
-<<<<<<< HEAD
       <Sheet open={!!selectedId} onOpenChange={(open) => !open && setSelectedId(null)}>
         <SheetContent className="w-full gap-0 sm:max-w-[600px]">
           <SheetHeader>
@@ -301,18 +541,11 @@ export default function RequestQuotesPage() {
           )}
         </SheetContent>
       </Sheet>
-=======
-      <RequestQuoteDetailSheet
-        detail={detail}
-        onReject={() => openAction("reject")}
-        onCreateOrder={() => openAction("createOrder")}
-      />
->>>>>>> 95e3bf30d530abb8e6b8db115141d656132f54c2
 
       <ConfirmationDialog
         open={overrideAction !== null}
         title="Thao tác trên yêu cầu của người khác?"
-        description={`Yêu cầu đang do ${handlerName(quote?.handledBy)} xử lý. Bạn vẫn muốn tiếp tục?`}
+        description={`Yêu cầu đang do ${handlerName ?? UNKNOWN_STAFF} xử lý. Bạn vẫn muốn tiếp tục?`}
         confirmLabel="Tiếp tục"
         onOpenChange={(open) => !open && setOverrideAction(null)}
         onConfirm={() => {
@@ -322,18 +555,37 @@ export default function RequestQuotesPage() {
         }}
       />
 
-      <RejectQuoteDialog
-        key={dialog.key}
-        open={dialog.action === "reject"}
-        isLoading={detail.isActing}
-        onOpenChange={(open) => !open && closeDialog()}
-        onReject={(reason) => detail.reject(reason, closeDialog)}
-      />
+      <ConfirmationDialog
+        open={isRejectOpen}
+        title="Từ chối yêu cầu"
+        description="Khách hàng sẽ nhận được thông báo kèm lý do này, nên viết ngắn gọn và lịch sự."
+        confirmLabel="Từ chối"
+        destructive
+        isLoading={isActing}
+        confirmDisabled={!rejectReason.trim()}
+        error={rejectError}
+        onOpenChange={setIsRejectOpen}
+        onConfirm={handleReject}
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="quote-reject-reason">Lý do từ chối *</Label>
+          <Textarea
+            id="quote-reject-reason"
+            maxLength={TEXT_MAX}
+            placeholder="Ví dụ: Mã BM11 tạm hết hàng trong tháng 12"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+          />
+          <p className="text-right text-xs text-muted-foreground">
+            {rejectReason.length}/{TEXT_MAX}
+          </p>
+        </div>
+      </ConfirmationDialog>
 
       {quote && (
         <CreateOrderDialog
-          open={dialog.action === "createOrder"}
-          onOpenChange={(open) => !open && closeDialog()}
+          open={isCreateOrderOpen}
+          onOpenChange={setIsCreateOrderOpen}
           onCreated={handleOrderCreated}
           initialQuote={{
             requestQuoteId: quote.id,
@@ -347,7 +599,6 @@ export default function RequestQuotesPage() {
     </div>
   )
 }
-<<<<<<< HEAD
 
 /** One line, cut with "…"; the full text is in the native tooltip. */
 function TruncatedText({ text }: { text: string | null }) {
@@ -609,5 +860,3 @@ function ProcessTimeline({
     </ol>
   )
 }
-=======
->>>>>>> 95e3bf30d530abb8e6b8db115141d656132f54c2
