@@ -24,7 +24,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
 import { copyToClipboard } from "@/lib/clipboard"
-import { formatDateTime, formatRelativeTime, initialsOf } from "@/lib/format"
+import { formatDateTime, formatNumber, formatRelativeTime, formatVND, initialsOf } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 import { requestQuoteService } from "@/services/requestQuoteService"
@@ -32,13 +32,14 @@ import type {
   ApiActorSummary,
   ApiOrder,
   ApiRequestQuote,
+  ApiRequestQuoteItem,
   ApiRequestQuoteStatus,
   ApiRequestQuoteSummary,
 } from "@/types"
 
 import { RequestQuoteSummaryCards } from "./RequestQuoteSummaryCards"
-import { LIST_PAGE_SIZE } from "@/lib/pagination"
 
+const PAGE_SIZE = 20
 const TEXT_MAX = 500
 const UNKNOWN_STAFF = "Nhân viên không xác định"
 
@@ -161,7 +162,7 @@ export default function RequestQuotesPage() {
       const result = await requestQuoteService.list({
         status: statusTab === "all" ? undefined : statusTab,
         page,
-        size: LIST_PAGE_SIZE,
+        size: PAGE_SIZE,
       })
       setRows(result.content)
       setTotalPages(result.totalPages)
@@ -310,23 +311,15 @@ export default function RequestQuotesPage() {
     }
   }
 
-  /**
-   * Called after `CreateOrderDialog` created the order with `requestQuoteId`: BE links it and moves the
-   * quote to ORDERED itself. Fallback for a BE without that support (it silently ignores the field):
-   * if the quote is still not ORDERED, mark it by hand. Remove once BE 2026-12-04 is live.
-   */
   async function handleOrderCreated(order: ApiOrder) {
     if (!quote) return
     setIsCreateOrderOpen(false)
     try {
-      let updated = await requestQuoteService.get(quote.id)
-      if (updated.status !== "ORDERED") {
-        updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
-      }
+      const updated = await requestQuoteService.get(quote.id)
       toast.success(`Đã tạo đơn ${order.code} từ yêu cầu đặt sỉ.`)
       await applyUpdated(updated)
     } catch (e) {
-      setDetailError(getApiErrorMessage(e, "Đã tạo đơn nhưng không đánh dấu được yêu cầu là đã tạo đơn."))
+      setDetailError(getApiErrorMessage(e, "Đã tạo đơn. Không tải lại được chi tiết yêu cầu đặt sỉ."))
     }
   }
 
@@ -362,7 +355,19 @@ export default function RequestQuotesPage() {
 
       <Card>
         <CardContent className="p-0">
-          {!isLoading && sortedRows.length === 0 ? (
+          {isLoading ? (
+            <TableRowsSkeleton
+              columns={[
+                "text",
+                "text",
+                "badge",
+                ...(showHandler ? (["text"] as const) : []),
+                ...(showResult ? (["text"] as const) : []),
+                "text",
+                "actions",
+              ]}
+            />
+          ) : sortedRows.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
           ) : (
             <Table>
@@ -378,13 +383,7 @@ export default function RequestQuotesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5 + (showHandler ? 1 : 0) + (showResult ? 1 : 0)} className="p-0">
-                      <TableRowsSkeleton columns={["text", "text", "badge", ...(showHandler ? (["text"] as const) : []), ...(showResult ? (["text"] as const) : []), "text", "actions"]} />
-                    </TableCell>
-                  </TableRow>
-                ) : sortedRows.map((r) => (
+                {sortedRows.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
                       <p className="font-medium">{r.contactName ?? r.contactPhone}</p>
@@ -505,38 +504,7 @@ export default function RequestQuotesPage() {
                   </Section>
                 )}
 
-                <Section title={`Sản phẩm (${quote.items.length} dòng)`}>
-                  <div className="rounded-lg border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Sản phẩm</TableHead>
-                          <TableHead>Đơn vị</TableHead>
-                          <TableHead className="text-right">SL</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {quote.items.map((item) => (
-                          <TableRow key={item.productUnitId}>
-                            <TableCell className="whitespace-normal">
-                              {item.productName ? (
-                                <>
-                                  <p className="font-medium">{item.productName}</p>
-                                  {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
-                                </>
-                              ) : (
-                                <p className="text-muted-foreground italic">Sản phẩm không còn tồn tại</p>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">{item.unitName ?? "—"}</TableCell>
-                            <TableCell className="text-right font-medium tabular-nums">{item.quantity}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Khách không gửi giá. Giá và chiết khấu được chốt khi tạo đơn.</p>
-                </Section>
+                <QuoteItems quote={quote} />
 
                 <Separator />
 
@@ -639,6 +607,129 @@ function TruncatedText({ text }: { text: string | null }) {
     <p className="truncate" title={text}>
       {text}
     </p>
+  )
+}
+
+function QuoteItems({ quote }: { quote: ApiRequestQuote }) {
+  const preview = quote.pricingPreview
+  const orderPricing = quote.orderPricing
+  const prices = new Map(preview?.items.map((item) => [item.productUnitId, item]))
+  const finalPrices = new Map(orderPricing?.items.map((item) => [item.productUnitId, item]))
+
+  function itemName(item: Pick<ApiRequestQuoteItem, "productName" | "sku">) {
+    if (!item.productName) return <p className="italic text-muted-foreground">Sản phẩm không còn tồn tại</p>
+    return (
+      <>
+        <p className="font-medium">{item.productName}</p>
+        {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
+      </>
+    )
+  }
+
+  return (
+    <Section title={`Sản phẩm (${quote.items.length} dòng)`}>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Sản phẩm</TableHead>
+              <TableHead className="text-right">Số lượng</TableHead>
+              {(preview || orderPricing) && (
+                <TableHead className="text-right">{orderPricing ? "Thành tiền đã chốt" : "Thành tiền dự kiến"}</TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {quote.items.map((item) => {
+              const price = prices.get(item.productUnitId)
+              const finalPrice = finalPrices.get(item.productUnitId)
+              const amounts = finalPrice ?? price
+              const baseUnit = price?.baseUnitName ?? "đơn vị cơ sở"
+              const expiryQuantity = amounts?.expiryDiscountQuantity ?? 0
+              const regularQuantity = (finalPrice?.quantity ?? item.quantity) - expiryQuantity
+              return (
+                <TableRow key={item.productUnitId}>
+                  <TableCell className="min-w-36 whitespace-normal">
+                    {itemName(finalPrice ?? item)}
+                    {price?.wholesaleMinBaseQuantity != null && price.wholesaleDiscountPercent != null && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Tổng {formatNumber(price.requestedBaseQuantity)} {baseUnit} · Bậc từ{" "}
+                        {formatNumber(price.wholesaleMinBaseQuantity)} {baseUnit}, giảm {formatNumber(price.wholesaleDiscountPercent)}%
+                      </p>
+                    )}
+                    {finalPrice?.wholesaleDiscountPercent != null && (
+                      <p className="mt-1 text-xs text-muted-foreground">Bậc sỉ {formatNumber(finalPrice.wholesaleDiscountPercent)}%</p>
+                    )}
+                    {price?.insufficientStock && <p className="mt-1 text-xs text-warning">Tồn kho chưa đủ cho yêu cầu này</p>}
+                    {preview && !price && <p className="mt-1 text-xs text-muted-foreground">Chưa thể tính giá</p>}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {formatNumber(finalPrice?.quantity ?? item.quantity)} {finalPrice?.unitName ?? item.unitName}
+                  </TableCell>
+                  {(preview || orderPricing) && (
+                    <TableCell className="text-right tabular-nums">
+                      <p className="font-medium">{amounts ? formatVND(amounts.lineTotal) : "—"}</p>
+                      {amounts && regularQuantity > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {formatNumber(regularQuantity)} × {formatVND(amounts.unitPrice)}
+                          {amounts.appliedDiscountPercent != null && amounts.appliedDiscountPercent > 0 &&
+                            ` · Giảm ${formatNumber(amounts.appliedDiscountPercent)}%`}
+                        </p>
+                      )}
+                      {expiryQuantity > 0 && amounts?.expiryDiscountUnitPrice != null && (
+                        <p className="text-xs text-warning">
+                          {formatNumber(expiryQuantity)} × {formatVND(amounts.expiryDiscountUnitPrice)} · Cận hạn
+                        </p>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      {preview?.productsTotal != null && preview.subtotalBeforeDiscount != null && preview.discountAmount != null && (
+        <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
+          <div className="flex justify-between gap-3">
+            <dt>Tiền hàng trước giảm</dt>
+            <dd>{formatVND(preview.subtotalBeforeDiscount)}</dd>
+          </div>
+          {preview.discountAmount > 0 && (
+            <div className="flex justify-between gap-3">
+              <dt>Tổng giảm giá</dt>
+              <dd>−{formatVND(preview.discountAmount)}</dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
+            <dt>Tiền hàng dự kiến</dt>
+            <dd>{formatVND(preview.productsTotal)}</dd>
+          </div>
+        </dl>
+      )}
+      {preview && (
+        <p className="text-xs text-muted-foreground">
+          {preview.productsTotal == null
+            ? "Chưa có tổng tiền vì một số dòng chưa thể tính giá."
+            : "Giá dự kiến chưa gồm phí giao hàng và voucher."}
+        </p>
+      )}
+      {orderPricing && (
+        <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
+          <div className="flex justify-between gap-3"><dt>Tiền hàng đã chốt</dt><dd>{formatVND(orderPricing.productsTotal)}</dd></div>
+          {orderPricing.orderDiscountAmount > 0 && (
+            <div className="flex justify-between gap-3"><dt>Giảm giá đơn</dt><dd>−{formatVND(orderPricing.orderDiscountAmount)}</dd></div>
+          )}
+          {orderPricing.voucherDiscountAmount > 0 && (
+            <div className="flex justify-between gap-3"><dt>Voucher</dt><dd>−{formatVND(orderPricing.voucherDiscountAmount)}</dd></div>
+          )}
+          <div className="flex justify-between gap-3"><dt>Phí vận chuyển</dt><dd>{formatVND(orderPricing.shippingFee)}</dd></div>
+          <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
+            <dt>Tổng thanh toán đã chốt</dt><dd>{formatVND(orderPricing.total)}</dd>
+          </div>
+        </dl>
+      )}
+    </Section>
   )
 }
 

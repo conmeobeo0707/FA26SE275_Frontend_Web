@@ -31,6 +31,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { getApiErrorMessage } from "@/lib/apiError"
+import { normalizeForSearch } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 import { adminHobbyService } from "@/services/hobbyService"
@@ -48,14 +49,6 @@ interface HobbyFormState {
 }
 
 const EMPTY_FORM: HobbyFormState = { name: "", description: "" }
-
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-}
 
 /**
  * ADMIN CRUD for hobbies (`/api/v1/admin/hobbies`) used by the recommendation engine.
@@ -96,12 +89,12 @@ export default function HobbyManagementPage() {
   }, [])
 
   const visibleHobbies = useMemo(() => {
-    const query = normalize(search.trim())
+    const query = normalizeForSearch(search.trim())
     return hobbies.filter((hobby) => {
       if (statusFilter === "active" && !hobby.active) return false
       if (statusFilter === "inactive" && hobby.active) return false
       if (!query) return true
-      return normalize(hobby.name).includes(query) || normalize(hobby.description ?? "").includes(query)
+      return normalizeForSearch(hobby.name).includes(query) || normalizeForSearch(hobby.description ?? "").includes(query)
     })
   }, [hobbies, search, statusFilter])
 

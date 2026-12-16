@@ -37,6 +37,7 @@ export const ROUTES = {
     recommendationKnowledge: "/admin/recommendations/knowledge",
     recommendationTraining: "/admin/recommendations/train",
     hobbies: "/admin/hobbies",
+    allergens: "/admin/allergens",
   },
 
   // Manager (was Store)
@@ -59,6 +60,7 @@ export const ROUTES = {
     stockTransactions: "/manager/stock-transactions",
     damagedGoods: "/manager/damaged-goods",
     requestQuotes: "/manager/request-quotes",
+    supportRequests: "/manager/support-requests",
     receiptVouchers: "/manager/receipt-vouchers",
     financialReport: "/manager/financial-report",
   },

@@ -6,7 +6,9 @@ export const ApiShipmentStatus = {
   InTransit: "IN_TRANSIT",
   Delivered: "DELIVERED",
   Failed: "FAILED",
+  Returning: "RETURNING",
   Returned: "RETURNED",
+  Lost: "LOST",
   Cancelled: "CANCELLED",
 } as const;
 
@@ -23,6 +25,11 @@ export interface ShippingRatesRequest {
   districtCode: string;
   wardCode: string;
   items: OrderItemRequest[];
+}
+
+export interface QuoteShippingRatesRequest extends Omit<ShippingRatesRequest, "items"> {
+  requestQuoteId: string;
+  priceToken: string;
 }
 
 export interface ApiShippingRate {

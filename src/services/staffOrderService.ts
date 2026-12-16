@@ -1,3 +1,4 @@
+import axios from "axios";
 import type {
   ApiEnvelope,
   ApiOrder,
@@ -5,8 +6,11 @@ import type {
   ApiOrderPaymentMethod,
   ApiOrderStatus,
   ApiOrderSummary,
+  ApiRequestQuoteCheckoutPrice,
+  ApiShippingRate,
   CancelOrderRequest,
   OrderStatusSummary,
+  QuoteShippingRatesRequest,
   RevenuePeriodType,
   RevenueReportResponse,
   SpringPage,
@@ -15,6 +19,12 @@ import type {
 } from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
+
+export function readChangedQuotePrice(error: unknown): ApiRequestQuoteCheckoutPrice | undefined {
+  if (!axios.isAxiosError<ApiEnvelope<ApiRequestQuoteCheckoutPrice> & { code?: string }>(error) ||
+      error.response?.status !== 409 || error.response.data.code !== "REQUEST_QUOTE_PRICE_CHANGED") return undefined;
+  return error.response.data.data;
+}
 
 export interface ListStaffOrdersParams {
   status?: ApiOrderStatus;
@@ -34,6 +44,11 @@ export interface RevenueReportParams {
 export const staffOrderService = {
   async create(payload: StaffCreateOrderRequest): Promise<ApiOrder> {
     const res = await api.post<ApiEnvelope<ApiOrder>>("/api/v1/staff/orders", payload);
+    return res.data.data;
+  },
+
+  async quoteShippingRates(payload: QuoteShippingRatesRequest): Promise<ApiShippingRate[]> {
+    const res = await api.post<ApiEnvelope<ApiShippingRate[]>>("/api/v1/staff/orders/quote-shipping-rates", payload);
     return res.data.data;
   },
 

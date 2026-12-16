@@ -8,6 +8,7 @@ export const ORDER_STATUS_LABEL = {
   [ApiOrderStatus.ReadyToShip]: "Sẵn sàng giao",
   [ApiOrderStatus.Shipping]: "Đang giao",
   [ApiOrderStatus.Delivered]: "Đã giao",
+  [ApiOrderStatus.Returned]: "Đã hoàn hàng",
   [ApiOrderStatus.Cancelled]: "Đã hủy",
 } satisfies Record<ApiOrderStatus, string>
 
@@ -18,5 +19,6 @@ export const ORDER_STATUS_TONE = {
   [ApiOrderStatus.ReadyToShip]: "progress",
   [ApiOrderStatus.Shipping]: "active",
   [ApiOrderStatus.Delivered]: "success",
+  [ApiOrderStatus.Returned]: "returned",
   [ApiOrderStatus.Cancelled]: "danger",
 } satisfies Record<ApiOrderStatus, StatusTone>

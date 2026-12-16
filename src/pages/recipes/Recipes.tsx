@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
 import { DataPagination } from "@/components/common/DataPagination";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
-import { RecommendedRecipes } from "./RecommendedRecipes";
+import { RecommendedRecipes } from "@/components/recipes/RecommendedRecipes";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeCategoryService } from "@/services/recipeCategoryService";
 import { mapApiRecipeToCard } from "@/lib/recipeAdapters";
@@ -24,43 +25,36 @@ export default function Recipes() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  useDebouncedEffect(() => {
     let cancelled = false;
-
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setIsLoading(true);
-      setError(null);
-      Promise.all([
-        recipeApiService.search({
-          search: query.trim() || undefined,
-          recipeStatus: ApiRecipeStatus.Published,
-          page,
-          size: PAGE_SIZE,
-        }),
-        recipeCategoryService.list(undefined, { size: 100 }),
-      ])
-        .then(([recipePage, categoryPage]) => {
-          if (cancelled) return;
-          const categoryNames = new Map(categoryPage.content.map((category) => [category.id, category.name]));
-          setTotalPages(recipePage.totalPages);
-          setRecipes(recipePage.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
-        })
-        .catch(() => {
-          if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.");
-        })
-        .finally(() => {
-          if (!cancelled) setIsLoading(false);
-        });
-    }, SEARCH_DEBOUNCE_MS);
-
+    setIsLoading(true);
+    setError(null);
+    Promise.all([
+      recipeApiService.search({
+        search: query.trim() || undefined,
+        recipeStatus: ApiRecipeStatus.Published,
+        page,
+        size: PAGE_SIZE,
+      }),
+      recipeCategoryService.list(undefined, { size: 100 }),
+    ])
+      .then(([recipePage, categoryPage]) => {
+        if (cancelled) return;
+        const categoryNames = new Map(categoryPage.content.map((category) => [category.id, category.name]));
+        setTotalPages(recipePage.totalPages);
+        setRecipes(recipePage.content.map((recipe) => mapApiRecipeToCard(recipe, categoryNames.get(recipe.categoryId ?? ""))));
+      })
+      .catch(() => {
+        if (!cancelled) setError("Không thể tải công thức. Vui lòng thử lại.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
     return () => {
       cancelled = true;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query, page]);
+  }, [query, page], SEARCH_DEBOUNCE_MS);
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,6 +1,8 @@
 import type {
   ApiEnvelope,
+  ApiOrderPaymentMethod,
   ApiRequestQuote,
+  ApiRequestQuoteCheckoutPrice,
   ApiRequestQuoteStaffSummary,
   ApiRequestQuoteStatus,
   ApiRequestQuoteSummary,
@@ -36,6 +38,14 @@ export const requestQuoteService = {
 
   async get(id: string): Promise<ApiRequestQuote> {
     const res = await api.get<ApiEnvelope<ApiRequestQuote>>(`/api/v1/staff/request-quotes/${id}`);
+    return res.data.data;
+  },
+
+  async orderPricing(id: string, paymentMethod: ApiOrderPaymentMethod): Promise<ApiRequestQuoteCheckoutPrice> {
+    const res = await api.get<ApiEnvelope<ApiRequestQuoteCheckoutPrice>>(
+      `/api/v1/staff/request-quotes/${id}/order-pricing`,
+      { params: { paymentMethod } },
+    );
     return res.data.data;
   },
 
