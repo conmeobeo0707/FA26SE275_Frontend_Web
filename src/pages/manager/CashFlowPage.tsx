@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useState } from "react"
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import { PageHeader } from "@/components/common/PageHeader"
+import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { CashFlowChart } from "@/components/dashboard/manager/CashFlowChart"
+import { SupplierDebtCard } from "@/components/dashboard/manager/SupplierDebtCard"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { BarChartSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useYearCashFlow } from "@/hooks/useYearCashFlow"
+import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
+import { roleDashboardService } from "@/services/roleDashboardService"
 import { fetchAllPages } from "@/services/pageParams"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
+import { cn } from "@/lib/utils"
+import type { CashFlowReport } from "@/types"
 
 interface Transaction {
   id: string
@@ -39,14 +45,42 @@ async function fetchReceiptsOfMonth(monthKey: string) {
   }
 }
 
-// Income in the chart = revenue of delivered orders; expense = expense vouchers. The transaction
-// list below additionally shows manually recorded receipt vouchers (money-in) next to expense
-// vouchers for the chosen month.
+interface TotalCardProps {
+  label: string
+  value: number | undefined
+  isLoading: boolean
+  className: string
+}
+
+function TotalCard({ label, value, isLoading, className }: TotalCardProps) {
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-8 w-32" />
+        ) : (
+          <p className={cn("text-2xl font-semibold", value !== undefined && className)}>
+            {value === undefined ? "—" : formatVND(value)}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+// The chart and totals are on a cash basis: receipt vouchers in, expense vouchers and supplier payments out.
+// The transaction list only has the vouchers; supplier payments live on the supplier debt page.
 export default function CashFlowPage() {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
-  const { data: monthly, isLoading, error } = useYearCashFlow(year)
+  const cashFlow = useDashboardQuery(["cash-flow", year], () =>
+    roleDashboardService.cashFlow({ from: `${year}-01`, to: `${year}-12` }),
+  )
+  const months = cashFlow.data?.months
 
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [txLoading, setTxLoading] = useState(true)
@@ -98,11 +132,17 @@ export default function CashFlowPage() {
     }
   }, [year, month])
 
+  // The BE has no yearly total; `months` always holds all 12 months, so the sums are exact.
   const totals = useMemo(() => {
-    const revenue = monthly.reduce((s, r) => s + r.revenue, 0)
-    const expense = monthly.reduce((s, r) => s + r.expense, 0)
-    return { revenue, expense, net: revenue - expense }
-  }, [monthly])
+    if (!months) return undefined
+    const sum = (pick: (month: CashFlowReport["months"][number]) => number) =>
+      months.reduce((total, month) => total + pick(month), 0)
+    return {
+      cashIn: sum((month) => month.cashIn),
+      cashOut: sum((month) => month.expenses + month.supplierPayments),
+      net: sum((month) => month.net),
+    }
+  }, [months])
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,63 +164,40 @@ export default function CashFlowPage() {
         }
       />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Doanh thu (đơn đã giao)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold text-success">{formatVND(totals.revenue)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng chi</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold text-destructive">{formatVND(totals.expense)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Dòng tiền ròng</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className={`text-2xl font-semibold ${totals.net >= 0 ? "text-success" : "text-destructive"}`}>{formatVND(totals.net)}</p>
-          </CardContent>
-        </Card>
+        <TotalCard label="Tiền thu" value={totals?.cashIn} isLoading={cashFlow.isPending} className="text-success" />
+        <TotalCard
+          label="Tiền chi"
+          value={totals?.cashOut}
+          isLoading={cashFlow.isPending}
+          className="text-destructive"
+        />
+        <TotalCard
+          label="Dòng tiền ròng"
+          value={totals?.net}
+          isLoading={cashFlow.isPending}
+          className={totals && totals.net < 0 ? "text-destructive" : "text-success"}
+        />
       </div>
 
-      <Card>
-        <CardContent>
-          {isLoading ? (
-            <BarChartSkeleton bars={12} height={280} />
-          ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={monthly}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} width={0} />
-                <Tooltip
-                  formatter={(value, name) => [formatVND(Number(value)), name]}
-                  labelFormatter={(label) => {
-                    const row = monthly.find((r) => r.label === label)
-                    return row ? `${label} · Ròng: ${formatVND(row.net)}` : label
-                  }}
-                />
-                <Legend />
-                <Bar dataKey="revenue" name="Doanh thu" fill="var(--color-success)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Chi phí" fill="var(--color-destructive)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
+      <DashboardCard
+        title={`Tiền vào, tiền ra năm ${year}`}
+        description="Tiền thu gồm cả phí ship và tính theo ngày thu, nên khác doanh thu"
+        query={cashFlow}
+        skeleton={<BarChartSkeleton bars={12} height={280} />}
+        isEmpty={(data) => data.months.every((m) => m.cashIn === 0 && m.expenses === 0 && m.supplierPayments === 0)}
+        emptyText="Chưa có khoản thu chi nào trong năm này."
+      >
+        {(data) => <CashFlowChart months={data.months} />}
+      </DashboardCard>
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Giao dịch (phiếu thu / phiếu chi)</h2>
+      <SupplierDebtCard query={cashFlow} />
+
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Giao dịch (phiếu thu / phiếu chi)</h2>
+          <p className="text-sm text-muted-foreground">Không gồm tiền trả nhà cung cấp</p>
+        </div>
         <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
           <SelectTrigger aria-label="Tháng" className="w-36">
             <SelectValue />

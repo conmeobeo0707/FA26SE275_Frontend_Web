@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell, FileText, MessageCircle, Package, PackageMinus, Star, Video } from "lucide-react";
+import { Bell, FileText, LifeBuoy, MessageCircle, Package, PackageMinus, Star, Video } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { NOTIFICATION_TARGET_MISSING, resolveNotificationTarget } from "@/lib/notificationTarget";
 import { notificationService } from "@/services/notificationService";
@@ -15,6 +15,7 @@ const ICONS: Record<NotificationRefType, typeof Bell> = {
   REQUEST_QUOTE: FileText,
   RECIPE_VIDEO: Video,
   PRODUCT: PackageMinus,
+  SUPPORT_REQUEST: LifeBuoy,
 };
 
 export function notificationIcon(refType: NotificationRefType | null): typeof Bell {

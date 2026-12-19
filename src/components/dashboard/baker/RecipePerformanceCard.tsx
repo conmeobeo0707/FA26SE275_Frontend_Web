@@ -1,0 +1,76 @@
+import { Link } from "react-router-dom"
+
+import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ROUTES } from "@/config/routes"
+import { useDashboardQuery } from "@/hooks/useDashboardQuery"
+import { formatRate } from "@/lib/dashboardRange"
+import { formatNumber } from "@/lib/format"
+import { roleDashboardService } from "@/services/roleDashboardService"
+import type { RecipeDashboardScope } from "@/types"
+
+const LIMIT = 10
+
+interface RecipePerformanceCardProps {
+  scope: RecipeDashboardScope
+  range: { from: string; to: string }
+}
+
+export function RecipePerformanceCard({ scope, range }: RecipePerformanceCardProps) {
+  const query = useDashboardQuery(["recipe-performance", scope, range], () =>
+    roleDashboardService.recipePerformance(scope, { ...range, limit: LIMIT }),
+  )
+
+  return (
+    <DashboardCard
+      title="Hiệu quả từng công thức"
+      description={`${LIMIT} công thức nhiều khách xem nhất. Nhiều người xem mà ít người lưu thì nên xem lại nội dung, ảnh`}
+      query={query}
+      skeleton={<TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />}
+      isEmpty={(data) => data.items.length === 0}
+      emptyText="Chưa có công thức nào được xem trong khoảng này."
+    >
+      {(data) => (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Công thức</TableHead>
+              <TableHead className="text-right">Khách xem</TableHead>
+              <TableHead className="text-right">Khách lưu</TableHead>
+              <TableHead className="text-right">Tỷ lệ lưu</TableHead>
+              <TableHead className="text-right">Điểm đánh giá</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.items.map((item) => (
+              <TableRow key={item.recipeId}>
+                <TableCell className="max-w-72 truncate font-medium" title={item.title}>
+                  <Link to={ROUTES.BAKERSTAFF.recipeDetail(item.recipeId)} className="hover:underline">
+                    {item.title}
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatNumber(item.viewers)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatNumber(item.savers)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {item.saveRate === null ? (
+                    <span className="text-muted-foreground">Chưa đủ dữ liệu</span>
+                  ) : (
+                    formatRate(item.saveRate)
+                  )}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {item.ratingCount === 0 ? (
+                    <span className="text-muted-foreground">Chưa có</span>
+                  ) : (
+                    `${formatNumber(item.averageRating)} (${formatNumber(item.ratingCount)})`
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </DashboardCard>
+  )
+}

@@ -329,6 +329,10 @@ export interface ApiRecipe {
   viewCount?: number;
   bookmarkCount?: number;
   ratingCount?: number;
+  /** From the ingredients' tags; `UNKNOWN` when at least one is not tagged yet. */
+  vegetarianStatus?: VegetarianStatus;
+  /** Allergens of the recipe's ingredients — on `GET /recipes/{id}` only, not on search rows. */
+  allergens?: Allergen[];
   /** recipe-level tool rows (`RecipeToolItemResponse`) — not the flat catalog `Tool`, not `RecipeToolLink`. */
   tools: RecipeToolItem[];
   /** recipe-level ingredient rows (`RecipeIngredientItemResponse`) — not the flat catalog `Ingredient`, not `RecipeIngredientLink`. */

@@ -28,10 +28,13 @@ export const ApiReplacementCause = {
 
 export type ApiReplacementCause = (typeof ApiReplacementCause)[keyof typeof ApiReplacementCause];
 
-/** BE `SupportRequestResponse`. It carries only `orderId`, no order code or customer. */
+/** BE `SupportRequestResponse`. */
 export interface ApiSupportRequest {
   id: string;
   orderId: string;
+  orderCode: string | null;
+  /** Name on the customer's account; can differ from the order's `receiverName`. */
+  customerName: string | null;
   type: "REFUND" | "COMPLAINT";
   reason: ApiSupportRequestReason;
   status: ApiSupportRequestStatus;
