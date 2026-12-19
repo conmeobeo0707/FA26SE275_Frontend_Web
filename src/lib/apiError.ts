@@ -195,6 +195,12 @@ const STATIC_ERRORS: Record<string, string> = {
   INVALID_VIDEO_TYPE: "Chỉ nhận video MP4, MOV hoặc WebM.",
   MEDIA_NOT_FOUND: "Không tìm thấy ảnh/video này.",
   MEDIA_IN_USE: "Ảnh/video đang được sử dụng nên không xóa được.",
+  // Recipe media and step numbering (BE `RecipeMediaHelper`)
+  MEDIA_ALREADY_ATTACHED: "Ảnh hoặc video này đã dùng ở nơi khác, hãy tải lên tệp khác.",
+  MEDIA_TYPE_MISMATCH: "Có tệp sai loại: ảnh đặt ở chỗ video hoặc ngược lại.",
+  DUPLICATE_MEDIA_IDS: "Một ảnh đang được dùng hai lần trong công thức.",
+  STEP_NUMBER_DUPLICATE: "Có hai bước trùng số thứ tự.",
+  STEP_NUMBER_NOT_CONTINUOUS: "Số thứ tự các bước phải liên tục từ 1.",
   INVALID_FILE_TYPE: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
   FILE_STORAGE_FAILED: "Không lưu được ảnh. Vui lòng thử lại.",
 

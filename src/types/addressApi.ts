@@ -21,11 +21,3 @@ export interface ApiCustomerAddress {
   defaultAddress: boolean;
   createdAt: string;
 }
-
-/** A row from the staff/manager customer search (`GET /api/v1/staff/customers`). */
-export interface StaffCustomerSummaryResponse {
-  customerId: string;
-  userId: string;
-  fullName: string;
-  phone: string;
-}
