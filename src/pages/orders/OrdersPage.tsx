@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search } from "lucide-react"
 
+import { Banner } from "@/components/common/Banner"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
@@ -103,6 +104,8 @@ const SHIPMENT_STATUS_LABEL: Record<ApiShipmentStatus, string> = {
  */
 const isReplacementRow = (o: ApiOrderSummary) => o.total === 0 && o.paymentMethod === "COD"
 const isReplacementOrder = (o: ApiOrder) => o.type === ApiOrderType.Replacement
+/** Only the PayOS webhook moves an order out of AWAITING_PAYMENT, so any later status means the money was taken. */
+const isPaidOnline = (o: ApiOrder) => o.paymentMethod === "PAYOS" && o.status !== "AWAITING_PAYMENT"
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export default function OrdersPage() {
@@ -604,6 +607,12 @@ export default function OrdersPage() {
         isLoading={isActing}
         onConfirm={() => void handleCancel()}
       >
+        {order && isPaidOnline(order) && (
+          <Banner tone="warning">
+            Khách đã chuyển khoản {formatVND(order.total)} và tiền không tự hoàn. Sau khi hủy, hãy báo khách mở đơn này trong ứng dụng và
+            gửi yêu cầu hoàn tiền để Manager xử lý.
+          </Banner>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="order-cancel-reason">Lý do hủy (không bắt buộc)</Label>
           <Textarea

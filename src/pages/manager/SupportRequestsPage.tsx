@@ -101,7 +101,7 @@ export default function SupportRequestsPage() {
   const [categoryTypes, setCategoryTypes] = useState<Set<ExpenseCategoryType> | null>(null)
   const hasCategory = (type: ExpenseCategoryType) => categoryTypes === null || categoryTypes.has(type)
 
-  const order = useRequestOrder(selected?.orderId)
+  const { order, reload: reloadOrder } = useRequestOrder(selected?.orderId)
 
   /** Drops the response of a superseded request. */
   const requestId = useRef(0)
@@ -203,11 +203,12 @@ export default function SupportRequestsPage() {
       if (document.visibilityState !== "visible") return
       void load(true)
       if (openId) void loadDetail(openId)
+      reloadOrder()
       loadCategories()
     }
     document.addEventListener("visibilitychange", onVisible)
     return () => document.removeEventListener("visibilitychange", onVisible)
-  }, [load, loadDetail, loadCategories, openId])
+  }, [load, loadDetail, loadCategories, reloadOrder, openId])
 
   function openRequest(request: ApiSupportRequest) {
     // Shown at once from the row, then refreshed by the effect on `openId`.
