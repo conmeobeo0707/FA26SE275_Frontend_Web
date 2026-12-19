@@ -1,0 +1,81 @@
+import { BarList } from "@/components/dashboard/BarList"
+import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
+import { useDashboardQuery } from "@/hooks/useDashboardQuery"
+import { formatNumber } from "@/lib/format"
+import { roleDashboardService } from "@/services/roleDashboardService"
+import type { ContentGap } from "@/types"
+
+const SKILL_LABEL: Record<ContentGap["customersBySkill"][number]["key"], string> = {
+  BEGINNER: "Mới bắt đầu",
+  INTERMEDIATE: "Trung bình",
+  ADVANCED: "Nâng cao",
+  UNKNOWN: "Chưa khai báo",
+}
+
+const DIFFICULTY_LABEL: Record<ContentGap["recipesByDifficulty"][number]["key"], string> = {
+  EASY: "Dễ",
+  MEDIUM: "Trung bình",
+  HARD: "Khó",
+}
+
+/** Always about every staff recipe: the BE takes no scope or period here. */
+export function ContentGapCard() {
+  const query = useDashboardQuery(["content-gap"], roleDashboardService.contentGap)
+
+  return (
+    <DashboardCard
+      title="Nên viết gì tiếp theo"
+      description="Tính trên công thức của mọi nhân viên. Loại được xem nhiều mà ít công thức là loại nên viết thêm"
+      query={query}
+      skeleton={<LinesSkeleton lines={6} className="h-8 w-full" />}
+    >
+      {(data) => (
+        <div className="flex flex-col gap-6">
+          <section>
+            <h3 className="mb-2 text-sm font-medium">Lượt xem trung bình mỗi công thức, theo danh mục</h3>
+            {data.categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Chưa có công thức nào được đăng.</p>
+            ) : (
+              <div className="max-h-80 overflow-y-auto" tabIndex={0} role="region" aria-label="Lượt xem theo danh mục">
+                <BarList
+                  items={data.categories.map((category) => ({
+                    key: category.id ?? "none",
+                    label: category.name ?? "Chưa có danh mục",
+                    value: category.viewsPerRecipe,
+                    display: formatNumber(category.viewsPerRecipe),
+                    hint: `${formatNumber(category.recipes)} công thức · ${formatNumber(category.views)} lượt xem`,
+                  }))}
+                />
+              </div>
+            )}
+          </section>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <section>
+              <h3 className="mb-2 text-sm font-medium">Khách theo trình độ</h3>
+              <BarList
+                items={data.customersBySkill.map((item) => ({
+                  key: item.key,
+                  label: SKILL_LABEL[item.key] ?? item.key,
+                  value: item.count,
+                  display: formatNumber(item.count),
+                }))}
+              />
+            </section>
+            <section>
+              <h3 className="mb-2 text-sm font-medium">Công thức theo độ khó</h3>
+              <BarList
+                items={data.recipesByDifficulty.map((item) => ({
+                  key: item.key,
+                  label: DIFFICULTY_LABEL[item.key] ?? item.key,
+                  value: item.count,
+                  display: formatNumber(item.count),
+                }))}
+              />
+            </section>
+          </div>
+        </div>
+      )}
+    </DashboardCard>
+  )
+}

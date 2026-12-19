@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ArrowRight,
 } from "lucide-react";
+import { FeaturedRecipes } from "@/components/recipes/FeaturedRecipes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
@@ -102,6 +103,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <FeaturedRecipes />
 
       {/* Feature grid */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">

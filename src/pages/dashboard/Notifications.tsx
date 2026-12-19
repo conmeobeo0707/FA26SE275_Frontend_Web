@@ -34,6 +34,7 @@ const TYPE_LABEL: Record<NotificationRefType, string> = {
   COMMENT: "Bình luận",
   RATING: "Đánh giá",
   RECIPE_VIDEO: "Video AI",
+  SUPPORT_REQUEST: "Hỗ trợ",
 };
 
 const EMPTY_STATE: Record<ReadTab, { icon: typeof Inbox; title: string; description: string }> = {
