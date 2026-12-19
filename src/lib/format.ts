@@ -13,14 +13,17 @@ export const formatNumber = (n: number) => n.toLocaleString("vi-VN", { maximumFr
  */
 const parseServerDate = (s: string) => parseISO(s);
 
+/** A date field as BE may send it: rows inserted outside the app can have `null` timestamps. */
+type ServerDate = string | null | undefined;
+
 /** dd/MM/yyyy — for a `LocalDate`/`LocalDateTime` field; never locale-dependent. */
-export function formatDate(s: string): string {
-  return format(parseServerDate(s), "dd/MM/yyyy");
+export function formatDate(s: ServerDate): string {
+  return s ? format(parseServerDate(s), "dd/MM/yyyy") : "";
 }
 
 /** dd/MM/yyyy HH:mm — for a `LocalDateTime` field (server wall-clock, no timezone). */
-export function formatDateTime(s: string): string {
-  return format(parseServerDate(s), "dd/MM/yyyy HH:mm");
+export function formatDateTime(s: ServerDate): string {
+  return s ? format(parseServerDate(s), "dd/MM/yyyy HH:mm") : "";
 }
 
 /**
@@ -30,8 +33,8 @@ export function formatDateTime(s: string): string {
 export const formatInstant = formatDateTime;
 
 /** "5 phút trước" — relative time for UX contexts like notification feeds. */
-export function formatRelativeTime(s: string): string {
-  return formatDistanceToNow(parseServerDate(s), { addSuffix: true, locale: vi });
+export function formatRelativeTime(s: ServerDate): string {
+  return s ? formatDistanceToNow(parseServerDate(s), { addSuffix: true, locale: vi }) : "";
 }
 
 /**
@@ -42,13 +45,13 @@ export function formatRelativeTime(s: string): string {
 const parseUtcLocalDateTime = (s: string) => parseISO(/(Z|[+-]\d{2}:?\d{2})$/.test(s) ? s : `${s}Z`);
 
 /** dd/MM/yyyy HH:mm in local (VN) time for a UTC wall-clock `LocalDateTime` (see `parseUtcLocalDateTime`). */
-export function formatDateTimeUtc(s: string): string {
-  return format(parseUtcLocalDateTime(s), "dd/MM/yyyy HH:mm");
+export function formatDateTimeUtc(s: ServerDate): string {
+  return s ? format(parseUtcLocalDateTime(s), "dd/MM/yyyy HH:mm") : "";
 }
 
 /** Relative time for a UTC wall-clock `LocalDateTime` (see `parseUtcLocalDateTime`). */
-export function formatRelativeTimeUtc(s: string): string {
-  return formatDistanceToNow(parseUtcLocalDateTime(s), { addSuffix: true, locale: vi });
+export function formatRelativeTimeUtc(s: ServerDate): string {
+  return s ? formatDistanceToNow(parseUtcLocalDateTime(s), { addSuffix: true, locale: vi }) : "";
 }
 
 /** Lower-case without Vietnamese diacritics, for client-side search: "Đậu phộng" → "dau phong". */
