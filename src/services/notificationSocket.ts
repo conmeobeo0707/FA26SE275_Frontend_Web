@@ -34,6 +34,13 @@ export function connectNotificationSocket(): void {
     webSocketFactory: () => new SockJS(WS_URL),
     connectHeaders: { Authorization: `Bearer ${token}` },
     reconnectDelay: 5000,
+    // Runs before every (re)connect. The BE rejects an expired token, and the one from sign-in may be long dead by then:
+    // this call goes through the axios interceptor, which refreshes it if needed.
+    beforeConnect: async (current) => {
+      await useNotificationStore.getState().refreshUnreadCount();
+      const latest = getAccessToken();
+      if (latest) current.connectHeaders = { Authorization: `Bearer ${latest}` };
+    },
     onConnect: () => {
       client?.subscribe("/user/queue/notifications", handleNotification);
       // The broker never replays pushes missed while disconnected: resync badge + open lists.

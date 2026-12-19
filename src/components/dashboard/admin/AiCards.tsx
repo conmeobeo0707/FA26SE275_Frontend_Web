@@ -2,6 +2,7 @@ import { BarList } from "@/components/dashboard/BarList"
 import { DailyAreaChart } from "@/components/dashboard/DailyAreaChart"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { Figure } from "@/components/dashboard/Figure"
+import { Progress } from "@/components/ui/progress"
 import { BarChartSkeleton, LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatRate } from "@/lib/dashboardRange"
@@ -76,6 +77,8 @@ function FeatureReliability({ feature }: { feature: Feature }) {
 export function AiCards({ range }: { range: { from: string; to: string } }) {
   const usage = useDashboardQuery(["ai-usage", range], () => roleDashboardService.aiUsage(range))
   const reliability = useDashboardQuery(["ai-reliability", range], () => roleDashboardService.aiReliability(range))
+  const conversion = useDashboardQuery(["ai-conversion", range], () => roleDashboardService.aiConversion(range))
+  const windowDays = conversion.data?.windowDays
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -121,6 +124,37 @@ export function AiCards({ range }: { range: { from: string; to: string } }) {
             {data.features.map((feature) => (
               <FeatureReliability key={feature.feature} feature={feature} />
             ))}
+          </div>
+        )}
+      </DashboardCard>
+
+      <DashboardCard
+        className="lg:col-span-2"
+        title="Mua hàng sau khi dùng AI"
+        description={
+          windowDays === undefined
+            ? "Khách có đơn đã giao, đặt sau khi dùng AI"
+            : `Khách có đơn đã giao, đặt trong ${windowDays} ngày sau khi dùng AI`
+        }
+        query={conversion}
+        skeleton={<LinesSkeleton lines={3} />}
+        // The BE only judges a use once the window after it is over, so a short range is nearly always empty.
+        isEmpty={(data) => data.aiCustomers === 0}
+        emptyText={`Chưa đủ dữ liệu: lượt dùng AI chỉ được tính sau ${windowDays} ngày. Hãy thử chọn kỳ dài hơn.`}
+      >
+        {(data) => (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-2xl font-semibold">{formatRate(data.conversionRate)}</p>
+              <p className="text-sm text-muted-foreground">
+                {formatNumber(data.purchasedCustomers)}/{formatNumber(data.aiCustomers)} khách
+              </p>
+            </div>
+            <Progress value={data.conversionRate ?? 0} aria-label="Tỷ lệ khách mua hàng sau khi dùng AI" />
+            <p className="text-xs text-muted-foreground">
+              Chưa tính lượt dùng AI trong {data.windowDays} ngày gần nhất. Đây là mối liên hệ, chưa chứng minh AI khiến
+              khách mua hàng.
+            </p>
           </div>
         )}
       </DashboardCard>

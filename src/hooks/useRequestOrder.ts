@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrder } from "@/types"
@@ -6,9 +6,15 @@ import type { ApiOrder } from "@/types"
 /**
  * The order behind the open support request: its item names, receiver and how far it has got aren't in the request.
  * Read again each time a request is opened, since the order's status matters for a late-delivery complaint.
- * `undefined` = still loading (or nothing open), `null` = couldn't be loaded.
+ * `reload` reads it once more, keeping the current one up meanwhile.
+ * `order`: `undefined` = still loading (or nothing open), `null` = couldn't be loaded.
  */
-export function useRequestOrder(orderId: string | undefined): ApiOrder | null | undefined {
+export function useRequestOrder(orderId: string | undefined): {
+  order: ApiOrder | null | undefined
+  reload: () => void
+} {
+  const [version, setVersion] = useState(0)
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
   const [loaded, setLoaded] = useState<{ id: string; order: ApiOrder | null } | null>(null)
 
   useEffect(() => {
@@ -22,7 +28,7 @@ export function useRequestOrder(orderId: string | undefined): ApiOrder | null | 
     return () => {
       cancelled = true
     }
-  }, [orderId])
+  }, [orderId, version])
 
-  return loaded && loaded.id === orderId ? loaded.order : undefined
+  return { order: loaded && loaded.id === orderId ? loaded.order : undefined, reload }
 }

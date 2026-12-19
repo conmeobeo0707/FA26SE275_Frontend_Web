@@ -1,4 +1,4 @@
-import type { ApiOrderPaymentMethod, OrderItemRequest } from "./orderApi";
+import type { ApiOrderPaymentMethod } from "./orderApi";
 
 export const ApiShipmentStatus = {
   Pending: "PENDING",
@@ -14,22 +14,13 @@ export const ApiShipmentStatus = {
 
 export type ApiShipmentStatus = (typeof ApiShipmentStatus)[keyof typeof ApiShipmentStatus];
 
-export interface ApiAddressOption {
-  code: string;
-  name: string;
-}
-
-export interface ShippingRatesRequest {
+export interface QuoteShippingRatesRequest {
+  requestQuoteId: string;
+  priceToken: string;
   paymentMethod: ApiOrderPaymentMethod;
   provinceCode: string;
   districtCode: string;
   wardCode: string;
-  items: OrderItemRequest[];
-}
-
-export interface QuoteShippingRatesRequest extends Omit<ShippingRatesRequest, "items"> {
-  requestQuoteId: string;
-  priceToken: string;
 }
 
 export interface ApiShippingRate {

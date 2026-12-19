@@ -119,6 +119,7 @@ const STATIC_ERRORS: Record<string, string> = {
   ALREADY_PUBLISHED: "Mục này đã được duyệt rồi.",
   INGREDIENT_IN_USE: "Nguyên liệu đang được dùng trong công thức nên không thể xóa.",
   TOOL_IN_USE: "Dụng cụ đang được dùng trong công thức nên không thể xóa.",
+  CATEGORY_IN_USE: "Danh mục đang có công thức nên không thể xóa.",
   // Measurement units
   UNIT_NOT_FOUND: "Không tìm thấy đơn vị — hãy chọn lại.",
   UNIT_IN_USE: "Đơn vị đang được dùng trong công thức nên không thể xóa.",
@@ -194,6 +195,12 @@ const STATIC_ERRORS: Record<string, string> = {
   INVALID_VIDEO_TYPE: "Chỉ nhận video MP4, MOV hoặc WebM.",
   MEDIA_NOT_FOUND: "Không tìm thấy ảnh/video này.",
   MEDIA_IN_USE: "Ảnh/video đang được sử dụng nên không xóa được.",
+  // Recipe media and step numbering (BE `RecipeMediaHelper`)
+  MEDIA_ALREADY_ATTACHED: "Ảnh hoặc video này đã dùng ở nơi khác, hãy tải lên tệp khác.",
+  MEDIA_TYPE_MISMATCH: "Có tệp sai loại: ảnh đặt ở chỗ video hoặc ngược lại.",
+  DUPLICATE_MEDIA_IDS: "Một ảnh đang được dùng hai lần trong công thức.",
+  STEP_NUMBER_DUPLICATE: "Có hai bước trùng số thứ tự.",
+  STEP_NUMBER_NOT_CONTINUOUS: "Số thứ tự các bước phải liên tục từ 1.",
   INVALID_FILE_TYPE: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
   FILE_STORAGE_FAILED: "Không lưu được ảnh. Vui lòng thử lại.",
 
@@ -282,12 +289,14 @@ const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
 
 /**
  * Error message for recipe / catalog flows: BE `code` first, then a generic Vietnamese message for the
- * status, then `fallback`. Never returns the BE's English `message`.
+ * status, then `fallback`. Never returns the BE's English `message`. A 409 with an unmapped code goes straight
+ * to `fallback`: the generic 409 text only fits the uncoded media conflict.
  */
 export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
   const coded = getCodedErrorMessage(error, context);
   if (coded) return coded;
   const status = getApiErrorStatus(error);
+  if (status === 409 && getApiErrorCode(error)) return fallback;
   return (status !== undefined && RECIPE_STATUS_ERRORS[status]) || fallback;
 }
 
