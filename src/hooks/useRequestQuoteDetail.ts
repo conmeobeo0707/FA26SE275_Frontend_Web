@@ -95,7 +95,7 @@ export function useRequestQuoteDetail({ refresh }: { /** Reloads the list and th
     setDetailError(null)
     try {
       const updated = await requestQuoteService.claim(id)
-      toast.success("Đã nhận xử lý yêu cầu. Hãy liên hệ khách để chốt giá.")
+      toast.success("Đã nhận xử lý yêu cầu. Hãy liên hệ khách để xác nhận đơn.")
       if (id !== selectedId) setSelectedId(id)
       setQuote(updated)
       await refresh()
