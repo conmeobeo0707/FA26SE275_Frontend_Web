@@ -56,7 +56,7 @@ export function RequestQuoteTimeline({
       steps.push({
         key: "end",
         dot: "bg-primary/40",
-        title: "Đang liên hệ khách để chốt giá",
+        title: "Đang liên hệ khách để xác nhận đơn",
         body: quote.resultNote ? (
           <p className="text-muted-foreground italic">Ghi chú kết quả trước đó: {quote.resultNote}</p>
         ) : undefined,

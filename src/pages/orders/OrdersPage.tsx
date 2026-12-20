@@ -28,6 +28,7 @@ import { staffShipmentService } from "@/services/staffShipmentService"
 import { ApiOrderStatus, ApiOrderType } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment, ApiShipmentStatus } from "@/types"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
+import { LinePriceBreakdown } from "@/components/orders/LinePriceBreakdown"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { useResetPage } from "@/hooks/useResetPage"
@@ -471,34 +472,17 @@ export default function OrdersPage() {
                 </div>
 
                 <Separator />
-                <div className="flex flex-col gap-3">
-                  {order.items.map((item) => {
-                    const discounted = item.expiryDiscountQuantity ?? 0
-                    const regular = item.quantity - discounted
-                    return (
-                      <div key={item.id} className="flex items-center gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{item.productName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.sku}{regular > 0 && ` · ${regular} ${item.unitName} × ${formatVND(item.unitPrice)}`}
-                          </p>
-                          {item.wholesaleDiscountPercent != null && (
-                            <p className="text-xs text-muted-foreground">
-                              Bậc sỉ {item.wholesaleDiscountPercent}%
-                              {regular > 0 && item.appliedDiscountPercent != null && ` · Áp dụng giảm ${item.appliedDiscountPercent}%`}
-                            </p>
-                          )}
-                          {discounted > 0 && item.expiryDiscountUnitPrice != null && (
-                            <p className="text-xs text-warning">
-                              {discounted} {item.unitName} × {formatVND(item.expiryDiscountUnitPrice)} · Giảm giá cận hạn
-                            </p>
-                          )}
-                        </div>
-                        <p className="text-sm font-medium">{formatVND(item.lineTotal)}</p>
+                <ul className="divide-y rounded-lg border">
+                  {order.items.map((item) => (
+                    <li key={item.id} className="flex flex-col gap-2 p-3">
+                      <div>
+                        <p className="text-sm font-medium">{item.productName}</p>
+                        {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
                       </div>
-                    )
-                  })}
-                </div>
+                      <LinePriceBreakdown price={item} unitName={item.unitName} />
+                    </li>
+                  ))}
+                </ul>
 
                 <div className="flex flex-col gap-1 text-sm">
                   <div className="flex justify-between">
@@ -508,7 +492,7 @@ export default function OrdersPage() {
                   {order.discountAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Giảm giá ({order.discountPercent}%)</span>
-                      <span>-{formatVND(order.discountAmount)}</span>
+                      <span className="text-success">-{formatVND(order.discountAmount)}</span>
                     </div>
                   )}
                   {(order.voucherDiscountAmount ?? 0) > 0 && (
@@ -516,7 +500,7 @@ export default function OrdersPage() {
                       <span className="text-muted-foreground">
                         Voucher{order.voucherCode && <span className="ml-1 font-mono text-foreground">{order.voucherCode}</span>}
                       </span>
-                      <span>-{formatVND(order.voucherDiscountAmount ?? 0)}</span>
+                      <span className="text-success">-{formatVND(order.voucherDiscountAmount ?? 0)}</span>
                     </div>
                   )}
                   <div className="flex justify-between">
@@ -525,7 +509,7 @@ export default function OrdersPage() {
                   </div>
                   <div className="flex justify-between text-base font-bold">
                     <span>Tổng</span>
-                    <span>{formatVND(order.total)}</span>
+                    <span className="text-primary">{formatVND(order.total)}</span>
                   </div>
                 </div>
 

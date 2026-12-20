@@ -8,6 +8,7 @@ import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog"
+import { LinePriceBreakdown } from "@/components/orders/LinePriceBreakdown"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,7 +33,6 @@ import type {
   ApiActorSummary,
   ApiOrder,
   ApiRequestQuote,
-  ApiRequestQuoteItem,
   ApiRequestQuoteStatus,
   ApiRequestQuoteSummary,
 } from "@/types"
@@ -251,7 +251,7 @@ export default function RequestQuotesPage() {
     setDetailError(null)
     try {
       const updated = await requestQuoteService.claim(id)
-      toast.success("Đã nhận xử lý yêu cầu. Hãy liên hệ khách để chốt giá.")
+      toast.success("Đã nhận xử lý yêu cầu. Hãy liên hệ khách để xác nhận đơn.")
       if (id !== selectedId) setSelectedId(id)
       setQuote(updated)
       await Promise.all([loadList(), loadSummary()])
@@ -616,79 +616,48 @@ function QuoteItems({ quote }: { quote: ApiRequestQuote }) {
   const prices = new Map(preview?.items.map((item) => [item.productUnitId, item]))
   const finalPrices = new Map(orderPricing?.items.map((item) => [item.productUnitId, item]))
 
-  function itemName(item: Pick<ApiRequestQuoteItem, "productName" | "sku">) {
-    if (!item.productName) return <p className="italic text-muted-foreground">Sản phẩm không còn tồn tại</p>
-    return (
-      <>
-        <p className="font-medium">{item.productName}</p>
-        {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
-      </>
-    )
-  }
-
   return (
-    <Section title={`Sản phẩm (${quote.items.length} dòng)`}>
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Sản phẩm</TableHead>
-              <TableHead className="text-right">Số lượng</TableHead>
-              {(preview || orderPricing) && (
-                <TableHead className="text-right">{orderPricing ? "Thành tiền đã chốt" : "Thành tiền dự kiến"}</TableHead>
+    <Section
+      title={`Sản phẩm (${quote.items.length} dòng)`}
+      aside={orderPricing ? "Giá đã chốt" : preview ? "Giá dự kiến" : undefined}
+    >
+      <ul className="divide-y rounded-lg border">
+        {quote.items.map((item) => {
+          const price = prices.get(item.productUnitId)
+          const finalPrice = finalPrices.get(item.productUnitId)
+          const amounts = finalPrice ?? price
+          const { productName, sku } = finalPrice ?? item
+          // Only worth a mention when the requested unit isn't the one tiers are counted in.
+          const baseTotal =
+            price?.baseUnitName && price.requestedBaseQuantity !== price.quantity
+              ? `Tổng ${formatNumber(price.requestedBaseQuantity)} ${price.baseUnitName}`
+              : null
+          return (
+            <li key={item.productUnitId} className="flex flex-col gap-2 p-3 text-sm">
+              <div>
+                {productName ? (
+                  <p className="font-medium">{productName}</p>
+                ) : (
+                  <p className="italic text-muted-foreground">Sản phẩm không còn tồn tại</p>
+                )}
+                {(sku || baseTotal) && (
+                  <p className="text-xs text-muted-foreground">{[sku, baseTotal].filter(Boolean).join(" · ")}</p>
+                )}
+              </div>
+              {amounts ? (
+                <LinePriceBreakdown price={amounts} unitName={finalPrice?.unitName ?? item.unitName} />
+              ) : (
+                <div className="flex justify-between gap-4">
+                  <span>
+                    {formatNumber(item.quantity)} {item.unitName}
+                  </span>
+                  {preview && <span className="text-xs text-muted-foreground">Chưa thể tính giá</span>}
+                </div>
               )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {quote.items.map((item) => {
-              const price = prices.get(item.productUnitId)
-              const finalPrice = finalPrices.get(item.productUnitId)
-              const amounts = finalPrice ?? price
-              const baseUnit = price?.baseUnitName ?? "đơn vị cơ sở"
-              const expiryQuantity = amounts?.expiryDiscountQuantity ?? 0
-              const regularQuantity = (finalPrice?.quantity ?? item.quantity) - expiryQuantity
-              return (
-                <TableRow key={item.productUnitId}>
-                  <TableCell className="min-w-36 whitespace-normal">
-                    {itemName(finalPrice ?? item)}
-                    {price?.wholesaleMinBaseQuantity != null && price.wholesaleDiscountPercent != null && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Tổng {formatNumber(price.requestedBaseQuantity)} {baseUnit} · Bậc từ{" "}
-                        {formatNumber(price.wholesaleMinBaseQuantity)} {baseUnit}, giảm {formatNumber(price.wholesaleDiscountPercent)}%
-                      </p>
-                    )}
-                    {finalPrice?.wholesaleDiscountPercent != null && (
-                      <p className="mt-1 text-xs text-muted-foreground">Bậc sỉ {formatNumber(finalPrice.wholesaleDiscountPercent)}%</p>
-                    )}
-                    {price?.insufficientStock && <p className="mt-1 text-xs text-warning">Tồn kho chưa đủ cho yêu cầu này</p>}
-                    {preview && !price && <p className="mt-1 text-xs text-muted-foreground">Chưa thể tính giá</p>}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatNumber(finalPrice?.quantity ?? item.quantity)} {finalPrice?.unitName ?? item.unitName}
-                  </TableCell>
-                  {(preview || orderPricing) && (
-                    <TableCell className="text-right tabular-nums">
-                      <p className="font-medium">{amounts ? formatVND(amounts.lineTotal) : "—"}</p>
-                      {amounts && regularQuantity > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          {formatNumber(regularQuantity)} × {formatVND(amounts.unitPrice)}
-                          {amounts.appliedDiscountPercent != null && amounts.appliedDiscountPercent > 0 &&
-                            ` · Giảm ${formatNumber(amounts.appliedDiscountPercent)}%`}
-                        </p>
-                      )}
-                      {expiryQuantity > 0 && amounts?.expiryDiscountUnitPrice != null && (
-                        <p className="text-xs text-warning">
-                          {formatNumber(expiryQuantity)} × {formatVND(amounts.expiryDiscountUnitPrice)} · Cận hạn
-                        </p>
-                      )}
-                    </TableCell>
-                  )}
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
+            </li>
+          )
+        })}
+      </ul>
       {preview?.productsTotal != null && preview.subtotalBeforeDiscount != null && preview.discountAmount != null && (
         <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
           <div className="flex justify-between gap-3">
@@ -698,12 +667,12 @@ function QuoteItems({ quote }: { quote: ApiRequestQuote }) {
           {preview.discountAmount > 0 && (
             <div className="flex justify-between gap-3">
               <dt>Tổng giảm giá</dt>
-              <dd>−{formatVND(preview.discountAmount)}</dd>
+              <dd className="text-success">−{formatVND(preview.discountAmount)}</dd>
             </div>
           )}
           <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
             <dt>Tiền hàng dự kiến</dt>
-            <dd>{formatVND(preview.productsTotal)}</dd>
+            <dd className="text-base font-bold text-primary">{formatVND(preview.productsTotal)}</dd>
           </div>
         </dl>
       )}
@@ -718,14 +687,14 @@ function QuoteItems({ quote }: { quote: ApiRequestQuote }) {
         <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
           <div className="flex justify-between gap-3"><dt>Tiền hàng đã chốt</dt><dd>{formatVND(orderPricing.productsTotal)}</dd></div>
           {orderPricing.orderDiscountAmount > 0 && (
-            <div className="flex justify-between gap-3"><dt>Giảm giá đơn</dt><dd>−{formatVND(orderPricing.orderDiscountAmount)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Giảm giá đơn</dt><dd className="text-success">−{formatVND(orderPricing.orderDiscountAmount)}</dd></div>
           )}
           {orderPricing.voucherDiscountAmount > 0 && (
-            <div className="flex justify-between gap-3"><dt>Voucher</dt><dd>−{formatVND(orderPricing.voucherDiscountAmount)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Voucher</dt><dd className="text-success">−{formatVND(orderPricing.voucherDiscountAmount)}</dd></div>
           )}
           <div className="flex justify-between gap-3"><dt>Phí vận chuyển</dt><dd>{formatVND(orderPricing.shippingFee)}</dd></div>
           <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
-            <dt>Tổng thanh toán đã chốt</dt><dd>{formatVND(orderPricing.total)}</dd>
+            <dt>Tổng thanh toán đã chốt</dt><dd className="text-base font-bold text-primary">{formatVND(orderPricing.total)}</dd>
           </div>
         </dl>
       )}
@@ -733,10 +702,13 @@ function QuoteItems({ quote }: { quote: ApiRequestQuote }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+        {aside && <span className="text-xs text-muted-foreground">{aside}</span>}
+      </div>
       {children}
     </section>
   )
@@ -801,7 +773,7 @@ function ProcessTimeline({
       steps.push({
         key: "end",
         dot: "bg-primary/40",
-        title: "Đang liên hệ khách để chốt giá",
+        title: "Đang liên hệ khách để xác nhận đơn",
         body: quote.resultNote ? (
           <p className="text-muted-foreground italic">Ghi chú kết quả trước đó: {quote.resultNote}</p>
         ) : undefined,

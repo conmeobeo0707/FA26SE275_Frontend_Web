@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
+import { LinePriceBreakdown } from "@/components/orders/LinePriceBreakdown"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -325,34 +326,22 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             <ul className="divide-y rounded-md border text-sm">
               {items.map((item) => {
                 const price = quoteLinePrices.get(item.productUnitId)
-                const regular = item.quantity - (price?.expiryDiscountQuantity ?? 0)
                 return (
-                  <li key={item.productUnitId} className="flex items-start justify-between gap-4 p-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{item.productName ?? "Sản phẩm không còn tồn tại"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {[item.sku, item.unitName].filter(Boolean).join(" · ") || "—"}
-                      </p>
-                      {price?.wholesaleDiscountPercent != null && (
-                        <p className="text-xs text-muted-foreground">
-                          Bậc sỉ {formatNumber(price.wholesaleDiscountPercent)}%
-                        </p>
-                      )}
-                      {price && regular > 0 && (
-                        <p className="text-xs text-muted-foreground">{regular} × {formatVND(price.unitPrice)}</p>
-                      )}
-                      {price && price.expiryDiscountQuantity > 0 && price.expiryDiscountUnitPrice != null && (
-                        <p className="text-xs text-warning">
-                          {price.expiryDiscountQuantity} × {formatVND(price.expiryDiscountUnitPrice)} · Cận hạn
-                        </p>
-                      )}
-                      {visiblePricing && !price && <p className="text-xs text-destructive">Chưa thể tính giá cho đơn vị này.</p>}
-                      {price?.insufficientStock && <p className="text-xs text-destructive">Tồn kho chưa đủ cho yêu cầu này.</p>}
+                  <li key={item.productUnitId} className="flex flex-col gap-2 p-3">
+                    <div>
+                      <p className="font-medium">{item.productName ?? "Sản phẩm không còn tồn tại"}</p>
+                      {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-medium">× {item.quantity}</p>
-                      {price && <p className="text-xs text-muted-foreground">{formatVND(price.lineTotal)}</p>}
-                    </div>
+                    {price ? (
+                      <LinePriceBreakdown price={price} unitName={item.unitName} />
+                    ) : (
+                      <div className="flex justify-between gap-4">
+                        <span>
+                          {formatNumber(item.quantity)} {item.unitName}
+                        </span>
+                        {visiblePricing && <span className="text-xs text-destructive">Chưa thể tính giá cho đơn vị này.</span>}
+                      </div>
+                    )}
                   </li>
                 )
               })}
