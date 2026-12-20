@@ -33,6 +33,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -129,6 +132,11 @@
   --chart-4:                oklch(0.492 0.1153 60.0);   /* #8f4e00 deep amber */
   --chart-5:                oklch(0.506 0.1926 27.7);   /* #ba1a1a error red */
 
+  /* Chart series shown together: checked to stay apart for color-blind readers (terracotta, amber, blue) */
+  --series-1:               #9c4a2f;
+  --series-2:               #c98410;
+  --series-3:               #2874a6;
+
   /* Sidebar — surface-container-low #fbf2ef */
   --sidebar:                        oklch(0.967 0.0105 39.1);
   --sidebar-foreground:             oklch(0.226 0.0066 34.2);
@@ -191,6 +199,11 @@
   --chart-3:                oklch(0.821 0.0487 151.8);  /* #aeceb5 sage light */
   --chart-4:                oklch(0.919 0.0429 37.6);   /* #ffdbd0 primary-fixed */
   --chart-5:                oklch(0.838 0.0890 26.7);   /* #ffb4ab */
+
+  /* Chart series, stepped for the dark card surface */
+  --series-1:               #d85c38;
+  --series-2:               #ba981c;
+  --series-3:               #4c9ad4;
 
   /* Sidebar — deepest surface #231f1e */
   --sidebar:                        oklch(0.243 0.0064 34.2);

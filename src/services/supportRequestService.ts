@@ -15,7 +15,7 @@ const BASE = "/api/v1/support-requests";
 /**
  * Refunds and complaints, manager side (`StaffSupportRequestController`, MANAGER only — STAFF gets 403).
  * Every action but `claim` needs an IN_PROGRESS request claimed by the caller: 409 `INVALID_REQUEST_STATE` /
- * 403 `NOT_CLAIMED_BY_YOU` otherwise. There is no endpoint for a single request, nor one to release a claim.
+ * 403 `NOT_CLAIMED_BY_YOU` otherwise. There is no endpoint to release a claim.
  */
 export const supportRequestService = {
   /** The BE has no default sort, so always pass one. */
@@ -24,6 +24,12 @@ export const supportRequestService = {
     const res = await api.get<ApiEnvelope<SpringPage<ApiSupportRequest>>>(BASE, {
       params: { status, ...toPageParams(page) },
     });
+    return res.data.data;
+  },
+
+  /** 404 `SUPPORT_REQUEST_NOT_FOUND` when it doesn't exist. */
+  async get(id: string): Promise<ApiSupportRequest> {
+    const res = await api.get<ApiEnvelope<ApiSupportRequest>>(`${BASE}/${id}`);
     return res.data.data;
   },
 

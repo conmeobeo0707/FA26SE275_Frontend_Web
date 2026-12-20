@@ -9,7 +9,7 @@ import type { ApiNotification, UserRole } from "@/types";
  * longer be loaded (deleted).
  *
  * `refId` is the id of the `refType` object (BE `NotificationEventListener`): orderId,
- * requestQuoteId, productId, commentId, ratingId, and recipeId for RECIPE_VIDEO. Comment/rating
+ * requestQuoteId, productId, supportRequestId, commentId, ratingId, and recipeId for RECIPE_VIDEO. Comment/rating
  * ids are looked up to find their recipe, so this may hit the API.
  */
 export async function resolveNotificationTarget(
@@ -36,6 +36,8 @@ export async function resolveNotificationTarget(
       if (isManager) return `${ROUTES.MANAGER.inventory}?product=${encodeURIComponent(refId)}`;
       if (isStaff) return `${ROUTES.STAFF.inventory}?product=${encodeURIComponent(refId)}`;
       return null;
+    case "SUPPORT_REQUEST":
+      return isManager ? `${ROUTES.MANAGER.supportRequests}?request=${encodeURIComponent(refId)}` : null;
     case "COMMENT":
     case "RATING": {
       if (!isBaker) return null;
@@ -62,6 +64,8 @@ export function hasNotificationTarget(notification: ApiNotification, role: UserR
     case "REQUEST_QUOTE":
     case "PRODUCT":
       return role === "MANAGER" || role === "STAFF";
+    case "SUPPORT_REQUEST":
+      return role === "MANAGER";
     case "COMMENT":
     case "RATING":
     case "RECIPE_VIDEO":

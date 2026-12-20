@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search } from "lucide-react"
 
+import { Banner } from "@/components/common/Banner"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
@@ -24,9 +25,10 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { staffOrderService } from "@/services/staffOrderService"
 import { staffShipmentService } from "@/services/staffShipmentService"
-import { ApiOrderStatus } from "@/types"
+import { ApiOrderStatus, ApiOrderType } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderPaymentMethod, ApiOrderSummary, ApiShipment, ApiShipmentStatus } from "@/types"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
+import { LinePriceBreakdown } from "@/components/orders/LinePriceBreakdown"
 import { OrderHistoryTimeline } from "@/components/orders/OrderHistoryTimeline"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { useResetPage } from "@/hooks/useResetPage"
@@ -98,12 +100,13 @@ const SHIPMENT_STATUS_LABEL: Record<ApiShipmentStatus, string> = {
 }
 
 /**
- * A free order sent for items missing from an earlier one. The BE has an order type but doesn't return it, so this goes
- * by the money: a list row by its 0đ COD total (any other order has at least a shipping fee), the detail by every line
- * being 0đ.
+ * A free order sent for items missing from an earlier one. The detail has a `type`, but list rows don't, so those go by
+ * their 0đ COD total (any other order has at least a shipping fee).
  */
 const isReplacementRow = (o: ApiOrderSummary) => o.total === 0 && o.paymentMethod === "COD"
-const isReplacementOrder = (o: ApiOrder) => o.productsPrice === 0 && o.items.length > 0 && o.items.every((i) => i.unitPrice === 0)
+const isReplacementOrder = (o: ApiOrder) => o.type === ApiOrderType.Replacement
+/** Only the PayOS webhook moves an order out of AWAITING_PAYMENT, so any later status means the money was taken. */
+const isPaidOnline = (o: ApiOrder) => o.paymentMethod === "PAYOS" && o.status !== "AWAITING_PAYMENT"
 
 /** Order list + detail/cancel/advance-status flows, backed by `/api/v1/staff/orders`. Shared by the Manager and Staff order pages. */
 export default function OrdersPage() {
@@ -455,6 +458,11 @@ export default function OrdersPage() {
                   ) : (
                     <Badge className={PAYMENT_METHOD_BADGE_CLASS[order.paymentMethod]}>{PAYMENT_METHOD_LABEL[order.paymentMethod]}</Badge>
                   )}
+                  {order.originalOrderId && (
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSelectedId(order.originalOrderId)}>
+                      Xem đơn gốc
+                    </Button>
+                  )}
                 </div>
 
                 <div className="rounded-lg border p-3 text-sm">
@@ -464,34 +472,17 @@ export default function OrdersPage() {
                 </div>
 
                 <Separator />
-                <div className="flex flex-col gap-3">
-                  {order.items.map((item) => {
-                    const discounted = item.expiryDiscountQuantity ?? 0
-                    const regular = item.quantity - discounted
-                    return (
-                      <div key={item.id} className="flex items-center gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{item.productName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.sku}{regular > 0 && ` · ${regular} ${item.unitName} × ${formatVND(item.unitPrice)}`}
-                          </p>
-                          {item.wholesaleDiscountPercent != null && (
-                            <p className="text-xs text-muted-foreground">
-                              Bậc sỉ {item.wholesaleDiscountPercent}%
-                              {regular > 0 && item.appliedDiscountPercent != null && ` · Áp dụng giảm ${item.appliedDiscountPercent}%`}
-                            </p>
-                          )}
-                          {discounted > 0 && item.expiryDiscountUnitPrice != null && (
-                            <p className="text-xs text-warning">
-                              {discounted} {item.unitName} × {formatVND(item.expiryDiscountUnitPrice)} · Giảm giá cận hạn
-                            </p>
-                          )}
-                        </div>
-                        <p className="text-sm font-medium">{formatVND(item.lineTotal)}</p>
+                <ul className="divide-y rounded-lg border">
+                  {order.items.map((item) => (
+                    <li key={item.id} className="flex flex-col gap-2 p-3">
+                      <div>
+                        <p className="text-sm font-medium">{item.productName}</p>
+                        {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
                       </div>
-                    )
-                  })}
-                </div>
+                      <LinePriceBreakdown price={item} unitName={item.unitName} />
+                    </li>
+                  ))}
+                </ul>
 
                 <div className="flex flex-col gap-1 text-sm">
                   <div className="flex justify-between">
@@ -501,7 +492,7 @@ export default function OrdersPage() {
                   {order.discountAmount > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Giảm giá ({order.discountPercent}%)</span>
-                      <span>-{formatVND(order.discountAmount)}</span>
+                      <span className="text-success">-{formatVND(order.discountAmount)}</span>
                     </div>
                   )}
                   {(order.voucherDiscountAmount ?? 0) > 0 && (
@@ -509,7 +500,7 @@ export default function OrdersPage() {
                       <span className="text-muted-foreground">
                         Voucher{order.voucherCode && <span className="ml-1 font-mono text-foreground">{order.voucherCode}</span>}
                       </span>
-                      <span>-{formatVND(order.voucherDiscountAmount ?? 0)}</span>
+                      <span className="text-success">-{formatVND(order.voucherDiscountAmount ?? 0)}</span>
                     </div>
                   )}
                   <div className="flex justify-between">
@@ -518,7 +509,7 @@ export default function OrdersPage() {
                   </div>
                   <div className="flex justify-between text-base font-bold">
                     <span>Tổng</span>
-                    <span>{formatVND(order.total)}</span>
+                    <span className="text-primary">{formatVND(order.total)}</span>
                   </div>
                 </div>
 
@@ -600,6 +591,12 @@ export default function OrdersPage() {
         isLoading={isActing}
         onConfirm={() => void handleCancel()}
       >
+        {order && isPaidOnline(order) && (
+          <Banner tone="warning">
+            Khách đã chuyển khoản {formatVND(order.total)} và tiền không tự hoàn. Sau khi hủy, hãy báo khách mở đơn này trong ứng dụng và
+            gửi yêu cầu hoàn tiền để Manager xử lý.
+          </Banner>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="order-cancel-reason">Lý do hủy (không bắt buộc)</Label>
           <Textarea

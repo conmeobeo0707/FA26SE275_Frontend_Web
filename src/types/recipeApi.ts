@@ -329,6 +329,10 @@ export interface ApiRecipe {
   viewCount?: number;
   bookmarkCount?: number;
   ratingCount?: number;
+  /** From the ingredients' tags; `UNKNOWN` when at least one is not tagged yet. */
+  vegetarianStatus?: VegetarianStatus;
+  /** Allergens of the recipe's ingredients — on `GET /recipes/{id}` only, not on search rows. */
+  allergens?: Allergen[];
   /** recipe-level tool rows (`RecipeToolItemResponse`) — not the flat catalog `Tool`, not `RecipeToolLink`. */
   tools: RecipeToolItem[];
   /** recipe-level ingredient rows (`RecipeIngredientItemResponse`) — not the flat catalog `Ingredient`, not `RecipeIngredientLink`. */
@@ -471,13 +475,24 @@ export interface CreateRecipeVideoRequest {
   recipeId: string;
 }
 
-/** `status` is a free-form string from the BE (`PROCESSING\|DONE\|FAILED`), not a closed enum in the DTO. */
+/** PLANNING: script and voices; GENERATING_CLIPS: AI clips; PROCESSING: Shotstack render. A cancelled render is FAILED. */
+export type RecipeVideoRenderStatus = "PLANNING" | "GENERATING_CLIPS" | "PROCESSING" | "DONE" | "FAILED";
+
+/** BE `RecipeVideoRenderResponse`. */
 export interface RecipeVideoRenderResponse {
   id: string;
   recipeId: string;
-  renderId: string;
-  status: string;
-  videoUrl?: string;
+  /** Null until the render is sent to Shotstack. */
+  renderId?: string | null;
+  status: RecipeVideoRenderStatus;
+  videoUrl?: string | null;
+  /** Both only while GENERATING_CLIPS. */
+  clipsFinished?: number | null;
+  clipsTotal?: number | null;
+  /** Technical English text — don't show it as is. */
+  errorMessage?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
 }
 
 // ─── Ingredient aliases ───

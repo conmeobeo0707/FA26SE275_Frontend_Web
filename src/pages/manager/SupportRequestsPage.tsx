@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
@@ -10,26 +10,26 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
-import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
+import { LinesSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
-import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
+import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
 import { formatDateTime, formatRelativeTime, formatVND } from "@/lib/format"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { SUPPORT_REASON_LABEL, SUPPORT_STATUS_LABEL, SUPPORT_STATUS_TONE } from "@/lib/supportRequestStatus"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import { supportRequestService } from "@/services/supportRequestService"
+import { useNotificationStore } from "@/stores/notificationStore"
 import { ApiSupportRequestReason, ApiSupportRequestStatus, ExpenseCategoryType } from "@/types"
 import type { ApiSupportRequest } from "@/types"
 import { CompleteRefundDialog } from "@/components/supportRequests/CompleteRefundDialog"
 import { ReplacementDialog } from "@/components/supportRequests/ReplacementDialog"
 import { SupportRequestDetail } from "@/components/supportRequests/SupportRequestDetail"
-import { useRequestOrders } from "@/hooks/useRequestOrders"
+import { useRequestOrder } from "@/hooks/useRequestOrder"
 
 type TabValue = ApiSupportRequestStatus | "all"
 
@@ -70,8 +70,7 @@ const STALE_CODES = new Set(["INVALID_REQUEST_STATE", "NOT_CLAIMED_BY_YOU", "SUP
 /**
  * Refund requests and complaints customers send about an order (`/api/v1/support-requests`, MANAGER only).
  * Once claimed, a request can only be finished by that manager, with no override and no way to release it.
- *
- * The open request isn't in the URL: the BE has no endpoint to load one by id, so a link couldn't be restored.
+ * `?request=<id>` is the open one, which a SUPPORT_REQUEST notification links to; it need not be in the current list.
  */
 export default function SupportRequestsPage() {
   const { user } = useAuth()
@@ -85,7 +84,11 @@ export default function SupportRequestsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [selected, setSelected] = useState<ApiSupportRequest | null>(null)
+  const [openId, setOpenId] = useUrlOptionalState("request")
+  const [detail, setDetail] = useState<ApiSupportRequest | null>(null)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  /** `null` while nothing is open, or the open one hasn't loaded yet. */
+  const selected = detail?.id === openId ? detail : null
   const [claimTarget, setClaimTarget] = useState<ApiSupportRequest | null>(null)
   const [textAction, setTextAction] = useState<keyof typeof TEXT_ACTION | null>(null)
   const [text, setText] = useState("")
@@ -98,8 +101,7 @@ export default function SupportRequestsPage() {
   const [categoryTypes, setCategoryTypes] = useState<Set<ExpenseCategoryType> | null>(null)
   const hasCategory = (type: ExpenseCategoryType) => categoryTypes === null || categoryTypes.has(type)
 
-  const orderIds = useMemo(() => rows.map((r) => r.orderId), [rows])
-  const { orders, refresh: refreshOrder } = useRequestOrders(orderIds)
+  const { order, reload: reloadOrder } = useRequestOrder(selected?.orderId)
 
   /** Drops the response of a superseded request. */
   const requestId = useRef(0)
@@ -130,7 +132,7 @@ export default function SupportRequestsPage() {
         }
         setRows(result.content)
         setTotalPages(result.totalPages)
-        setSelected((current) => result.content.find((r) => r.id === current?.id) ?? current)
+        setDetail((current) => result.content.find((r) => r.id === current?.id) ?? current)
         setIsLoading(false)
       } catch (e) {
         if (id !== requestId.current) return
@@ -145,6 +147,47 @@ export default function SupportRequestsPage() {
     void load()
   }, [load])
 
+  /** Drops a read that was superseded by another one, or by the result of an action. */
+  const detailRequestId = useRef(0)
+
+  const loadDetail = useCallback(
+    async (id: string) => {
+      const requestNo = ++detailRequestId.current
+      setDetailError(null)
+      try {
+        const result = await supportRequestService.get(id)
+        if (requestNo === detailRequestId.current) setDetail(result)
+      } catch (e) {
+        if (requestNo !== detailRequestId.current) return
+        // 400: the id in the link isn't even a valid one.
+        if (getApiErrorCode(e) === "SUPPORT_REQUEST_NOT_FOUND" || getApiErrorStatus(e) === 400) {
+          toast.error("Không tìm thấy yêu cầu này.")
+          setOpenId(null)
+          return
+        }
+        // Only shown when there is nothing else to show, see the sheet.
+        setDetailError(getApiErrorMessage(e, "Không tải được yêu cầu."))
+      }
+    },
+    [setOpenId],
+  )
+
+  useEffect(() => {
+    if (openId) void loadDetail(openId)
+    else detailRequestId.current++
+  }, [openId, loadDetail])
+
+  // A new request was pushed, or the socket came back after possibly missing one.
+  const pushKey = useNotificationStore(
+    (state) => `${state.syncVersion}:${state.recent.find((n) => n.refType === "SUPPORT_REQUEST")?.id ?? ""}`,
+  )
+  const handledPushKey = useRef(pushKey)
+  useEffect(() => {
+    if (handledPushKey.current === pushKey) return
+    handledPushKey.current = pushKey
+    void load(true)
+  }, [pushKey, load])
+
   const loadCategories = useCallback(() => {
     expenseCategoryService
       .list()
@@ -152,32 +195,35 @@ export default function SupportRequestsPage() {
       .catch(() => {})
   }, [])
 
-  // The BE sends no notification about these requests, and the missing expense category is created on another page:
-  // catch up whenever the manager comes back to this tab.
+  // Another manager's actions aren't pushed, and the missing expense category is created on another page: catch up
+  // whenever the manager comes back to this tab.
   useEffect(() => {
     loadCategories()
     const onVisible = () => {
       if (document.visibilityState !== "visible") return
       void load(true)
+      if (openId) void loadDetail(openId)
+      reloadOrder()
       loadCategories()
     }
     document.addEventListener("visibilitychange", onVisible)
     return () => document.removeEventListener("visibilitychange", onVisible)
-  }, [load, loadCategories])
+  }, [load, loadDetail, loadCategories, reloadOrder, openId])
 
   function openRequest(request: ApiSupportRequest) {
-    setSelected(request)
-    // The list only loaded it once; how far the order has got matters for a late-delivery complaint.
-    void refreshOrder(request.orderId)
+    // Shown at once from the row, then refreshed by the effect on `openId`.
+    setDetail(request)
+    setOpenId(request.id)
   }
 
   function finish(updated: ApiSupportRequest, message?: string) {
-    setSelected(updated)
+    detailRequestId.current++
+    setDetail(updated)
     if (message) toast.success(message)
     void load(true)
   }
 
-  /** Message to show next to the action, or `null` when everything was closed and reloaded instead. */
+  /** Message to show next to the action, or `null` when the dialog was closed and the request reloaded instead. */
   function handleActionError(e: unknown, fallback: string): string | null {
     const code = getApiErrorCode(e)
     const message = getApiErrorMessage(e, fallback)
@@ -191,8 +237,9 @@ export default function SupportRequestsPage() {
     setTextAction(null)
     setIsRefundOpen(false)
     setIsReplacementOpen(false)
-    // Without an endpoint to re-read one request, the list is the only place to see where it went.
-    setSelected(null)
+    if (code === "SUPPORT_REQUEST_NOT_FOUND") setOpenId(null)
+    // The sheet stays open and shows where the request went.
+    else if (openId) void loadDetail(openId)
     void load(true)
     return null
   }
@@ -306,47 +353,36 @@ export default function SupportRequestsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  rows.map((r) => {
-                    const order = orders[r.orderId]
-                    return (
-                      <TableRow key={r.id}>
+                  rows.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell>
+                        <p className="font-medium">{r.orderCode ?? "—"}</p>
+                        {r.customerName && <p className="text-xs text-muted-foreground">{r.customerName}</p>}
+                      </TableCell>
+                      <TableCell>{SUPPORT_REASON_LABEL[r.reason] ?? r.reason}</TableCell>
+                      <TableCell className="text-right">{r.refundAmount === null ? "—" : formatVND(r.refundAmount)}</TableCell>
+                      <TableCell>
+                        <Badge className={STATUS_TONE_CLASS[SUPPORT_STATUS_TONE[r.status]]}>{SUPPORT_STATUS_LABEL[r.status]}</Badge>
+                      </TableCell>
+                      {showHandler && (
                         <TableCell>
-                          {order === undefined ? (
-                            <Skeleton className="h-4 w-28" />
-                          ) : order ? (
-                            <>
-                              <p className="font-medium">{order.code}</p>
-                              <p className="text-xs text-muted-foreground">{order.receiverName}</p>
-                            </>
+                          {!r.claimedBy ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : r.claimedBy.id === user?.id ? (
+                            <span className="font-medium">Bạn</span>
                           ) : (
-                            <span className="text-muted-foreground">Không tải được đơn</span>
+                            <span className="text-muted-foreground">{r.claimedBy.fullName ?? "Manager không xác định"}</span>
                           )}
                         </TableCell>
-                        <TableCell>{SUPPORT_REASON_LABEL[r.reason] ?? r.reason}</TableCell>
-                        <TableCell className="text-right">{r.refundAmount === null ? "—" : formatVND(r.refundAmount)}</TableCell>
-                        <TableCell>
-                          <Badge className={STATUS_TONE_CLASS[SUPPORT_STATUS_TONE[r.status]]}>{SUPPORT_STATUS_LABEL[r.status]}</Badge>
-                        </TableCell>
-                        {showHandler && (
-                          <TableCell>
-                            {!r.claimedBy ? (
-                              <span className="text-muted-foreground">—</span>
-                            ) : r.claimedBy.id === user?.id ? (
-                              <span className="font-medium">Bạn</span>
-                            ) : (
-                              <span className="text-muted-foreground">{r.claimedBy.fullName ?? "Manager không xác định"}</span>
-                            )}
-                          </TableCell>
-                        )}
-                        <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" onClick={() => openRequest(r)}>
-                            Xem
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
+                      )}
+                      <TableCell className="text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openRequest(r)}>
+                          Xem
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
                 )}
               </TableBody>
             </Table>
@@ -356,7 +392,7 @@ export default function SupportRequestsPage() {
 
       <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
 
-      <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+      <Sheet open={!!openId} onOpenChange={(open) => !open && setOpenId(null)}>
         <SheetContent className="w-full gap-0 sm:max-w-[560px]">
           <SheetHeader>
             <div className="flex flex-wrap items-center gap-2 pr-8">
@@ -371,10 +407,23 @@ export default function SupportRequestsPage() {
           </SheetHeader>
 
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+            {!selected &&
+              (detailError ? (
+                <div className="flex flex-col items-start gap-3">
+                  <p role="alert" className="text-sm text-destructive">
+                    {detailError}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => openId && void loadDetail(openId)}>
+                    Thử lại
+                  </Button>
+                </div>
+              ) : (
+                openId && <LinesSkeleton lines={6} />
+              ))}
             {selected && (
               <SupportRequestDetail
                 request={selected}
-                order={orders[selected.orderId]}
+                order={order}
                 currentUserId={user?.id}
                 hasRefundCategory={hasCategory(ExpenseCategoryType.Refund)}
               />

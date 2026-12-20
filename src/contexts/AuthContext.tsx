@@ -1,4 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AUTH_FORCED_LOGOUT_EVENT } from "@/services/api";
 import { authService } from "@/services/authService";
 import { userService } from "@/services/userService";
@@ -15,6 +16,7 @@ import type {
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -38,10 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // keeping the stale cached user would let a dead/invalid role in.
         authService.logout();
         disconnectNotificationSocket();
+        queryClient.clear();
         setUser(null);
       })
       .finally(() => setIsLoading(false));
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     // Fired by api.ts when a silent token refresh fails (dead refresh
@@ -50,11 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     function handleForcedLogout() {
       authService.clearLocalSession();
       disconnectNotificationSocket();
+      queryClient.clear();
       setUser(null);
     }
     window.addEventListener(AUTH_FORCED_LOGOUT_EVENT, handleForcedLogout);
     return () => window.removeEventListener(AUTH_FORCED_LOGOUT_EVENT, handleForcedLogout);
-  }, []);
+  }, [queryClient]);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     const loggedInUser = await authService.login(credentials);
@@ -76,8 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     authService.logout();
     disconnectNotificationSocket();
+    // The next account on this browser must not see this one's cached numbers.
+    queryClient.clear();
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
     const updatedUser = await userService.updateMe(payload);

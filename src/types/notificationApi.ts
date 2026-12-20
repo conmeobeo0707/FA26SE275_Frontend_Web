@@ -5,6 +5,7 @@ export const NotificationRefType = {
   RequestQuote: "REQUEST_QUOTE",
   RecipeVideo: "RECIPE_VIDEO",
   Product: "PRODUCT",
+  SupportRequest: "SUPPORT_REQUEST",
 } as const;
 
 export type NotificationRefType = (typeof NotificationRefType)[keyof typeof NotificationRefType];

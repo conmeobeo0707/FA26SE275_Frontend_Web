@@ -233,18 +233,19 @@ export function ingredientUsageAcrossSteps(ref: string, steps: RecipeStep[]): nu
 /**
  * Once a recipe has steps, each recipe-level ingredient quantity is the sum of its step quantities — the BE
  * (`RecipeStepResourceHelper.validateEmbeddedRecipe`) requires them to match exactly, so deriving it removes
- * any chance of a mismatch. Summed in step order, unrounded, so the value sent equals the BE's own sum.
+ * any chance of a mismatch. The BE adds exact decimals, so the float sum (0.1 + 0.2 = 0.30000000000000004) is
+ * rounded back to the 3 decimals it keeps; `findFormError` refuses step quantities with more than that.
  * With no steps the BE has no such rule and the typed quantity is kept.
  */
 export function withIngredientTotalsFromSteps(form: RecipeFormData): RecipeFormData {
   if (form.steps.length === 0) return form
   return {
     ...form,
-    ingredients: form.ingredients.map((row) => ({ ...row, quantity: ingredientUsageAcrossSteps(row.ref, form.steps) })),
+    ingredients: form.ingredients.map((row) => ({ ...row, quantity: roundQuantity(ingredientUsageAcrossSteps(row.ref, form.steps)) })),
   }
 }
 
-/** Display-only rounding so float sums like 0.1 + 0.2 show as 0.3. */
+/** Rounds to the 3 decimals the BE keeps for ingredient quantities, so float sums like 0.1 + 0.2 become 0.3. */
 export function roundQuantity(value: number): number {
   return Math.round(value * 1000) / 1000
 }
@@ -273,6 +274,7 @@ export function findFormError(form: RecipeFormData): string | null {
   if (form.steps.length === 0) {
     for (const row of form.ingredients) {
       if (!(row.quantity > 0)) return `Nguyên liệu "${row.name}" phải có số lượng lớn hơn 0.`
+      if (roundQuantity(row.quantity) !== row.quantity) return `Nguyên liệu "${row.name}": số lượng chỉ nhận tối đa 3 số lẻ.`
     }
   }
   for (const row of form.tools) {
@@ -305,6 +307,11 @@ export function findFormError(form: RecipeFormData): string | null {
     if (step.durationMinutes < 0) return `Thời gian của Bước ${step.stepNumber} không được âm.`
     for (const row of [...step.ingredients, ...step.tools]) {
       if (!(row.quantity > 0)) return `Bước ${step.stepNumber}: số lượng "${row.name}" phải lớn hơn 0.`
+    }
+    for (const row of step.ingredients) {
+      if (roundQuantity(row.quantity) !== row.quantity) {
+        return `Bước ${step.stepNumber}: số lượng "${row.name}" chỉ nhận tối đa 3 số lẻ.`
+      }
     }
   }
 

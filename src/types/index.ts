@@ -36,6 +36,7 @@ export * from "./recommendationApi";
 export * from "./financialReportApi";
 export * from "./voucherApi";
 export * from "./loyaltyApi";
+export * from "./roleDashboard";
 
 export interface NavigationItem {
   label: string;
