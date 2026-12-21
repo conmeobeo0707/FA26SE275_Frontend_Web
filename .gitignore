@@ -27,4 +27,22 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-BE_REQUESTS.md
+
+# Claude Code / graphify (local to each machine)
+.claude/settings.local.json
+.claude/skills/
+graphify-out/
+
+# Python cache (scripts in .claude/skills)
+__pycache__/
+*.pyc
+
+# Test / TypeScript build output
+coverage
+*.tsbuildinfo
+
+# Working notes and BE hand-off docs, not project documentation
+BE_REQUESTS*.md
+/api-integration-fe-guide.md
+/dashboard-fe-guide.md
+/fe-coverage-checklist.md
