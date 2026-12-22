@@ -64,7 +64,7 @@ export const supportRequestService = {
 
   /**
    * REFUND only. Records a transfer made by hand and creates the expense voucher; it moves no money.
-   * 404 `EXPENSE_CATEGORY_NOT_FOUND` while there is no REFUND expense category.
+   * 404 `SYSTEM_EXPENSE_CATEGORY_MISSING` (before BE round 3: `EXPENSE_CATEGORY_NOT_FOUND`) while there is no REFUND expense category.
    */
   async completeRefund(id: string, proofImageUrl: string): Promise<ApiSupportRequest> {
     const res = await api.patch<ApiEnvelope<ApiSupportRequest>>(`${BASE}/${id}/complete`, { proofImageUrl });

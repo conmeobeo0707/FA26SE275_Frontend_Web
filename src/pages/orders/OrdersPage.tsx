@@ -19,7 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { getApiErrorCode, getApiErrorMessage } from "@/lib/apiError"
+import { getApiErrorMessage, isSystemExpenseCategoryMissing } from "@/lib/apiError"
 import { formatDateTime, formatVND } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
@@ -271,7 +271,7 @@ export default function OrdersPage() {
     } catch (e) {
       setDetailError(
         // Handing a replacement order to the carrier also records its shipping cost as an expense.
-        getApiErrorCode(e) === "EXPENSE_CATEGORY_NOT_FOUND"
+        isSystemExpenseCategoryMissing(e)
           ? "Chưa có danh mục phiếu chi loại “Vận chuyển” để ghi phí ship của đơn giao bù. Manager cần tạo danh mục này ở trang Phiếu chi trước."
           : getApiErrorMessage(e, "Không cập nhật được trạng thái đơn hàng.", {
               400: "Không thể chuyển sang trạng thái này từ trạng thái hiện tại của đơn.",

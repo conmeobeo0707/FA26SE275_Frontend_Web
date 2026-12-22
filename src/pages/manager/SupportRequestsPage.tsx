@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, isSystemExpenseCategoryMissing } from "@/lib/apiError"
 import { formatDateTime, formatRelativeTime, formatVND } from "@/lib/format"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -227,7 +227,7 @@ export default function SupportRequestsPage() {
   function handleActionError(e: unknown, fallback: string): string | null {
     const code = getApiErrorCode(e)
     const message = getApiErrorMessage(e, fallback)
-    if (code === "EXPENSE_CATEGORY_NOT_FOUND") {
+    if (isSystemExpenseCategoryMissing(e)) {
       loadCategories()
       return "Chưa có danh mục phiếu chi loại “Hoàn tiền”. Hãy tạo danh mục ở trang Phiếu chi rồi bấm xác nhận lại."
     }
