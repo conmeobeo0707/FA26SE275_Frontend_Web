@@ -3,19 +3,25 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { ClipCard } from "@/components/aiVideoClips/ClipCard";
+import { ClipActionGroups } from "@/components/aiVideoClips/ClipActionGroups";
 import { RegenerateClipDialog, type RegenerateAbort } from "@/components/aiVideoClips/RegenerateClipDialog";
-import { actionLabel, clipErrorText } from "@/components/aiVideoClips/clipDisplay";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/routes";
 import { useUrlState } from "@/hooks/useUrlState";
 import { useVideoClips } from "@/hooks/useVideoClips";
+import {
+  VIDEO_CLIP_STATUSES,
+  VIDEO_CLIP_STATUS_LABEL,
+  clipErrorText,
+  countClipsByStatus,
+  groupClipsByAction,
+} from "@/lib/videoClip";
 import type { VideoClip, VideoClipStatus } from "@/types";
 
 type ClipTab = "ALL" | VideoClipStatus;
-const TABS: readonly ClipTab[] = ["ALL", "PENDING", "DONE", "FAILED"];
-const TAB_LABEL: Record<ClipTab, string> = { ALL: "Tất cả", PENDING: "Đang tạo", DONE: "Xong", FAILED: "Lỗi" };
+const TABS: readonly ClipTab[] = ["ALL", ...VIDEO_CLIP_STATUSES];
+const TAB_LABEL: Record<ClipTab, string> = { ALL: "Tất cả", ...VIDEO_CLIP_STATUS_LABEL };
 const EMPTY_TEXT: Record<ClipTab, string> = {
   ALL: "Thư viện chưa có clip nào.",
   PENDING: "Không có clip nào đang tạo.",
@@ -40,23 +46,11 @@ export default function AIVideoClipLibraryPage() {
   // New on every open, so the dialog's form starts empty even for the same clip.
   const [dialogKey, setDialogKey] = useState(0);
 
-  const counts = useMemo(() => {
-    const result: Record<ClipTab, number> = { ALL: clips.length, PENDING: 0, DONE: 0, FAILED: 0 };
-    for (const clip of clips) result[clip.status] += 1;
-    return result;
-  }, [clips]);
-
-  // The BE returns clips ordered by action then angle, so insertion order keeps both.
-  const groups = useMemo(() => {
-    const byAction = new Map<string, VideoClip[]>();
-    for (const clip of clips) {
-      if (tab !== "ALL" && clip.status !== tab) continue;
-      const list = byAction.get(clip.actionCode) ?? [];
-      list.push(clip);
-      byAction.set(clip.actionCode, list);
-    }
-    return [...byAction.entries()];
-  }, [clips, tab]);
+  const counts = useMemo<Record<ClipTab, number>>(
+    () => ({ ALL: clips.length, ...countClipsByStatus(clips) }),
+    [clips],
+  );
+  const groups = useMemo(() => groupClipsByAction(clips, tab === "ALL" ? undefined : tab), [clips, tab]);
 
   function openRegenerate(clip: VideoClip) {
     setSelected(clip);
@@ -117,21 +111,7 @@ export default function AIVideoClipLibraryPage() {
       ) : groups.length === 0 ? (
         !error && <p className="py-16 text-center text-sm text-muted-foreground">{EMPTY_TEXT[tab]}</p>
       ) : (
-        <div className="flex flex-col gap-8">
-          {groups.map(([actionCode, actionClips]) => (
-            <section key={actionCode} className="flex flex-col gap-3">
-              <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-semibold">{actionLabel(actionCode)}</h2>
-                <code className="text-xs text-muted-foreground">{actionCode}</code>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {actionClips.map((clip) => (
-                  <ClipCard key={clip.id} clip={clip} regenerateDisabled={disabled} onRegenerate={openRegenerate} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <ClipActionGroups groups={groups} regenerateDisabled={disabled} onRegenerate={openRegenerate} />
       )}
 
       <RegenerateClipDialog

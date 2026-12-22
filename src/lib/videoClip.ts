@@ -1,5 +1,35 @@
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
-import type { VideoClip } from "@/types";
+import type { VideoClip, VideoClipStatus } from "@/types";
+
+export const VIDEO_CLIP_STATUSES: readonly VideoClipStatus[] = ["PENDING", "DONE", "FAILED"];
+
+export const VIDEO_CLIP_STATUS_LABEL: Record<VideoClipStatus, string> = {
+  PENDING: "Đang tạo",
+  DONE: "Xong",
+  FAILED: "Lỗi",
+};
+
+/** Number of clips per status. */
+export function countClipsByStatus(clips: VideoClip[]): Record<VideoClipStatus, number> {
+  const result: Record<VideoClipStatus, number> = { PENDING: 0, DONE: 0, FAILED: 0 };
+  for (const clip of clips) result[clip.status] += 1;
+  return result;
+}
+
+/**
+ * Clips grouped by `actionCode`, optionally only one status. The BE returns clips ordered by action then angle, so
+ * insertion order keeps both.
+ */
+export function groupClipsByAction(clips: VideoClip[], status?: VideoClipStatus): [string, VideoClip[]][] {
+  const byAction = new Map<string, VideoClip[]>();
+  for (const clip of clips) {
+    if (status && clip.status !== status) continue;
+    const list = byAction.get(clip.actionCode) ?? [];
+    list.push(clip);
+    byAction.set(clip.actionCode, list);
+  }
+  return [...byAction.entries()];
+}
 
 /** Camera angles by `variant`, in the BE `VideoActionCatalog.VARIANTS` order. */
 const VARIANT_LABEL = ["Cận cảnh", "Từ trên xuống", "Góc nghiêng"];
@@ -42,8 +72,8 @@ export function clipErrorText(errorMessage: string): string {
 }
 
 export function clipBadge(clip: VideoClip): { label: string; className: string } {
-  if (clip.status === "PENDING") return { label: "Đang tạo", className: STATUS_TONE_CLASS.progress };
-  if (clip.status === "FAILED") return { label: "Lỗi", className: STATUS_TONE_CLASS.danger };
+  if (clip.status === "PENDING") return { label: VIDEO_CLIP_STATUS_LABEL.PENDING, className: STATUS_TONE_CLASS.progress };
+  if (clip.status === "FAILED") return { label: VIDEO_CLIP_STATUS_LABEL.FAILED, className: STATUS_TONE_CLASS.danger };
   if (isRetakeFailed(clip)) return { label: "Tạo lại thất bại, đang dùng bản cũ", className: STATUS_TONE_CLASS.warning };
-  return { label: "Xong", className: STATUS_TONE_CLASS.success };
+  return { label: VIDEO_CLIP_STATUS_LABEL.DONE, className: STATUS_TONE_CLASS.success };
 }

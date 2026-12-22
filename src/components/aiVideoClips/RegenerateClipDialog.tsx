@@ -5,9 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorCode, getApiErrorStatus, getRecipeErrorMessage } from "@/lib/apiError";
+import { actionLabel, variantLabel } from "@/lib/videoClip";
 import { recipeVideoClipService } from "@/services/recipeVideoClipService";
 import type { VideoClip } from "@/types";
-import { actionLabel, variantLabel } from "./clipDisplay";
 
 /** Same limits as the BE `RegenerateVideoClipRequest`. */
 const PROMPT_MAX = 300;

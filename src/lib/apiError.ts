@@ -65,12 +65,9 @@ export async function readBlobError(error: unknown): Promise<unknown> {
 
 /**
  * The system expense category (REFUND, SHIPPING…) a support request or an order step needs is missing.
- * BE round 3 renamed `EXPENSE_CATEGORY_NOT_FOUND` to `SYSTEM_EXPENSE_CATEGORY_MISSING` for this case.
- * TODO: drop the old code once BE `feature/fix-error-msg-codes` (round 3) is merged into dev.
  */
 export function isSystemExpenseCategoryMissing(error: unknown): boolean {
-  const code = getApiErrorCode(error);
-  return code === "SYSTEM_EXPENSE_CATEGORY_MISSING" || code === "EXPENSE_CATEGORY_NOT_FOUND";
+  return getApiErrorCode(error) === "SYSTEM_EXPENSE_CATEGORY_MISSING";
 }
 
 export function getApiErrorStatus(error: unknown): number | undefined {
@@ -301,7 +298,7 @@ const STATIC_ERRORS: Record<string, string> = {
   INVALID_FILE_URL: "Ảnh không hợp lệ. Hãy xóa và tải lại ảnh.",
   // Shared by the proof photo and the media uploads, so they must read right for a video too.
   FILE_REQUIRED: "Hãy chọn tệp.",
-  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 100 MB.",
+  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 250 MB.",
   TOO_MANY_FILES: "Chỉ tải được tối đa 10 ảnh mỗi lần.",
   TOTAL_SIZE_EXCEEDED: "Tổng dung lượng ảnh tối đa 25 MB mỗi lần tải.",
   FILE_READ_FAILED: "Không đọc được tệp. Hãy chọn tệp khác.",

@@ -4,8 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatInstant } from "@/lib/format";
+import { clipBadge, clipErrorText, variantLabel } from "@/lib/videoClip";
 import type { VideoClip } from "@/types";
-import { clipBadge, clipErrorText, variantLabel } from "./clipDisplay";
 
 interface ClipCardProps {
   clip: VideoClip;
