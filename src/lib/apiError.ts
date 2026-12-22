@@ -164,6 +164,71 @@ const STATIC_ERRORS: Record<string, string> = {
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
   UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 
+  // Warehouse
+  EXPIRY_DISCOUNT_STOCK_CHANGED: "Số lượng hàng giảm giá sắp hết hạn đã thay đổi. Vui lòng kiểm tra giỏ hàng và đặt lại đơn.",
+  PRODUCT_DISCONTINUED: "Có sản phẩm trong đơn đã ngừng bán.",
+  ORDER_RESERVATION_NOT_ACTIVE: "Đơn không còn được giữ hàng nên không thể tiếp tục thanh toán hoặc xuất kho.",
+  LOT_LOCKED_BY_STOCKTAKE: "Lô hàng đang được kiểm kê. Hãy thử lại sau khi kiểm kê xong.",
+  STOCK_RESTORE_LOT_MISSING: "Lô hàng của đơn không còn nên không thể hoàn kho. Vui lòng liên hệ quản trị viên.",
+  STOCK_IN_NOT_PENDING: "Phiếu nhập đã hoàn tất hoặc đã hủy. Vui lòng tải lại phiếu.",
+  STOCK_IN_EXPIRY_DATE_REQUIRED: "Hãy nhập hạn sử dụng cho mọi sản phẩm trước khi hoàn tất phiếu nhập.",
+  STOCK_IN_EXPIRY_DATE_PAST: "Có sản phẩm đã quá hạn sử dụng nên không thể nhập kho.",
+  STOCK_IN_PAID_EXCEEDS_TOTAL: "Số tiền đã trả không được lớn hơn tổng tiền phiếu nhập.",
+  STOCK_IN_DATE_IN_FUTURE: "Ngày nhập không được ở tương lai.",
+  STOCK_IN_NOT_FOUND: "Không tìm thấy phiếu nhập.",
+  AMOUNT_OUT_OF_RANGE: "Số tiền vượt mức cho phép. Hãy kiểm tra số lượng và đơn giá.",
+  STOCK_OUT_ALREADY_APPROVED: "Phiếu xuất hủy đã được duyệt trước đó.",
+  STOCK_OUT_NOT_APPROVED: "Phiếu xuất hủy chưa được duyệt.",
+  STOCK_OUT_ALREADY_STARTED: "Phiếu này đã được bắt đầu xử lý.",
+  STOCK_OUT_NOT_STARTED: "Hãy bắt đầu xử lý trước khi hoàn tất phiếu.",
+  STOCK_OUT_NOT_PENDING: "Phiếu xuất đã kết thúc nên không thể thao tác.",
+  STOCK_OUT_INVALID_TYPE: "Thao tác này chỉ áp dụng cho phiếu xuất hủy.",
+  WAREHOUSE_NOTE_NOT_ASSIGNED: "Bạn không phải nhân viên được giao xử lý phiếu này.",
+  LOT_DISPOSAL_PENDING: "Lô hàng đã có phiếu xuất hủy đang chờ xử lý.",
+  STOCKTAKE_DISPOSAL_PENDING: "Phiếu kiểm kê đã có phiếu xuất hủy đang chờ xử lý.",
+  STOCKTAKE_NOTHING_TO_DISPOSE: "Phiếu kiểm kê không có hàng cần hủy.",
+  DISPOSAL_STOCK_CHANGED: "Dữ liệu kiểm kê hoặc tồn kho đã thay đổi. Vui lòng tải lại phiếu.",
+  LOT_EMPTY: "Lô hàng không còn số lượng để hủy.",
+  LOT_NOT_EXPIRED: "Lô hàng chưa hết hạn sử dụng.",
+  DISPOSAL_LOT_REQUIRED: "Hãy chọn lô hàng cần hủy.",
+  LOT_PRODUCT_MISMATCH: "Lô hàng không thuộc sản phẩm đã chọn.",
+  STOCK_OUT_REJECT_REASON_INVALID: "Nhập lý do từ chối, tối đa 1000 ký tự.",
+  STOCK_OUT_NOT_FOUND: "Không tìm thấy phiếu xuất.",
+  LOT_NOT_FOUND: "Không tìm thấy lô hàng.",
+  DISPOSAL_STOCKTAKE_MISMATCH: "Các dòng xuất hủy không khớp với kết quả kiểm kê.",
+  DISPOSAL_EMPTY: "Phiếu xuất hủy phải có ít nhất một dòng hàng.",
+  STOCKTAKE_INVALID_STATUS: "Trạng thái hiện tại của phiếu kiểm kê không cho phép thao tác này. Hãy tải lại phiếu.",
+  STOCKTAKE_LOT_CHANGED: "Tồn kho của lô đã thay đổi trong lúc kiểm kê. Cần hủy và tạo lại phiếu.",
+  STOCKTAKE_COUNT_INCOMPLETE: "Hãy nhập số lượng thực tế cho tất cả các lô.",
+  STOCKTAKE_DIFF_REASON_REQUIRED: "Hãy nhập lý do cho tất cả các lô có chênh lệch.",
+  STOCKTAKE_DAMAGE_REASON_REQUIRED: "Hãy nhập lý do cho lô có hàng hỏng.",
+  LOT_HAS_ACTIVE_RESERVATION: "Có lô đang được giữ hàng cho đơn đặt hàng. Hãy thử lại khi đơn đã được xử lý.",
+  LOT_HELD_FOR_DISPOSAL: "Có lô đang được giữ cho phiếu xuất hủy đã duyệt.",
+  STOCKTAKE_DISPOSAL_APPROVED: "Phiếu xuất hủy liên quan đã được duyệt. Không thể hủy phiếu kiểm kê.",
+  STOCKTAKE_PRODUCT_NO_LOTS: "Sản phẩm không có lô hàng để kiểm kê.",
+  STOCKTAKE_PRODUCT_DUPLICATE: "Có sản phẩm được chọn nhiều lần trong phiếu kiểm kê.",
+  STOCKTAKE_ASSIGNEE_INVALID: "Hãy chọn nhân viên đang hoạt động.",
+  STOCKTAKE_ACTUAL_QUANTITY_INVALID: "Số lượng thực tế phải lớn hơn hoặc bằng 0.",
+  STOCKTAKE_DAMAGED_QUANTITY_INVALID: "Số lượng hỏng phải từ 0 đến số lượng thực tế.",
+  STOCKTAKE_RETURN_REASON_INVALID: "Nhập lý do trả kết quả, tối đa 1000 ký tự.",
+  STOCKTAKE_NOT_FOUND: "Không tìm thấy phiếu kiểm kê.",
+  LOT_NOT_COUNTABLE: "Lô hàng không còn khả dụng để kiểm kê.",
+  STOCKTAKE_COUNT_DUPLICATE: "Có lô hàng được gửi kết quả đếm nhiều lần.",
+  STOCKTAKE_ITEM_MISMATCH: "Lô hàng không thuộc sản phẩm hoặc phiếu kiểm kê này.",
+  STOCKTAKE_LOT_MISSING: "Lô hàng trong phiếu kiểm kê không còn tồn tại.",
+  STOCKTAKE_EMPTY: "Phiếu kiểm kê phải có ít nhất một lô hàng.",
+  SUPPLIER_IN_USE: "Nhà cung cấp đã có phiếu nhập nên không thể xóa.",
+  SUPPLIER_PAYMENT_EXCEEDS_DEBT: "Số tiền phân bổ vượt quá công nợ còn lại.",
+  SUPPLIER_PAYMENT_TOTAL_MISMATCH: "Tổng số tiền phân bổ phải bằng số tiền thanh toán.",
+  SUPPLIER_PAYMENT_NOTE_DUPLICATE: "Mỗi phiếu nhập chỉ được phân bổ một lần trong lần thanh toán.",
+  SUPPLIER_PAYMENT_NOTE_INVALID: "Có phiếu nhập chưa hoàn tất hoặc không thuộc nhà cung cấp này.",
+  SUPPLIER_PAYMENT_NOT_FOUND: "Không tìm thấy lần thanh toán.",
+  SUPPLIER_NOT_FOUND: "Không tìm thấy nhà cung cấp.",
+  COMBO_NOT_STOCKABLE: "Combo không có tồn kho riêng. Hãy chọn sản phẩm thành phần.",
+  PRODUCT_UNIT_CONVERSION_INVALID: "Hệ số quy đổi của đơn vị sản phẩm không hợp lệ.",
+  KEYWORD_TOO_LONG: "Từ khóa tìm kiếm không được vượt quá 100 ký tự.",
+  QUANTITY_OUT_OF_RANGE: "Số lượng quy đổi ra đơn vị cơ sở quá lớn hoặc nhỏ hơn mức cho phép.",
+
   // Orders (BE `OrderErrorCode`)
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
   ORDER_INVALID_STATUS_TRANSITION: "Không thể chuyển đơn hàng sang trạng thái này từ trạng thái hiện tại.",
@@ -206,6 +271,34 @@ const STATIC_ERRORS: Record<string, string> = {
 
   // Products
   DUPLICATE_SKU: "Mã SKU này đã được dùng.",
+  PRODUCT_UNIT_NAME_DUPLICATE: "Tên đơn vị trong cùng một sản phẩm không được trùng nhau.",
+  PRODUCT_BASE_UNIT_INVALID: "Sản phẩm phải có đúng một đơn vị cơ sở đang hoạt động.",
+  PRODUCT_UNIT_WEIGHT_REQUIRED: "Hãy nhập khối lượng lớn hơn 0 cho đơn vị bán.",
+  PRODUCT_UNIT_INACTIVE: "Đơn vị sản phẩm đã ngừng hoạt động. Hãy chọn lại đơn vị.",
+  PRODUCT_BASE_UNIT_FACTOR_INVALID: "Hệ số quy đổi của đơn vị cơ sở phải bằng 1.",
+  PRODUCT_UNIT_REQUIRED: "Sản phẩm phải có ít nhất một đơn vị.",
+  PRODUCT_UNIT_DUPLICATE: "Có đơn vị xuất hiện nhiều lần trong yêu cầu.",
+  PRODUCT_BASE_UNIT_MISSING: "Sản phẩm không có đơn vị cơ sở đang hoạt động.",
+  COMBO_REQUIREMENTS_INCOMPLETE: "Combo chưa đủ thông tin thành phần nên không thể bán.",
+  COMBO_EMPTY: "Combo phải có ít nhất một sản phẩm thành phần.",
+  COMBO_CYCLE: "Thành phần combo không được tạo vòng lặp.",
+  COMBO_ITEM_DUPLICATE: "Mỗi sản phẩm chỉ được xuất hiện một lần trong combo.",
+  COMBO_ITEM_NO_BASE_UNIT: "Sản phẩm thành phần chưa có đơn vị cơ sở đang hoạt động.",
+  COMBO_ITEM_NO_WEIGHT: "Đơn vị cơ sở của sản phẩm thành phần chưa có khối lượng hợp lệ.",
+  COMBO_WEIGHT_OUT_OF_RANGE: "Khối lượng của mỗi đơn vị combo phải từ 1 đến 1.000.000 gram.",
+  COMBO_EXPIRY_DISCOUNT_NOT_SUPPORTED: "Combo không hỗ trợ giảm giá hàng sắp hết hạn.",
+  PRODUCT_NOT_COMBO: "Sản phẩm này không phải combo.",
+  PRODUCT_STOCK_LIMIT_INVALID: "Tồn tối đa không được nhỏ hơn tồn tối thiểu.",
+  PRODUCT_EXPIRY_DISCOUNT_INVALID: "Số ngày gần hết hạn phải từ 0 đến 3650, phần trăm giảm phải lớn hơn 0 và nhỏ hơn 100.",
+  WHOLESALE_TIER_QUANTITY_INVALID: "Ngưỡng giảm giá đặt sỉ phải từ 0,01 đến 99.999.999,99 và có tối đa 2 chữ số thập phân.",
+  WHOLESALE_TIER_DUPLICATE: "Ngưỡng số lượng của các bậc giảm giá đặt sỉ không được trùng nhau.",
+  WHOLESALE_TIER_DISCOUNT_INVALID: "Mức giảm giá đặt sỉ phải từ 0,01% đến 99,99% và có tối đa 2 chữ số thập phân.",
+  STOCK_DATA_INCONSISTENT: "Tồn kho không khớp với số lượng trong các lô. Vui lòng liên hệ quản trị viên.",
+  STOCK_QUANTITY_OUT_OF_RANGE: "Tồn kho vượt mức tối đa hệ thống cho phép.",
+  PRODUCT_CATEGORY_IN_USE: "Danh mục đang có sản phẩm nên không thể xóa.",
+  PRODUCT_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục sản phẩm.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy một hoặc nhiều sản phẩm.",
+  PRODUCT_IMAGE_UNAVAILABLE: "Ảnh sản phẩm không còn khả dụng. Hãy tải lại ảnh.",
 
   // Expense / receipt vouchers and their categories
   EXPENSE_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu chi.",
@@ -247,6 +340,44 @@ const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOK
 
 /** Codes whose message depends on `data` (ids, step number, quantities). */
 const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorContext) => string> = {
+  INSUFFICIENT_STOCK: (d) => {
+    const name = typeof d.productName === "string" ? `“${d.productName}”` : "Sản phẩm";
+    if (typeof d.available !== "number" || d.quantityUnit !== "BASE") return STATIC_ERRORS.INSUFFICIENT_STOCK;
+    const unit = typeof d.unitName === "string" ? d.unitName : "đơn vị cơ sở";
+    const subject = d.lotId ? `Lô hàng của ${name}` : name;
+    return d.available === 0
+      ? `${subject} hiện không còn hàng khả dụng.`
+      : `${subject} chỉ còn ${d.available.toLocaleString("vi-VN")} ${unit} khả dụng.`;
+  },
+  PRODUCT_DISCONTINUED: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” đã ngừng bán.` : STATIC_ERRORS.PRODUCT_DISCONTINUED,
+  STOCKTAKE_PRODUCT_NO_LOTS: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” không có lô hàng để kiểm kê.` : STATIC_ERRORS.STOCKTAKE_PRODUCT_NO_LOTS,
+  LOT_LOCKED_BY_STOCKTAKE: (d) =>
+    typeof d.lotCode === "string" ? `Lô ${d.lotCode} đang được kiểm kê. Hãy thử lại sau khi kiểm kê xong.` : STATIC_ERRORS.LOT_LOCKED_BY_STOCKTAKE,
+  STOCKTAKE_LOT_CHANGED: (d) =>
+    typeof d.lotCode === "string" ? `Tồn kho lô ${d.lotCode} đã thay đổi trong lúc kiểm kê. Cần hủy và tạo lại phiếu.` : STATIC_ERRORS.STOCKTAKE_LOT_CHANGED,
+  LOT_DISPOSAL_PENDING: (d) =>
+    typeof d.lotCode === "string" ? `Lô ${d.lotCode} đã có phiếu xuất hủy đang chờ xử lý.` : STATIC_ERRORS.LOT_DISPOSAL_PENDING,
+  SUPPLIER_PAYMENT_EXCEEDS_DEBT: (d) =>
+    typeof d.noteCode === "string" ? `Số tiền phân bổ cho phiếu ${d.noteCode} vượt công nợ còn lại.` : STATIC_ERRORS.SUPPLIER_PAYMENT_EXCEEDS_DEBT,
+  KEYWORD_TOO_LONG: (d) => {
+    const maxLength = typeof d.maxLength === "number" ? d.maxLength : 100;
+    const field = d.field === "brand" ? "Thương hiệu cần lọc" : d.field === "name" ? "Tên sản phẩm" : "Từ khóa tìm kiếm";
+    return `${field} không được dài quá ${maxLength} ký tự.`;
+  },
+  PRODUCT_UNIT_NAME_DUPLICATE: (d) =>
+    typeof d.unitName === "string" ? `Tên đơn vị “${d.unitName}” bị trùng trong sản phẩm.` : STATIC_ERRORS.PRODUCT_UNIT_NAME_DUPLICATE,
+  PRODUCT_UNIT_WEIGHT_REQUIRED: (d) =>
+    typeof d.unitName === "string" ? `Hãy nhập khối lượng lớn hơn 0 cho đơn vị “${d.unitName}”.` : STATIC_ERRORS.PRODUCT_UNIT_WEIGHT_REQUIRED,
+  PRODUCT_UNIT_INACTIVE: (d) =>
+    typeof d.productName === "string" ? `Đơn vị đã chọn của “${d.productName}” đã ngừng hoạt động. Hãy chọn lại đơn vị.` : STATIC_ERRORS.PRODUCT_UNIT_INACTIVE,
+  COMBO_REQUIREMENTS_INCOMPLETE: (d) =>
+    typeof d.productName === "string" ? `Combo “${d.productName}” chưa đủ thông tin thành phần nên không thể bán.` : STATIC_ERRORS.COMBO_REQUIREMENTS_INCOMPLETE,
+  COMBO_ITEM_NO_BASE_UNIT: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” chưa có đơn vị cơ sở đang hoạt động.` : STATIC_ERRORS.COMBO_ITEM_NO_BASE_UNIT,
+  COMBO_ITEM_NO_WEIGHT: (d) =>
+    typeof d.productName === "string" ? `Đơn vị cơ sở của “${d.productName}” chưa có khối lượng hợp lệ.` : STATIC_ERRORS.COMBO_ITEM_NO_WEIGHT,
   STEP_INGREDIENT_DUPLICATE: (d, c) => `${errorSubject(d, c)}Nguyên liệu này đã có trong bước.`,
   STEP_TOOL_DUPLICATE: (d, c) => `${errorSubject(d, c)}Dụng cụ này đã có trong bước.`,
   DUPLICATE_ITEM_IDS: (d) =>
