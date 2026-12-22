@@ -21,6 +21,7 @@ import { recipeCommentService } from "@/services/recipeCommentService"
 import { recipeRatingService } from "@/services/recipeRatingService"
 import { fetchAllPages } from "@/services/pageParams"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { StarRating } from "@/components/common/StarRating"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatInstant } from "@/lib/format"
@@ -43,17 +44,6 @@ const STATUS_BADGE_CLASS: Record<UiStatus, string> = {
   personal: RECIPE_STATUS_SOLID_CLASS.PERSONAL,
 }
 const API_TO_UI_STATUS: Record<ApiRecipeStatus, UiStatus> = { DRAFT: "draft", PUBLISHED: "published", HIDDEN: "hidden", PERSONAL: "personal" }
-
-function Stars({ rating }: { rating: number }) {
-  const rounded = Math.round(rating)
-  return (
-    <span className="inline-flex items-center gap-0.5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star key={i} className={`size-3.5 ${i < rounded ? RATING_STAR_CLASS : "text-muted-foreground"}`} />
-      ))}
-    </span>
-  )
-}
 
 export default function RecipeDetailPage() {
   const navigate = useNavigate()
@@ -399,7 +389,7 @@ export default function RecipeDetailPage() {
             <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm text-muted-foreground">
               <span className="flex items-center gap-1" title="Lượt xem"><Eye className="size-4" /> {recipe.viewCount ?? 0}</span>
               <span className="flex items-center gap-1" title="Lượt lưu"><Heart className="size-4" /> {bookmarkCount}</span>
-              <span className="flex items-center gap-1"><Stars rating={averageRating} /> {averageRating.toFixed(1)} ({ratingTotal} đánh giá)</span>
+              <span className="flex items-center gap-1"><StarRating value={averageRating} /> {averageRating.toFixed(1)} ({ratingTotal} đánh giá)</span>
               {recipe.videoUrl && (
                 <span className="flex items-center gap-1"><PlayCircle className="size-4" /> Có video hướng dẫn</span>
               )}
@@ -617,7 +607,7 @@ export default function RecipeDetailPage() {
             <CardContent className="flex flex-col gap-6 sm:flex-row sm:items-center">
               <div className="flex flex-col items-center text-center">
                 <p className="text-4xl font-bold">{averageRating.toFixed(1)}</p>
-                <Stars rating={averageRating} />
+                <StarRating value={averageRating} />
                 <p className="text-sm text-muted-foreground">({ratingTotal} đánh giá)</p>
               </div>
               <div className="flex-1 space-y-1">
@@ -653,7 +643,7 @@ export default function RecipeDetailPage() {
                           <p className="truncate text-sm font-semibold">{name}</p>
                           <p className="text-xs text-muted-foreground">{formatInstant(rating.createdAt)}</p>
                         </div>
-                        <Stars rating={rating.score} />
+                        <StarRating value={rating.score} />
                       </li>
                     )
                   })}

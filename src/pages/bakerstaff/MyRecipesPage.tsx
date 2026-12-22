@@ -24,6 +24,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { Banner } from "@/components/common/Banner"
+import { PageHeader } from "@/components/common/PageHeader"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -222,19 +224,19 @@ export default function MyRecipesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Công thức của tôi</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setImportOpen(true)}>
-            <FileSpreadsheet className="size-4" /> Import Excel
-          </Button>
-          <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>
-            <Plus className="size-4" /> Tạo công thức
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Công thức của tôi"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <FileSpreadsheet className="size-4" /> Import Excel
+            </Button>
+            <Button onClick={() => navigate(ROUTES.BAKERSTAFF.recipeCreate)}>
+              <Plus className="size-4" /> Tạo công thức
+            </Button>
+          </>
+        }
+      />
 
       <RecipeImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={reload} />
 
@@ -319,12 +321,9 @@ export default function MyRecipesPage() {
       </div>
 
       {actionError && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <span>{actionError}</span>
-          <button type="button" onClick={() => setActionError(null)} aria-label="Đóng">
-            <X className="size-4" />
-          </button>
-        </div>
+        <Banner tone="danger" onDismiss={() => setActionError(null)}>
+          {actionError}
+        </Banner>
       )}
 
       {isLoading ? (

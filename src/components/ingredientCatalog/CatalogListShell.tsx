@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from "react"
-import { Inbox, Plus, RotateCw, Search, X } from "lucide-react"
+import { Inbox, Plus, RotateCw, Search } from "lucide-react"
 
 import { DataPagination } from "@/components/common/DataPagination"
+import { Banner } from "@/components/common/Banner"
 import { EmptyState } from "@/components/common/EmptyState"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -78,10 +79,9 @@ export function CatalogListShell({
       </div>
 
       {actionError && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <span>{actionError}</span>
-          <button type="button" onClick={onDismissError} aria-label="Đóng"><X className="size-4" /></button>
-        </div>
+        <Banner tone="danger" onDismiss={onDismissError}>
+          {actionError}
+        </Banner>
       )}
 
       <Card className="py-0">

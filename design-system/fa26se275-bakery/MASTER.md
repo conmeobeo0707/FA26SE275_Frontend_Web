@@ -73,6 +73,11 @@ modes must be checked before shipping a new component.
   `src/components/common/EmptyState.tsx` — icon in an `IconCircle`, a title (bold only when a `description`
   follows), optional action button; `compact` inside cards, sheets and dialogs. Don't hand-write a
   `py-16 text-center` message.
+- Coloured notes: `Banner` (`src/components/common/Banner.tsx`) with `tone="info" | "warning" | "danger"`;
+  `onDismiss` adds a close button. Use `tone="danger"` for a failed action/load instead of a hand-made
+  `border-destructive/30 bg-destructive/10` box.
+- Ratings: `StarRating` (`src/components/common/StarRating.tsx`), rounded to the nearest whole star.
+- Confirmations: `ConfirmationDialog`, never `window.confirm`.
 
 ## Style / Pattern
 
