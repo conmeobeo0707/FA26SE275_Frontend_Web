@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { CakeSlice, Loader2, Sparkles, Trash2, Video } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CakeSlice, Clapperboard, Loader2, Sparkles, Trash2, Video } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError";
 import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest";
@@ -331,7 +333,17 @@ export default function AIVideoGenerationPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tạo Video AI" description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái." />
+      <PageHeader
+        title="Tạo Video AI"
+        description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to={ROUTES.BAKERSTAFF.aiVideoClips}>
+              <Clapperboard className="size-4" /> Thư viện clip AI
+            </Link>
+          </Button>
+        }
+      />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Card className="overflow-hidden py-0">
         <CardContent className="p-0">

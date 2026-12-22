@@ -505,6 +505,28 @@ export interface RecipeVideoRenderResponse {
   completedAt?: string | null;
 }
 
+/** Status of a shared AI clip of the video clip library. */
+export type VideoClipStatus = "PENDING" | "DONE" | "FAILED";
+
+/**
+ * BE `VideoActionClipResponse` (`GET /api/v1/recipes/videos/clips`): one camera angle (`variant`) of one baking
+ * action (`actionCode`), shared by every recipe video. A DONE clip with an `errorMessage` failed its last retake and
+ * still serves its previous footage.
+ */
+export interface VideoClip {
+  id: string;
+  actionCode: string;
+  variant: number;
+  prompt: string;
+  status: VideoClipStatus;
+  /** Only once the clip has footage. */
+  url?: string | null;
+  lengthSeconds?: number | null;
+  /** Technical English text from the AI provider. */
+  errorMessage?: string | null;
+  updatedAt?: string | null;
+}
+
 // ─── Ingredient aliases ───
 // The separate `ingredient_catalog` table and `/api/v1/management/ingredient-catalog/**` were dropped by the BE
 // on 2026-11-22 (migration V52, commit 5a5dd82): `/api/v1/ingredients` IS the catalog now, and alternate names
