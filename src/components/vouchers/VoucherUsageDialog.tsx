@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { DataPagination } from "@/components/common/DataPagination";
 import { TableEmptyRow } from "@/components/common/EmptyState";
+import { TableErrorRow } from "@/components/common/ErrorState";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -65,16 +65,12 @@ export function VoucherUsageDialog({ voucher, onClose }: VoucherUsageDialogProps
                   </TableCell>
                 </TableRow>
               ) : usageQuery.error ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <p role="alert" className="text-sm text-destructive">
-                        {getApiErrorMessage(usageQuery.error, "Không tải được lịch sử sử dụng.")}
-                      </p>
-                      <Button variant="outline" size="sm" onClick={() => void usageQuery.refetch()}>Thử lại</Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TableErrorRow
+                  colSpan={6}
+                  compact
+                  message={getApiErrorMessage(usageQuery.error, "Không tải được lịch sử sử dụng.")}
+                  onRetry={() => void usageQuery.refetch()}
+                />
               ) : usageQuery.data?.content.length ? (
                 usageQuery.data.content.map((usage) => (
                   <TableRow key={usage.id}>

@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
+import { ErrorState } from "@/components/common/ErrorState";
 import { ROUTES } from "@/config/routes";
 import { cn } from "@/lib/utils";
 import { recommendationApiService } from "@/services/recommendationApiService";
@@ -286,12 +287,8 @@ export default function RecommendationKnowledgePage() {
 
       {!isLoading && error && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" onClick={reload}>
-              <RefreshCw className="h-4 w-4" />
-              Thử lại
-            </Button>
+          <CardContent>
+            <ErrorState message={error} onRetry={reload} />
           </CardContent>
         </Card>
       )}

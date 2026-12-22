@@ -9,8 +9,6 @@ import {
   MessageCircle,
   MoreHorizontal,
   Plus,
-  RotateCw,
-  Search,
   Star,
   Trash2,
   Users,
@@ -21,7 +19,6 @@ import { useNavigate } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { Banner } from "@/components/common/Banner"
@@ -41,6 +38,8 @@ import { useAuth } from "@/hooks/useAuth"
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { RECIPE_STATUS_SOLID_CLASS } from "@/lib/statusStyles"
 import { recipeApiService } from "@/services/recipeApiService"
@@ -258,16 +257,13 @@ export default function MyRecipesPage() {
         </Tabs>
 
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Tìm công thức"
-              className="pl-9"
-              placeholder="Tìm theo tên công thức..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="flex-1"
+            aria-label="Tìm công thức"
+            placeholder="Tìm theo tên công thức..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
           <Select
             value={categoryId}
             onValueChange={(v) => {
@@ -366,12 +362,7 @@ export default function MyRecipesPage() {
           ))}
         </div>
       ) : loadError ? (
-        <div className="flex flex-col items-center gap-3 py-20 text-center">
-          <p className="text-sm text-destructive">{loadError}</p>
-          <Button variant="outline" onClick={reload}>
-            <RotateCw className="size-4" /> Thử lại
-          </Button>
-        </div>
+        <ErrorState message={loadError} onRetry={reload} />
       ) : recipes.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <ChefHat className="size-10 text-muted-foreground" />

@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Boxes } from "lucide-react";
+import { Boxes } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { DataPagination } from "@/components/common/DataPagination";
 import { TableEmptyRow } from "@/components/common/EmptyState";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { Banner } from "@/components/common/Banner";
 import {
   Select,
   SelectContent,
@@ -289,16 +290,10 @@ export default function BatchManagementPage() {
         </p>
       )}
       {expiredLots.length > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          <AlertTriangle className="size-4" />
-          {expiredLots.length} lô hàng đã hết hạn
-        </div>
+        <Banner tone="danger">{expiredLots.length} lô hàng đã hết hạn</Banner>
       )}
       {expiringLots.length > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-          <AlertTriangle className="size-4" />
-          {expiringLots.length} lô hàng sắp hết hạn trong 30 ngày
-        </div>
+        <Banner tone="warning">{expiringLots.length} lô hàng sắp hết hạn trong 30 ngày</Banner>
       )}
       <Card>
         <CardContent className="p-0">

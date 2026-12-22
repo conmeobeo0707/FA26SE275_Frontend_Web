@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Search, Users } from "lucide-react"
+import { Users } from "lucide-react"
 import { toast } from "sonner"
 import { adminAccountService } from "@/services/adminAccountService"
 import { AccountStatus, StaffRole, type StaffAccount } from "@/types"
@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { SearchInput } from "@/components/common/SearchInput"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -231,19 +232,16 @@ export default function StaffManagementPage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Tìm nhân viên"
-            placeholder="Tìm theo tên hoặc email..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          aria-label="Tìm nhân viên"
+          placeholder="Tìm theo tên hoặc email..."
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setPage(1)
+          }}
+        />
         <Select
           value={statusFilter}
           onValueChange={(value) => {

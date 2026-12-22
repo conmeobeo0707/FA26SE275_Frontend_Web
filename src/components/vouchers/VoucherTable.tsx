@@ -1,5 +1,6 @@
 import { History, TicketPercent } from "lucide-react";
 import { TableEmptyRow } from "@/components/common/EmptyState";
+import { TableErrorRow } from "@/components/common/ErrorState";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,18 +49,7 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onViewUsages
                   </TableCell>
                 </TableRow>
               ) : error ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <p role="alert" className="text-sm text-destructive">
-                        {getApiErrorMessage(error, "Không tải được danh sách voucher.")}
-                      </p>
-                      <Button variant="outline" size="sm" onClick={onRetry}>
-                        Thử lại
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TableErrorRow colSpan={7} message={getApiErrorMessage(error, "Không tải được danh sách voucher.")} onRetry={onRetry} />
               ) : vouchers.length === 0 ? (
                 <TableEmptyRow colSpan={7} icon={TicketPercent} title="Chưa có voucher phù hợp." />
               ) : (

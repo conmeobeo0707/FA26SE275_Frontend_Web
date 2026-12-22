@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Plus, Search, Truck } from "lucide-react"
+import { Plus, Truck } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
@@ -8,6 +8,7 @@ import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { SearchInput } from "@/components/common/SearchInput"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -214,16 +215,13 @@ export default function SuppliersPage() {
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-md flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Tìm nhà cung cấp"
-            placeholder="Tìm theo tên, điện thoại hoặc email..."
-            className="pl-9"
-            value={keywordInput}
-            onChange={(e) => setKeywordInput(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          className="max-w-md flex-1"
+          aria-label="Tìm nhà cung cấp"
+          placeholder="Tìm theo tên, điện thoại hoặc email..."
+          value={keywordInput}
+          onChange={(e) => setKeywordInput(e.target.value)}
+        />
         <div className="flex items-center gap-2">
           {isManager && (
             <Button variant="outline" asChild>

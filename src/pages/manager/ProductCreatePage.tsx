@@ -14,6 +14,7 @@ import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertReq
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Banner } from "@/components/common/Banner"
+import { ErrorState } from "@/components/common/ErrorState"
 import { Card, CardContent } from "@/components/ui/card"
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
@@ -649,10 +650,11 @@ function ProductForm({ productId }: { productId?: string }) {
                 {isLoadingProducts && <Skeleton className="h-9 w-full" />}
                 {nestedWeights.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(nestedWeights.error, "Không thể tính khối lượng thành phần.")}</p>}
                 {comboProducts.isError && (
-                  <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
-                    {getApiErrorMessage(comboProducts.error, "Không thể tải danh sách sản phẩm để cấu hình combo.")}
-                    <Button type="button" variant="outline" size="sm" onClick={() => void comboProducts.refetch()}>Thử lại</Button>
-                  </div>
+                  <ErrorState
+                    inline
+                    message={getApiErrorMessage(comboProducts.error, "Không thể tải danh sách sản phẩm để cấu hình combo.")}
+                    onRetry={() => void comboProducts.refetch()}
+                  />
                 )}
                 {!comboProducts.isError && !isLoadingProducts && availableProducts.length === 0 && <p className="text-sm text-destructive">Chưa có sản phẩm phù hợp để chọn làm thành phần combo.</p>}
                 <div className="grid gap-3">

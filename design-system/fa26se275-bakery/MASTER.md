@@ -78,6 +78,11 @@ modes must be checked before shipping a new component.
   `border-destructive/30 bg-destructive/10` box.
 - Ratings: `StarRating` (`src/components/common/StarRating.tsx`), rounded to the nearest whole star.
 - Confirmations: `ConfirmationDialog`, never `window.confirm`.
+- Failed loads: `ErrorState` (or `TableErrorRow`) from `src/components/common/ErrorState.tsx` — red message +
+  outline "Thử lại" button with `RotateCw`; `inline` inside forms/dialogs, `compact` inside cards/sheets. A
+  page-level error above content that stays visible: `Banner tone="danger" action={…}`.
+- Search boxes: `SearchInput` (`src/components/common/SearchInput.tsx`) — icon on the left, `onClear` adds ×;
+  `className` sizes the box.
 
 ## Style / Pattern
 

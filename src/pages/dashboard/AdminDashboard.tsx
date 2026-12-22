@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Cpu, Library, RefreshCw, ShieldAlert, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowRight, Cpu, Library, ShieldAlert, Sparkles, UserCog, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns";
 import { IconCircle } from "@/components/common/IconCircle";
 import { EmptyState } from "@/components/common/EmptyState";
+import { ErrorState } from "@/components/common/ErrorState";
 import { AiCards } from "@/components/dashboard/admin/AiCards";
 import { CustomerCards } from "@/components/dashboard/admin/CustomerCards";
 import { RecommendationCards } from "@/components/dashboard/admin/RecommendationCards";
@@ -46,15 +47,7 @@ function useSection<T>(load: () => Promise<T>) {
 }
 
 function SectionError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-8 text-center">
-      <p className="text-sm text-destructive">Không tải được dữ liệu.</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RefreshCw className="h-4 w-4" />
-        Thử lại
-      </Button>
-    </div>
-  );
+  return <ErrorState compact message="Không tải được dữ liệu." onRetry={onRetry} />;
 }
 
 // function RecommendationStats({ section }: { section: ReturnType<typeof useSection<KnowledgeResponse>> }) {

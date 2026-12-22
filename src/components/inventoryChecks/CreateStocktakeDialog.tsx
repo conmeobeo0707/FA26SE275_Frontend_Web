@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { stocktakeService } from "@/services/stocktakeService";
 import type { ApiProduct, ApiStocktakeDetail } from "@/types";
+import { Banner } from "@/components/common/Banner";
 
 interface CreateStocktakeDialogProps {
   open: boolean;
@@ -103,9 +104,7 @@ export function CreateStocktakeDialog({ open, products, onOpenChange, onCreated 
           ))}
         </div>
         {error && (
-          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
+          <Banner tone="danger">{error}</Banner>
         )}
         <DialogFooter>
           <Button variant="outline" disabled={isSaving} onClick={() => onOpenChange(false)}>

@@ -1,12 +1,13 @@
 import type { ComponentProps, ReactNode } from "react"
-import { Inbox, Plus, RotateCw, Search } from "lucide-react"
+import { Inbox, Plus } from "lucide-react"
 
 import { DataPagination } from "@/components/common/DataPagination"
 import { Banner } from "@/components/common/Banner"
 import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 /** The parts of `useCatalogList`'s result the shell reads. */
@@ -64,10 +65,13 @@ export function CatalogListShell({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full sm:w-40 sm:max-w-sm sm:grow">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={searchPlaceholder} className="pl-9" placeholder={searchPlaceholder} value={list.searchInput} onChange={(e) => list.setSearchInput(e.target.value)} />
-          </div>
+          <SearchInput
+            className="w-full sm:w-40 sm:max-w-sm sm:grow"
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            value={list.searchInput}
+            onChange={(e) => list.setSearchInput(e.target.value)}
+          />
           {filters}
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -102,10 +106,7 @@ export function CatalogListShell({
               <TableRowsSkeleton columns={skeletonColumns} rows={8} />
             )
           ) : list.loadError ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="text-sm text-destructive">{list.loadError}</p>
-              <Button variant="outline" onClick={list.reload}><RotateCw className="size-4" /> Thử lại</Button>
-            </div>
+            <ErrorState message={list.loadError} onRetry={list.reload} />
           ) : list.items.length === 0 ? (
             <EmptyState icon={Inbox} title={emptyMessage} />
           ) : (

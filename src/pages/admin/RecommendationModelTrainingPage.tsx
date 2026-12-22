@@ -13,7 +13,6 @@ import {
   Loader2,
   Play,
   Users,
-  XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
+import { Banner } from "@/components/common/Banner";
 import { ROUTES } from "@/config/routes";
 import { logUnmappedApiError } from "@/lib/apiError";
 import { TREND_TONE_CLASS } from "@/lib/statusStyles";
@@ -408,10 +408,7 @@ export default function RecommendationModelTrainingPage() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>{error}</p>
-              </div>
+              <Banner tone="danger">{error}</Banner>
             )}
 
             <Button onClick={handleTrain} disabled={isTraining || !isKValid} className="self-start">

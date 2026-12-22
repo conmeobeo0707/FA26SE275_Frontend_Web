@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, ClipboardList, Package, Search, X } from "lucide-react"
+import { AlertTriangle, ClipboardList, Package, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { PageHeader } from "@/components/common/PageHeader"
@@ -7,8 +7,9 @@ import { EmptyState } from "@/components/common/EmptyState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
@@ -160,7 +161,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
         )}
       />
 
-      {error && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={reload}>Thử lại</Button></div>}
+      {error && <ErrorState inline message={error} onRetry={reload} />}
       {canManage && alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}
 
       {canManage && outCount > 0 && (
@@ -196,10 +197,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <SearchInput className="flex-1" aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
           <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>

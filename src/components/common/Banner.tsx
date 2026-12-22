@@ -13,11 +13,13 @@ interface BannerProps {
   children: ReactNode
   /** Shows a close (×) button that calls this. */
   onDismiss?: () => void
+  /** A small button at the end, e.g. "Thử lại". */
+  action?: ReactNode
   className?: string
 }
 
 /** Info / warning / error note on a page or inside a detail sheet. Use it instead of a hand-made coloured box. */
-export function Banner({ tone, children, onDismiss, className }: BannerProps) {
+export function Banner({ tone, children, onDismiss, action, className }: BannerProps) {
   const Icon = ICON[tone]
   return (
     <div
@@ -26,6 +28,7 @@ export function Banner({ tone, children, onDismiss, className }: BannerProps) {
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">{children}</div>
+      {action && <div className="-my-1 shrink-0">{action}</div>}
       {onDismiss && (
         <Button
           variant="ghost"

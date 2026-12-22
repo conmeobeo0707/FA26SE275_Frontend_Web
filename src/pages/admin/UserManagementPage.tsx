@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AlertTriangle, BadgeCheck, Search, UserX } from "lucide-react"
+import { BadgeCheck, UserX } from "lucide-react"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { CustomerLoyaltyPanel } from "@/components/customers/CustomerLoyaltyPanel"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -201,19 +203,16 @@ export default function UserManagementPage() {
       <PageHeader title="Quản lý khách hàng" />
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Tìm khách hàng"
-            placeholder="Tìm theo tên hoặc email..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          aria-label="Tìm khách hàng"
+          placeholder="Tìm theo tên hoặc email..."
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setPage(1)
+          }}
+        />
         <Select
           value={statusFilter}
           onValueChange={(value) => {
@@ -236,10 +235,7 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && isError ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <AlertTriangle className="size-8 text-destructive" />
-              <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
-            </div>
+            <ErrorState message="Không thể tải dữ liệu tài khoản." onRetry={() => void loadCustomers()} />
           ) : !isLoading && customers.length === 0 ? (
             <EmptyState icon={UserX} title="Không tìm thấy tài khoản nào phù hợp" />
           ) : (
