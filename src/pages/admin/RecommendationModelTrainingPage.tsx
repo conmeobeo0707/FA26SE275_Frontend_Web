@@ -28,6 +28,7 @@ import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
+import { logUnmappedApiError } from "@/lib/apiError";
 import { TREND_TONE_CLASS } from "@/lib/statusStyles";
 import { cn } from "@/lib/utils";
 import { recommendationApiService } from "@/services/recommendationApiService";
@@ -69,18 +70,27 @@ function formatPercent(ratio: number, digits = 1): string {
   return `${(ratio * 100).toFixed(digits)}%`;
 }
 
+/** The BE only gives the counts inside its English message: "need 20 customers … (have 5) and 100 liked … (have 40)". */
+function notEnoughDataMessage(message: string | undefined): string {
+  const counts = message?.match(/need (\d+) customers.*?\(have (\d+)\) and (\d+) liked.*?\(have (\d+)\)/);
+  if (!counts) return "Chưa đủ dữ liệu để huấn luyện model.";
+  const [, needCustomers, customers, needLikes, likes] = counts;
+  return `Chưa đủ dữ liệu để huấn luyện: cần ${needCustomers} khách có từ 3 công thức yêu thích trở lên (hiện có ${customers}) và ${needLikes} lượt yêu thích để học (hiện có ${likes}).`;
+}
+
 function getTrainErrorMessage(err: unknown): string {
   if (!isAxiosError(err)) return "Huấn luyện model thất bại. Vui lòng thử lại.";
   const status = err.response?.status;
   const code: string | undefined = err.response?.data?.code;
   const message: string | undefined = err.response?.data?.message;
-  if (code === "NOT_ENOUGH_TRAINING_DATA") return message || "Chưa đủ dữ liệu để huấn luyện model.";
+  if (code === "NOT_ENOUGH_TRAINING_DATA") return notEnoughDataMessage(message);
   if (code === "INVALID_K") return `Top-k phải nằm trong khoảng ${K_MIN}–${K_MAX}.`;
   if (code === "TRAINING_FAILED" || status === 422) {
     return "Huấn luyện không ra kết quả, hệ thống giữ trọng số hiện tại.";
   }
   if (err.code === "ECONNABORTED") return "Huấn luyện quá lâu, đã hết thời gian chờ. Vui lòng thử lại sau.";
   if (status === 403) return "Bạn không có quyền huấn luyện model.";
+  logUnmappedApiError(err);
   return "Huấn luyện model thất bại. Vui lòng thử lại.";
 }
 
