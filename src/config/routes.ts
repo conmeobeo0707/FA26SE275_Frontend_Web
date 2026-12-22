@@ -91,6 +91,7 @@ export const ROUTES = {
     recipeDetail: (id: string) => `/bakerstaff/recipes/${id}`,
     recipeDetailPattern: "/bakerstaff/recipes/:id",
     aiVideo: "/bakerstaff/ai-video",
+    aiVideoClips: "/bakerstaff/ai-video/clips",
     comments: "/bakerstaff/comments",
     ratings: "/bakerstaff/ratings",
     ingredientCatalog: "/bakerstaff/ingredient-catalog",

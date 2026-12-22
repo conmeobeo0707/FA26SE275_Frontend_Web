@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, isSystemExpenseCategoryMissing } from "@/lib/apiError"
 import { formatDateTime, formatRelativeTime, formatVND } from "@/lib/format"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -65,7 +65,7 @@ const TEXT_ACTION = {
 } as const
 
 /** Codes meaning the request changed under us: toast, then reload to show the real state. */
-const STALE_CODES = new Set(["INVALID_REQUEST_STATE", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
+const STALE_CODES = new Set(["SUPPORT_REQUEST_NOT_PENDING", "SUPPORT_REQUEST_NOT_IN_PROGRESS", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
 
 /**
  * Refund requests and complaints customers send about an order (`/api/v1/support-requests`, MANAGER only).
@@ -227,7 +227,7 @@ export default function SupportRequestsPage() {
   function handleActionError(e: unknown, fallback: string): string | null {
     const code = getApiErrorCode(e)
     const message = getApiErrorMessage(e, fallback)
-    if (code === "EXPENSE_CATEGORY_NOT_FOUND") {
+    if (isSystemExpenseCategoryMissing(e)) {
       loadCategories()
       return "Chưa có danh mục phiếu chi loại “Hoàn tiền”. Hãy tạo danh mục ở trang Phiếu chi rồi bấm xác nhận lại."
     }

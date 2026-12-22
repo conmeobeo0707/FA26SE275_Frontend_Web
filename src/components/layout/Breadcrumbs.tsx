@@ -21,6 +21,7 @@ const EXTRA_PATH_LABELS: Record<string, string> = {
   [ROUTES.notifications]: "Thông báo",
   [ROUTES.support]: "Hỗ trợ",
   [ROUTES.BAKERSTAFF.recipeCreate]: "Tạo công thức",
+  [ROUTES.BAKERSTAFF.aiVideoClips]: "Thư viện clip AI",
   [ROUTES.MANAGER.productCategories]: "Danh mục sản phẩm",
 };
 

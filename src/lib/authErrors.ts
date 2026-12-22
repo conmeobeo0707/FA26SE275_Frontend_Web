@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getUncodedErrorMessage, logUnmappedApiError } from "./apiError";
+import { logUnmappedApiError } from "./apiError";
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng.",
@@ -13,6 +13,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   PASSWORD_TOO_LONG: "Mật khẩu quá dài (tối đa 72 byte).",
   INVALID_REFRESH_TOKEN: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
 };
 
 // The BE `message` and axios's own `error.message` are English, so neither is shown: an error with no
@@ -21,8 +22,7 @@ export function getAuthErrorMessage(error: unknown, fallbackMessage: string): st
   if (axios.isAxiosError<{ code?: string }>(error)) {
     const code = error.response?.data?.code;
     const translated = code ? AUTH_ERROR_MESSAGES[code] : undefined;
-    const known = translated ?? getUncodedErrorMessage(error);
-    if (known) return known;
+    if (translated) return translated;
     logUnmappedApiError(error);
     return fallbackMessage;
   }

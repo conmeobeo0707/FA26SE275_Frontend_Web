@@ -1,6 +1,6 @@
 import axios from "axios";
 import type { RecipeImportRowError } from "@/types";
-import { translateBackendMessage } from "./apiErrorPhrases";
+import { ORDER_STATUS_LABEL } from "@/lib/orderStatus";
 
 /** Optional lookups a caller can supply so coded messages can name the offending row. */
 export interface ApiErrorContext {
@@ -11,8 +11,8 @@ export interface ApiErrorContext {
 type ApiErrorData = Record<string, unknown>;
 
 /**
- * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, a known uncoded
- * BE message, then `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
+ * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, 413 (no code), then
+ * `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
  */
 export function getApiErrorMessage(
   error: unknown,
@@ -25,8 +25,7 @@ export function getApiErrorMessage(
     if (coded) return coded;
     const status = error.response?.status;
     if (status !== undefined && byStatus?.[status]) return byStatus[status] as string;
-    const known = getUncodedErrorMessage(error);
-    if (known) return known;
+    if (status === 413) return RECIPE_STATUS_ERRORS[413] as string;
     logUnmappedApiError(error);
   }
   return fallback;
@@ -62,6 +61,13 @@ export async function readBlobError(error: unknown): Promise<unknown> {
     }
   }
   return error;
+}
+
+/**
+ * The system expense category (REFUND, SHIPPING…) a support request or an order step needs is missing.
+ */
+export function isSystemExpenseCategoryMissing(error: unknown): boolean {
+  return getApiErrorCode(error) === "SYSTEM_EXPENSE_CATEGORY_MISSING";
 }
 
 export function getApiErrorStatus(error: unknown): number | undefined {
@@ -112,6 +118,17 @@ const NAME_ERRORS: Record<string, string> = {
 /** Plain code → Vietnamese message. */
 const STATIC_ERRORS: Record<string, string> = {
   ...NAME_ERRORS,
+
+  // Shared (BE `CommonErrorCode`)
+  VALIDATION_FAILED: "Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại các trường.",
+  MALFORMED_REQUEST: "Yêu cầu gửi lên không hợp lệ. Vui lòng tải lại trang và thử lại.",
+  ENDPOINT_NOT_FOUND: "Chức năng này không còn khả dụng. Vui lòng tải lại trang.",
+  METHOD_NOT_ALLOWED: "Chức năng này không còn khả dụng. Vui lòng tải lại trang.",
+  CONCURRENT_MODIFICATION: "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại rồi thử lại.",
+  DATA_CONFLICT: "Dữ liệu trùng với một bản ghi vừa được lưu. Vui lòng tải lại rồi thử lại.",
+  UPLOAD_TOO_LARGE: "Tệp tải lên quá lớn (tối đa 250 MB).",
+  INTERNAL_ERROR: "Có lỗi hệ thống, vui lòng thử lại.",
+
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
   RECIPE_NOT_PUBLISHED: "Công thức không tồn tại hoặc chưa được đăng.",
   RECIPE_PDF_EXPORT_FAILED: "Không tạo được file PDF, vui lòng thử lại.",
@@ -256,8 +273,10 @@ const STATIC_ERRORS: Record<string, string> = {
   ORDER_USE_CANCEL_ENDPOINT: "Hãy dùng chức năng Hủy đơn để hủy đơn hàng.",
   ORDER_CANNOT_CANCEL: "Không thể hủy đơn hàng ở trạng thái hiện tại.",
   ORDER_NOT_DELIVERED: "Đơn hàng chưa được giao.",
-  ORDER_PAYMENT_REQUIRED: "Đơn hàng chưa được thanh toán.",
-  INVALID_DATE_RANGE: "Khoảng thời gian không hợp lệ.",
+  ORDER_PAYMENT_REQUIRED: "Đơn đang chờ khách thanh toán nên chưa chuyển được bước tiếp theo.",
+  ORDER_NOT_AWAITING_PAYMENT: "Đơn hàng không còn ở trạng thái chờ thanh toán.",
+  INVALID_DATE_RANGE: "Ngày bắt đầu phải trước ngày kết thúc.",
+  DATE_RANGE_TOO_LONG: "Khoảng thời gian quá dài.",
   PRODUCT_WEIGHT_MISSING: "Có đơn vị sản phẩm chưa khai báo khối lượng nên chưa tính được phí vận chuyển.",
 
   // Shipping (BE `ShipmentErrorCode`)
@@ -268,12 +287,18 @@ const STATIC_ERRORS: Record<string, string> = {
 
   // Refunds and complaints (BE `SupportErrorCode`)
   SUPPORT_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu này.",
-  INVALID_REQUEST_STATE: "Yêu cầu đã đổi trạng thái, có thể Manager khác vừa xử lý.",
+  SUPPORT_REQUEST_NOT_PENDING: "Yêu cầu này đã có người nhận hoặc đã xử lý xong.",
+  SUPPORT_REQUEST_NOT_IN_PROGRESS: "Yêu cầu chưa được nhận hoặc đã kết thúc.",
+  SUPPORT_REQUEST_TYPE_MISMATCH: "Thao tác này không áp dụng cho loại yêu cầu này.",
+  VIDEO_RENDER_IN_PROGRESS: "Công thức này đang có video được tạo.",
+  VIDEO_RENDER_BUSY: "Đang có quá nhiều video chờ xử lý. Vui lòng thử lại sau ít phút.",
+  VIDEO_RENDER_ACCESS_DENIED: "Chỉ chủ công thức hoặc Admin mới tạo hoặc hủy được video này.",
+  VIDEO_RENDER_NOT_FOUND: "Không có video nào đang được tạo cho công thức này.",
   NOT_CLAIMED_BY_YOU: "Yêu cầu này do Manager khác phụ trách.",
   INVALID_FILE_URL: "Ảnh không hợp lệ. Hãy xóa và tải lại ảnh.",
   // Shared by the proof photo and the media uploads, so they must read right for a video too.
   FILE_REQUIRED: "Hãy chọn tệp.",
-  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 100 MB.",
+  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 250 MB.",
   TOO_MANY_FILES: "Chỉ tải được tối đa 10 ảnh mỗi lần.",
   TOTAL_SIZE_EXCEEDED: "Tổng dung lượng ảnh tối đa 25 MB mỗi lần tải.",
   FILE_READ_FAILED: "Không đọc được tệp. Hãy chọn tệp khác.",
@@ -328,6 +353,7 @@ const STATIC_ERRORS: Record<string, string> = {
   REQUIRE_MANAGER_ROLE: "Danh mục này chỉ Manager mới được dùng.",
   EXPENSE_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục chi.",
   EXPENSE_CATEGORY_NAME_EXISTED: "Tên danh mục chi đã tồn tại.",
+  SYSTEM_EXPENSE_CATEGORY_MISSING: "Chưa có danh mục phiếu chi hệ thống cần dùng. Manager cần tạo danh mục ở trang Phiếu chi.",
   EXPENSE_CATEGORY_IN_USE: "Danh mục chi đang được dùng trong phiếu chi nên không thể xóa.",
   RECEIPT_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu thu.",
   RECEIPT_CATEGORY_NOT_MANUAL: "Phiếu thu tạo tay chỉ được dùng danh mục Khác.",
@@ -355,6 +381,32 @@ const STATIC_ERRORS: Record<string, string> = {
   ALLERGEN_NAME_ALREADY_EXISTS: "Tên chất gây dị ứng này đã tồn tại.",
   INVALID_ALLERGEN_SELECTION: "Có chất gây dị ứng đã chọn không tồn tại hoặc đã ngừng sử dụng.",
   NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo.",
+
+  // AI video clip library (BE `VideoRenderErrorCode`)
+  VIDEO_CLIP_LIBRARY_DISABLED: "Tính năng clip AI đang tắt.",
+  VIDEO_CLIP_IN_PROGRESS: "Clip này đang được tạo. Vui lòng chờ xong rồi thử lại.",
+  VIDEO_CLIP_NOT_FOUND: "Không tìm thấy clip.",
+  VIDEO_CLIP_RETAKE_LIMIT_REACHED: "Clip này đã được tạo lại nhiều lần với cùng mô tả. Hãy nhập mô tả mới.",
+};
+
+/** Expense category types the BE uses for system vouchers (`SYSTEM_EXPENSE_CATEGORY_MISSING.data.type`). */
+export const EXPENSE_CATEGORY_TYPE_LABEL: Record<string, string> = {
+  SALARY: "Lương",
+  RENT: "Mặt bằng",
+  MARKETING: "Marketing",
+  SHIPPING: "Vận chuyển",
+  UTILITY: "Điện nước",
+  REFUND: "Hoàn tiền",
+  OTHER: "Khác",
+};
+
+const orderStatusLabel = (status: unknown): string | undefined =>
+  typeof status === "string" ? (ORDER_STATUS_LABEL as Record<string, string>)[status] ?? status : undefined;
+
+/** `minOrderValue` may come as a JSON number or, for a BigDecimal, a string. */
+const toAmount = (value: unknown): number | undefined => {
+  const n = typeof value === "string" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
 };
 
 /** One code for many cases: the BE `message` says which one, `STATIC_ERRORS` only has a generic text. */
@@ -373,6 +425,44 @@ const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorCont
       ? `${subject} hiện không còn hàng khả dụng.`
       : `${subject} chỉ còn ${d.available.toLocaleString("vi-VN")} ${unit} khả dụng.`;
   },
+  PRODUCT_NOT_AVAILABLE: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” hiện không còn bán.` : STATIC_ERRORS.PRODUCT_NOT_AVAILABLE,
+  PRODUCT_WEIGHT_MISSING: (d) =>
+    typeof d.productName === "string"
+      ? `“${d.productName}” chưa khai báo khối lượng nên chưa tính được phí vận chuyển.`
+      : STATIC_ERRORS.PRODUCT_WEIGHT_MISSING,
+  ORDER_INVALID_STATUS_TRANSITION: (d) => {
+    const current = orderStatusLabel(d.currentStatus);
+    const next = orderStatusLabel(d.nextStatus);
+    return current && next
+      ? `Không thể chuyển đơn từ “${current}” sang “${next}”. Vui lòng tải lại đơn hàng.`
+      : STATIC_ERRORS.ORDER_INVALID_STATUS_TRANSITION;
+  },
+  ORDER_NOT_AWAITING_PAYMENT: (d) => {
+    const current = orderStatusLabel(d.currentStatus);
+    return current ? `Đơn hàng đang ở trạng thái “${current}”, không còn chờ thanh toán.` : STATIC_ERRORS.ORDER_NOT_AWAITING_PAYMENT;
+  },
+  VOUCHER_MIN_ORDER_NOT_MET: (d) => {
+    const min = toAmount(d.minOrderValue);
+    return min !== undefined
+      ? `Đơn hàng phải đạt tối thiểu ${min.toLocaleString("vi-VN")} ₫ để dùng voucher này.`
+      : STATIC_ERRORS.VOUCHER_MIN_ORDER_NOT_MET;
+  },
+  // data has either maxDays (daily charts) or maxMonths (financial / cash-flow reports).
+  DATE_RANGE_TOO_LONG: (d) =>
+    typeof d.maxDays === "number"
+      ? `Chỉ xem được tối đa ${d.maxDays} ngày. Hãy chọn khoảng thời gian ngắn hơn.`
+      : typeof d.maxMonths === "number"
+        ? `Chỉ xem được tối đa ${d.maxMonths} tháng. Hãy chọn khoảng thời gian ngắn hơn.`
+        : STATIC_ERRORS.DATE_RANGE_TOO_LONG,
+  SYSTEM_EXPENSE_CATEGORY_MISSING: (d) => {
+    const type = typeof d.type === "string" ? EXPENSE_CATEGORY_TYPE_LABEL[d.type] ?? d.type : undefined;
+    return type
+      ? `Chưa có danh mục phiếu chi loại “${type}”. Manager cần tạo danh mục này ở trang Phiếu chi.`
+      : STATIC_ERRORS.SYSTEM_EXPENSE_CATEGORY_MISSING;
+  },
+  ADDRESS_LIMIT_REACHED: (d) =>
+    typeof d.max === "number" ? `Khách hàng đã lưu tối đa ${d.max} địa chỉ.` : STATIC_ERRORS.ADDRESS_LIMIT_REACHED,
   PRODUCT_DISCONTINUED: (d) =>
     typeof d.productName === "string" ? `“${d.productName}” đã ngừng bán.` : STATIC_ERRORS.PRODUCT_DISCONTINUED,
   STOCKTAKE_PRODUCT_NO_LOTS: (d) =>
@@ -433,23 +523,8 @@ function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string
   if (!code) return undefined;
   const dynamic = DYNAMIC_ERRORS[code];
   if (dynamic) return dynamic(getApiErrorData(error), context);
-  if (SHARED_CODES.has(code)) {
-    const translated = getTranslatedMessage(error);
-    if (translated) return translated;
-    logUnmappedApiError(error);
-  }
+  if (SHARED_CODES.has(code)) logUnmappedApiError(error);
   return STATIC_ERRORS[code];
-}
-
-function getTranslatedMessage(error: unknown): string | undefined {
-  if (!axios.isAxiosError<{ message?: unknown }>(error)) return undefined;
-  const message = error.response?.data?.message;
-  return typeof message === "string" ? translateBackendMessage(message) : undefined;
-}
-
-/** Vietnamese text for an error without a `code` whose BE message is known. */
-export function getUncodedErrorMessage(error: unknown): string | undefined {
-  return getApiErrorCode(error) ? undefined : getTranslatedMessage(error);
 }
 
 const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
@@ -463,15 +538,13 @@ const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
 };
 
 /**
- * Error message for recipe / catalog flows: BE `code` first, then a known uncoded message, then a generic Vietnamese message for the
+ * Error message for recipe / catalog flows: BE `code` first, then a generic Vietnamese message for the
  * status, then `fallback`. Never returns the BE's English `message`. A 409 with an unmapped code goes straight
  * to `fallback`: the generic 409 text only fits the uncoded media conflict.
  */
 export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
   const coded = getCodedErrorMessage(error, context);
   if (coded) return coded;
-  const known = getUncodedErrorMessage(error);
-  if (known) return known;
   logUnmappedApiError(error);
   const status = getApiErrorStatus(error);
   if (status === 409 && getApiErrorCode(error)) return fallback;

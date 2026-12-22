@@ -80,6 +80,7 @@ const MyRecipes = lazy(() => import("@/pages/bakerstaff/MyRecipesPage"));
 const RecipeEditor = lazy(() => import("@/pages/bakerstaff/RecipeEditorPage"));
 const RecipeDetail = lazy(() => import("@/pages/bakerstaff/RecipeDetailPage"));
 const AIVideoGeneration = lazy(() => import("@/pages/bakerstaff/AIVideoGenerationPage"));
+const AIVideoClipLibrary = lazy(() => import("@/pages/bakerstaff/AIVideoClipLibraryPage"));
 const CommentManagement = lazy(() => import("@/pages/bakerstaff/CommentManagementPage"));
 const RatingOverview = lazy(() => import("@/pages/bakerstaff/RatingOverviewPage"));
 const IngredientCatalogPage = lazy(() => import("@/pages/bakerstaff/IngredientCatalogPage"));
@@ -192,6 +193,7 @@ export function AppRouter() {
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeDetailPattern} element={<RecipeDetail />} />
             <Route path={ROUTES.BAKERSTAFF.aiVideo} element={<AIVideoGeneration />} />
+            <Route path={ROUTES.BAKERSTAFF.aiVideoClips} element={<AIVideoClipLibrary />} />
             <Route path={ROUTES.BAKERSTAFF.comments} element={<CommentManagement />} />
             <Route path={ROUTES.BAKERSTAFF.ratings} element={<RatingOverview />} />
             <Route path={ROUTES.BAKERSTAFF.ingredientCatalog} element={<IngredientCatalogPage />} />

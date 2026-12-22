@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { CakeSlice, Loader2, Sparkles, Trash2, Video } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CakeSlice, Clapperboard, Loader2, Sparkles, Trash2, Video } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,15 +17,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/hooks/useAuth";
-import { getRecipeErrorMessage } from "@/lib/apiError";
+import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError";
 import { hasUnpublishedItems, recipeToRequest } from "@/lib/recipeRequest";
 import { RECIPE_STATUS_SOLID_CLASS } from "@/lib/statusStyles";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeVideoService } from "@/services/recipeVideoService";
 import { fetchAllPages } from "@/services/pageParams";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { ApiRecipeStatus, NotificationRefType, type ApiRecipeSummary, type RecipeVideoRenderResponse } from "@/types";
+import { ApiRecipeStatus, NotificationRefType, type ApiRecipeSummary, type RecipeVideoRenderErrorCode, type RecipeVideoRenderResponse } from "@/types";
 
 type VideoStatus = "not_generated" | "processing" | "ready" | "failed";
 
@@ -66,8 +68,18 @@ const SLOW_POLL_INTERVAL_MS = 60_000;
 const SLOW_AFTER_MS = 60 * 60 * 1000;
 const TICK_MS = 1000;
 
-/** `errorMessage` the BE stores when a render is cancelled (it has no separate status for that). */
-const CANCELLED_MESSAGE = "Cancelled by user";
+/** `errorCode` the BE sets when a render is cancelled (it has no separate status for that). */
+const CANCELLED_CODE = "CANCELLED_BY_USER";
+
+/** Why a render failed, by the BE `errorCode`. Cancelling is not a failure, so it has no text. */
+const FAILURE_REASON: Partial<Record<RecipeVideoRenderErrorCode, string>> = {
+  SCRIPT_GENERATION_FAILED: "AI viết kịch bản đang quá tải. Vui lòng tạo lại video sau ít phút.",
+  RENDER_CREDIT_EXHAUSTED: "Dịch vụ tạo video đã hết hạn mức. Vui lòng liên hệ quản trị viên.",
+  RENDER_QUEUE_FULL: "Đang có quá nhiều video chờ xử lý. Vui lòng thử lại sau ít phút.",
+  RENDER_INTERRUPTED: "Quá trình tạo video bị gián đoạn. Vui lòng tạo lại.",
+  RENDER_FAILED: "Không tạo được video. Vui lòng thử lại.",
+};
+const DEFAULT_FAILURE_REASON = "Vui lòng thử lại. Xem lý do trong mục thông báo (nếu có)";
 
 /** A render being followed; the progress fields are missing until the first status response. */
 interface ActiveRender extends Partial<Pick<RecipeVideoRenderResponse, "status" | "clipsFinished" | "clipsTotal">> {
@@ -122,7 +134,8 @@ export default function AIVideoGenerationPage() {
   // StrictMode remount (or any second pass) finds nothing to resume: the row would show "processing"
   // forever with no poll running to ever clear it.
   const [activeRenders, setActiveRenders] = useState<Record<string, ActiveRender>>(readStoredRenders);
-  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
+  // recipe id -> the BE `errorCode` of its failed render (undefined when the BE sent none)
+  const [failures, setFailures] = useState<Map<string, RecipeVideoRenderErrorCode | undefined>>(() => new Map());
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   // `pendingConfirm` is kept after the dialog closes (only `confirmOpen` flips) so its content doesn't fall
@@ -167,14 +180,14 @@ export default function AIVideoGenerationPage() {
 
   function statusFor(recipe: ApiRecipeSummary): VideoStatus {
     if (activeRenders[recipe.id]) return "processing";
-    if (failedIds.has(recipe.id)) return "failed";
+    if (failures.has(recipe.id)) return "failed";
     return recipe.videoUrl ? "ready" : "not_generated";
   }
 
-  function markFailed(recipeId: string, failed: boolean) {
-    setFailedIds((current) => {
-      const next = new Set(current);
-      if (failed) next.add(recipeId);
+  function markFailed(recipeId: string, failed: boolean, errorCode?: RecipeVideoRenderErrorCode | null) {
+    setFailures((current) => {
+      const next = new Map(current);
+      if (failed) next.set(recipeId, errorCode ?? undefined);
       else next.delete(recipeId);
       return next;
     });
@@ -206,7 +219,7 @@ export default function AIVideoGenerationPage() {
       }
       if (render.status === "FAILED") {
         stopPolling(recipeId);
-        if (render.errorMessage !== CANCELLED_MESSAGE) markFailed(recipeId, true);
+        if (render.errorCode !== CANCELLED_CODE) markFailed(recipeId, true, render.errorCode);
         return;
       }
       const { status, clipsFinished, clipsTotal } = render;
@@ -253,7 +266,7 @@ export default function AIVideoGenerationPage() {
       // Not followed any more if the page was left meanwhile; the stored entry resumes it later.
       if (polls.current[id] === poll) checkStatus(id);
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 409) {
+      if (getApiErrorCode(err) === "VIDEO_RENDER_IN_PROGRESS") {
         // A render is already in progress server-side (e.g. started on another device) — follow that one;
         // the first check brings its real start time.
         if (polls.current[id] === poll) checkStatus(id);
@@ -320,7 +333,17 @@ export default function AIVideoGenerationPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tạo Video AI" description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái." />
+      <PageHeader
+        title="Tạo Video AI"
+        description="Kích hoạt tạo video AI từ nội dung công thức của bạn và theo dõi trạng thái."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to={ROUTES.BAKERSTAFF.aiVideoClips}>
+              <Clapperboard className="size-4" /> Thư viện clip AI
+            </Link>
+          </Button>
+        }
+      />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Card className="overflow-hidden py-0">
         <CardContent className="p-0">
@@ -381,7 +404,7 @@ export default function AIVideoGenerationPage() {
                           <span className="text-xs text-muted-foreground">Lâu hơn bình thường — bạn có thể chờ thêm hoặc huỷ để tạo lại</span>
                         )}
                         {status === "failed" && (
-                          <span className="text-xs text-muted-foreground">Vui lòng thử lại. Xem lý do trong mục thông báo (nếu có)</span>
+                          <span className="text-xs text-muted-foreground">{(failures.get(recipe.id) && FAILURE_REASON[failures.get(recipe.id)!]) || DEFAULT_FAILURE_REASON}</span>
                         )}
                       </div>
                     </TableCell>
