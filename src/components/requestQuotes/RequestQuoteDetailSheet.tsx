@@ -2,13 +2,13 @@ import { Copy, Phone } from "lucide-react"
 
 import { Banner } from "@/components/common/Banner"
 import { Section } from "@/components/common/Section"
+import { RequestQuoteItems } from "@/components/requestQuotes/RequestQuoteItems"
 import { RequestQuoteTimeline } from "@/components/requestQuotes/RequestQuoteTimeline"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { DetailPaneSkeleton } from "@/components/ui/skeleton-patterns"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
 import type { RequestQuoteDetailState } from "@/hooks/useRequestQuoteDetail"
@@ -107,38 +107,7 @@ export function RequestQuoteDetailSheet({ detail, onReject, onCreateOrder }: Req
                 </Section>
               )}
 
-              <Section title={`Sản phẩm (${quote.items.length} dòng)`}>
-                <div className="rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Sản phẩm</TableHead>
-                        <TableHead>Đơn vị</TableHead>
-                        <TableHead className="text-right">SL</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {quote.items.map((item) => (
-                        <TableRow key={item.productUnitId}>
-                          <TableCell className="whitespace-normal">
-                            {item.productName ? (
-                              <>
-                                <p className="font-medium">{item.productName}</p>
-                                {item.sku && <p className="text-xs text-muted-foreground">{item.sku}</p>}
-                              </>
-                            ) : (
-                              <p className="text-muted-foreground italic">Sản phẩm không còn tồn tại</p>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">{item.unitName ?? "—"}</TableCell>
-                          <TableCell className="text-right font-medium tabular-nums">{item.quantity}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <p className="text-xs text-muted-foreground">Khách không gửi giá. Giá và chiết khấu được chốt khi tạo đơn.</p>
-              </Section>
+              <RequestQuoteItems quote={quote} />
 
               <Separator />
 
@@ -156,12 +125,12 @@ export function RequestQuoteDetailSheet({ detail, onReject, onCreateOrder }: Req
         {quote && detail.canReject && (
           <SheetFooter className="flex-row flex-wrap justify-end gap-2 border-t">
             <Button
-                variant="outline"
-                className="border-destructive text-destructive hover:bg-destructive/10"
-                disabled={isActing}
-                onClick={onReject}
-              >
-                Từ chối
+              variant="outline"
+              className="border-destructive text-destructive hover:bg-destructive/10"
+              disabled={isActing}
+              onClick={onReject}
+            >
+              Từ chối
             </Button>
             {canClaim && (
               <Button disabled={isActing} onClick={() => detail.claim(quote.id)}>

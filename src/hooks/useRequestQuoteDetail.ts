@@ -131,20 +131,16 @@ export function useRequestQuoteDetail({ refresh }: { /** Reloads the list and th
 
   /**
    * Called after `CreateOrderDialog` created the order with `requestQuoteId`: BE links it and moves the
-   * quote to ORDERED itself. Fallback for a BE without that support (it silently ignores the field):
-   * if the quote is still not ORDERED, mark it by hand. Remove once BE 2026-12-04 is live.
+   * quote to ORDERED itself, so only the fresh quote needs loading.
    */
   async function completeOrder(order: ApiOrder) {
     if (!quote) return
     try {
-      let updated = await requestQuoteService.get(quote.id)
-      if (updated.status !== "ORDERED") {
-        updated = await requestQuoteService.markOrdered(quote.id, { resultNote: `Đơn ${order.code}` })
-      }
+      const updated = await requestQuoteService.get(quote.id)
       toast.success(`Đã tạo đơn ${order.code} từ yêu cầu đặt sỉ.`)
       await applyUpdated(updated)
     } catch (e) {
-      setDetailError(getApiErrorMessage(e, "Đã tạo đơn nhưng không đánh dấu được yêu cầu là đã tạo đơn."))
+      setDetailError(getApiErrorMessage(e, "Đã tạo đơn. Không tải lại được chi tiết yêu cầu đặt sỉ."))
     }
   }
 
