@@ -260,19 +260,7 @@ export default function AIVideoGenerationPage() {
         return;
       }
       stopPolling(id);
-      if (axios.isAxiosError(err)) {
-        console.error("[AIVideoGeneration] render failed", err.response?.status, err.response?.data);
-        const backendMessage =
-          (err.response?.data as { message?: string } | undefined)?.message;
-        setError(
-          `Không thể bắt đầu tạo video (HTTP ${err.response?.status ?? "?"}): ${
-            backendMessage ?? err.message
-          }`,
-        );
-      } else {
-        console.error("[AIVideoGeneration] render failed", err);
-        setError("Không thể bắt đầu tạo video. Có thể video cho công thức này đang được tạo, hoặc đã có lỗi xảy ra.");
-      }
+      setError(getRecipeErrorMessage(err, "Không thể bắt đầu tạo video. Vui lòng thử lại."));
     }
   }
 

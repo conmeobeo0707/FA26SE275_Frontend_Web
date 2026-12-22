@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { RecipeImportRowError } from "@/types";
+import { translateBackendMessage } from "./apiErrorPhrases";
 
 /** Optional lookups a caller can supply so coded messages can name the offending row. */
 export interface ApiErrorContext {
@@ -10,10 +11,8 @@ export interface ApiErrorContext {
 type ApiErrorData = Record<string, unknown>;
 
 /**
- * Pulls the backend's `ApiResponse.message` out of an axios error, with an optional per-status override.
- * A BE error `code` with a Vietnamese entry in `API_ERROR_MESSAGES` wins over both; codes with no entry
- * (every other module) keep the old behaviour. The BE `message` is English and meant for devs/logs — for
- * recipe flows use `getRecipeErrorMessage`, which never surfaces it.
+ * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, a known uncoded
+ * BE message, then `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
  */
 export function getApiErrorMessage(
   error: unknown,
@@ -26,9 +25,28 @@ export function getApiErrorMessage(
     if (coded) return coded;
     const status = error.response?.status;
     if (status !== undefined && byStatus?.[status]) return byStatus[status] as string;
-    return error.response?.data?.message ?? fallback;
+    const known = getUncodedErrorMessage(error);
+    if (known) return known;
+    logUnmappedApiError(error);
   }
   return fallback;
+}
+
+const loggedErrors = new WeakSet<object>();
+
+/** Logs an error response that has no Vietnamese text yet, once per error (callers may run during render). */
+export function logUnmappedApiError(error: unknown): void {
+  if (!axios.isAxiosError<{ code?: string; message?: string }>(error) || !error.response) return;
+  if (loggedErrors.has(error)) return;
+  loggedErrors.add(error);
+  const { status, data } = error.response;
+  console.warn("[apiError] unmapped", {
+    method: error.config?.method,
+    url: error.config?.url,
+    status,
+    code: data?.code,
+    message: data?.message,
+  });
 }
 
 /**
@@ -128,6 +146,7 @@ const STATIC_ERRORS: Record<string, string> = {
   PARENT_COMMENT_NOT_FOUND: "Bình luận gốc không còn tồn tại.",
   COMMENT_ACCESS_DENIED: "Bạn chỉ có thể sửa hoặc xóa bình luận của chính mình.",
   COMMENT_ALREADY_DELETED: "Bình luận này đã bị xóa.",
+  RATING_NOT_FOUND: "Không tìm thấy đánh giá.",
   PARENT_RECIPE_MISMATCH: "Bình luận gốc không thuộc công thức này.",
   // Vouchers — applying one to an order (BE `VoucherErrorCode`)
   VOUCHER_NOT_FOUND: "Mã voucher không tồn tại.",
@@ -148,6 +167,8 @@ const STATIC_ERRORS: Record<string, string> = {
   REQUEST_QUOTE_INVALID_STATUS_TRANSITION: "Trạng thái yêu cầu đã thay đổi, vui lòng tải lại.",
   REQUEST_QUOTE_NOT_HANDLER: "Chỉ người đã nhận xử lý hoặc Manager mới được thao tác trên yêu cầu đang xử lý.",
   REQUEST_QUOTE_ALREADY_HANDLED: "Yêu cầu đã được xử lý hoặc không còn khả dụng.",
+  REQUEST_QUOTE_ITEMS_MISMATCH: "Sản phẩm và số lượng phải khớp với yêu cầu đặt sỉ.",
+  REQUEST_QUOTE_MANUAL_DISCOUNT: "Đơn từ yêu cầu đặt sỉ dùng mức giảm đã tính, không nhập giảm giá tay được.",
   REQUEST_QUOTE_CANNOT_EDIT: "Chỉ sửa được yêu cầu đặt sỉ khi đang chờ nhận.",
   REQUEST_QUOTE_CANNOT_CANCEL: "Trạng thái hiện tại của yêu cầu không cho phép hủy.",
   DUPLICATE_ITEM: "Có sản phẩm bị lặp trong yêu cầu.",
@@ -336,6 +357,9 @@ const STATIC_ERRORS: Record<string, string> = {
   NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo.",
 };
 
+/** One code for many cases: the BE `message` says which one, `STATIC_ERRORS` only has a generic text. */
+const SHARED_CODES = new Set(["CONFLICT", "NOT_FOUND", "INVALID_REQUEST"]);
+
 const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };
 
 /** Codes whose message depends on `data` (ids, step number, quantities). */
@@ -386,6 +410,10 @@ const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorCont
     `${errorSubject(d, c)}Số lượng ở các bước (${d.total ?? d.quantity}) vượt số lượng của công thức (${d.recipeQuantity}).`,
   STEP_QUANTITY_MISMATCH: (d, c) =>
     `${errorSubject(d, c)}Tổng số lượng ở các bước (${d.total}) phải bằng đúng số lượng của công thức (${d.recipeQuantity}).`,
+  STEP_UNIT_NOT_CONVERTIBLE: (d, c) =>
+    `${errorSubject(d, c)}Đơn vị ở bước (${d.stepUnit ?? "chưa chọn"}) không quy đổi được sang đơn vị trong công thức (${d.recipeUnit ?? "chưa chọn"}).`,
+  STEP_QUANTITY_TOO_SMALL_FOR_UNIT: (d, c) =>
+    `${errorSubject(d, c)}Số lượng ${d.quantity} ${d.stepUnit} quá nhỏ so với đơn vị trong công thức (${d.recipeUnit}). Hãy dùng ${d.stepUnit} cho nguyên liệu này.`,
   STEP_ITEM_NOT_IN_RECIPE: (d, c) => `${errorSubject(d, c)}Mục này chưa có trong danh sách của công thức.`,
   RECIPE_ITEM_USED_BY_STEPS: (d, c) => `${errorSubject(d, c)}Mục này vẫn đang được dùng ở các bước, hãy gỡ khỏi bước trước.`,
   RECIPE_QUANTITY_BELOW_STEP_USAGE: (d, c) =>
@@ -405,7 +433,23 @@ function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string
   if (!code) return undefined;
   const dynamic = DYNAMIC_ERRORS[code];
   if (dynamic) return dynamic(getApiErrorData(error), context);
+  if (SHARED_CODES.has(code)) {
+    const translated = getTranslatedMessage(error);
+    if (translated) return translated;
+    logUnmappedApiError(error);
+  }
   return STATIC_ERRORS[code];
+}
+
+function getTranslatedMessage(error: unknown): string | undefined {
+  if (!axios.isAxiosError<{ message?: unknown }>(error)) return undefined;
+  const message = error.response?.data?.message;
+  return typeof message === "string" ? translateBackendMessage(message) : undefined;
+}
+
+/** Vietnamese text for an error without a `code` whose BE message is known. */
+export function getUncodedErrorMessage(error: unknown): string | undefined {
+  return getApiErrorCode(error) ? undefined : getTranslatedMessage(error);
 }
 
 const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
@@ -419,13 +463,16 @@ const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
 };
 
 /**
- * Error message for recipe / catalog flows: BE `code` first, then a generic Vietnamese message for the
+ * Error message for recipe / catalog flows: BE `code` first, then a known uncoded message, then a generic Vietnamese message for the
  * status, then `fallback`. Never returns the BE's English `message`. A 409 with an unmapped code goes straight
  * to `fallback`: the generic 409 text only fits the uncoded media conflict.
  */
 export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
   const coded = getCodedErrorMessage(error, context);
   if (coded) return coded;
+  const known = getUncodedErrorMessage(error);
+  if (known) return known;
+  logUnmappedApiError(error);
   const status = getApiErrorStatus(error);
   if (status === 409 && getApiErrorCode(error)) return fallback;
   return (status !== undefined && RECIPE_STATUS_ERRORS[status]) || fallback;

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getUncodedErrorMessage, logUnmappedApiError } from "./apiError";
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng.",
@@ -14,14 +15,16 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 };
 
-// Axios sets `error.message` to a generic "Request failed with status code
-// N" string; the real reason the backend gave lives in `error.response.data.message`.
-// A BE `code` listed above wins, so the user sees Vietnamese instead of the BE's English text.
+// The BE `message` and axios's own `error.message` are English, so neither is shown: an error with no
+// Vietnamese text is logged and falls back. Other `Error`s come from `authService`, already in Vietnamese.
 export function getAuthErrorMessage(error: unknown, fallbackMessage: string): string {
-  if (axios.isAxiosError<{ message?: string; code?: string }>(error)) {
+  if (axios.isAxiosError<{ code?: string }>(error)) {
     const code = error.response?.data?.code;
     const translated = code ? AUTH_ERROR_MESSAGES[code] : undefined;
-    return translated ?? error.response?.data?.message ?? fallbackMessage;
+    const known = translated ?? getUncodedErrorMessage(error);
+    if (known) return known;
+    logUnmappedApiError(error);
+    return fallbackMessage;
   }
   if (error instanceof Error) return error.message;
   return fallbackMessage;
