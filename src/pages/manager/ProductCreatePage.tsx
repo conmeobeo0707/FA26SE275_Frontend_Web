@@ -194,8 +194,8 @@ function ProductForm({ productId }: { productId?: string }) {
           imgUrl: product.imgUrl ?? "",
         })
       })
-      .catch(() => {
-        if (isMounted) setProductLoadError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
+      .catch((error) => {
+        if (isMounted) setProductLoadError(getApiErrorMessage(error, "Không thể tải thông tin sản phẩm. Vui lòng thử lại."))
       })
       .finally(() => {
         if (isMounted) setIsLoadingProduct(false)
@@ -648,7 +648,7 @@ function ProductForm({ productId }: { productId?: string }) {
                 {nestedWeights.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(nestedWeights.error, "Không thể tính khối lượng thành phần.")}</p>}
                 {comboProducts.isError && (
                   <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
-                    Không thể tải danh sách sản phẩm để cấu hình combo.
+                    {getApiErrorMessage(comboProducts.error, "Không thể tải danh sách sản phẩm để cấu hình combo.")}
                     <Button type="button" variant="outline" size="sm" onClick={() => void comboProducts.refetch()}>Thử lại</Button>
                   </div>
                 )}

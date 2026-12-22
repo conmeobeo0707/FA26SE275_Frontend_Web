@@ -79,8 +79,8 @@ export default function ProductCategoryManagementPage() {
       else await productCategoryService.create(request);
       setDialogOpen(false);
       await loadCategories();
-    } catch {
-      setError("Không thể lưu danh mục. Kiểm tra tên và thử lại.");
+    } catch (error) {
+      setError(getApiErrorMessage(error, "Không thể lưu danh mục. Kiểm tra tên và thử lại."));
     } finally {
       setSaving(false);
     }
