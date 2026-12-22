@@ -13,10 +13,12 @@ import { ApiProductStatus } from "@/types"
 import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertRequest } from "@/types"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/common/PageHeader"
+import { Banner } from "@/components/common/Banner"
 import { Card, CardContent } from "@/components/ui/card"
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
@@ -456,7 +458,7 @@ function ProductForm({ productId }: { productId?: string }) {
       <form onSubmit={handleCreateProduct}>
         <Card>
           <CardContent className="grid gap-6 p-5 sm:p-6">
-            {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
+            {error && <Banner tone="danger">{error}</Banner>}
 
             <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
@@ -682,7 +684,7 @@ function ProductForm({ productId }: { productId?: string }) {
                         </div>
                         {component.productId && <p className="text-xs text-muted-foreground sm:col-span-3">
                           {componentBase
-                            ? `1 ${componentBase.unitName} · ${componentBase.weightGram ?? "Chưa có"} g · ${componentBase.sellingPrice.toLocaleString("vi-VN")} ₫`
+                            ? `1 ${componentBase.unitName} · ${componentBase.weightGram ?? "Chưa có"} g · ${formatVND(componentBase.sellingPrice)}`
                             : "Thành phần chưa có đơn vị cơ sở đang hoạt động."}
                         </p>}
                         <Button type="button" variant="ghost" disabled={form.comboComponents.length === 1} onClick={() => setForm((currentForm) => ({
@@ -713,7 +715,19 @@ function ProductForm({ productId }: { productId?: string }) {
                 }))}><Plus className="mr-2 size-4" />Thêm đơn vị</Button>
               </div>
 
-              <div className="grid gap-3">
+              {/* One radio group across the unit rows: exactly one unit is the base. */}
+              <RadioGroup
+                aria-label="Đơn vị cơ sở"
+                value={String(form.units.findIndex((unit) => unit.base))}
+                onValueChange={(value) => setForm((currentForm) => ({
+                  ...currentForm,
+                  units: currentForm.units.map((currentUnit, unitIndex) => ({
+                    ...currentUnit,
+                    base: unitIndex === Number(value),
+                    conversionFactor: unitIndex === Number(value) ? "1" : currentUnit.conversionFactor,
+                  })),
+                }))}
+              >
                 {form.units.map((unit, index) => (
                   <div key={`unit-${index}`} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[1fr_120px_140px_150px_auto] sm:items-end">
                     <div className="grid gap-1.5">
@@ -745,14 +759,7 @@ function ProductForm({ productId }: { productId?: string }) {
                       }))} />
                     </div>}
                     <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                      <label className="flex items-center gap-2 text-sm"><input type="radio" name="create-product-base-unit" checked={unit.base} onChange={() => setForm((currentForm) => ({
-                        ...currentForm,
-                        units: currentForm.units.map((currentUnit, unitIndex) => ({
-                          ...currentUnit,
-                          base: unitIndex === index,
-                          conversionFactor: unitIndex === index ? "1" : currentUnit.conversionFactor,
-                        })),
-                      }))} /> Cơ sở</label>
+                      <label className="flex items-center gap-2 text-sm"><RadioGroupItem value={String(index)} /> Cơ sở</label>
                       <label className="flex items-center gap-2 text-sm"><Switch checked={unit.sale} onCheckedChange={(sale) => setForm((currentForm) => ({
                         ...currentForm,
                         units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sale } : currentUnit),
@@ -769,7 +776,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     </div>
                   </div>
                 ))}
-              </div>
+              </RadioGroup>
             </section>
 
             <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react"
-import { ArrowLeftRight } from "lucide-react"
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Scale } from "lucide-react"
 
 import { PageHeader } from "@/components/common/PageHeader"
 import { EmptyState } from "@/components/common/EmptyState"
+import { StatCard } from "@/components/common/StatCard"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { CashFlowChart } from "@/components/dashboard/manager/CashFlowChart"
 import { SupplierDebtCard } from "@/components/dashboard/manager/SupplierDebtCard"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 import { BarChartSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
@@ -19,8 +19,7 @@ import { expenseVoucherService } from "@/services/expenseVoucherService"
 import { receiptVoucherService } from "@/services/receiptVoucherService"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import { fetchAllPages } from "@/services/pageParams"
-import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
-import { cn } from "@/lib/utils"
+import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { CashFlowReport } from "@/types"
 
 interface Transaction {
@@ -47,31 +46,8 @@ async function fetchReceiptsOfMonth(monthKey: string) {
   }
 }
 
-interface TotalCardProps {
-  label: string
-  value: number | undefined
-  isLoading: boolean
-  className: string
-}
-
-function TotalCard({ label, value, isLoading, className }: TotalCardProps) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <Skeleton className="h-8 w-32" />
-        ) : (
-          <p className={cn("text-2xl font-semibold", value !== undefined && className)}>
-            {value === undefined ? "—" : formatVND(value)}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
+/** Money figure for a card: "—" while there is no report. */
+const money = (value: number | undefined) => (value === undefined ? "—" : formatVND(value))
 
 // The chart and totals are on a cash basis: receipt vouchers in, expense vouchers and supplier payments out.
 // The transaction list only has the vouchers; supplier payments live on the supplier debt page.
@@ -167,18 +143,26 @@ export default function CashFlowPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <TotalCard label="Tiền thu" value={totals?.cashIn} isLoading={cashFlow.isPending} className="text-success" />
-        <TotalCard
-          label="Tiền chi"
-          value={totals?.cashOut}
+        <StatCard
+          label="Tiền thu"
+          icon={ArrowDownLeft}
+          value={money(totals?.cashIn)}
           isLoading={cashFlow.isPending}
-          className="text-destructive"
+          valueClassName={totals ? TREND_TONE_CLASS.up : undefined}
         />
-        <TotalCard
-          label="Dòng tiền ròng"
-          value={totals?.net}
+        <StatCard
+          label="Tiền chi"
+          icon={ArrowUpRight}
+          value={money(totals?.cashOut)}
           isLoading={cashFlow.isPending}
-          className={totals && totals.net < 0 ? "text-destructive" : "text-success"}
+          valueClassName={totals ? TREND_TONE_CLASS.down : undefined}
+        />
+        <StatCard
+          label="Dòng tiền ròng"
+          icon={Scale}
+          value={money(totals?.net)}
+          isLoading={cashFlow.isPending}
+          valueClassName={totals ? (totals.net < 0 ? TREND_TONE_CLASS.down : TREND_TONE_CLASS.up) : undefined}
         />
       </div>
 

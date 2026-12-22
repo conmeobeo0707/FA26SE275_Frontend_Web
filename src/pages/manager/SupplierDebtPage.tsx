@@ -330,7 +330,12 @@ export default function SupplierDebtPage() {
             )}
             {payments.map((p) => (
               <div key={p.id} className="rounded-lg border p-3 text-sm">
-                <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => togglePayment(p.id)}>
+                <button
+                  type="button"
+                  aria-expanded={openPaymentId === p.id}
+                  className="flex w-full items-center justify-between rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  onClick={() => togglePayment(p.id)}
+                >
                   <div>
                     <p className="font-medium">{p.code}</p>
                     <p className="text-xs text-muted-foreground">{formatDateTime(p.createdAt)}</p>

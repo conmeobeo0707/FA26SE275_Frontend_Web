@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, StatCardSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/common/EmptyState";
+import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
@@ -222,13 +223,13 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
         />
         <StatCard
           label="Mẫu huấn luyện"
-          value={result.trainingSamples.toLocaleString("vi-VN")}
+          value={formatNumber(result.trainingSamples)}
           icon={Database}
           description="Gồm cả mẫu thích và không thích"
         />
         <StatCard
           label="Mẫu thích"
-          value={result.positiveSamples.toLocaleString("vi-VN")}
+          value={formatNumber(result.positiveSamples)}
           icon={Heart}
           description={
             result.trainingSamples > 0
@@ -238,7 +239,7 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
         />
         <StatCard
           label="Customer kiểm tra"
-          value={result.testCustomers.toLocaleString("vi-VN")}
+          value={formatNumber(result.testCustomers)}
           icon={Users}
           description={`Loss cuối: ${result.finalLoss.toFixed(4)}`}
         />

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatDateTime, formatNumber, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { formatDiscount, VOUCHER_STATUS_LABEL, VOUCHER_STATUS_TONE } from "@/lib/voucher";
 import type { ApiVoucher } from "@/types";
@@ -85,10 +85,10 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onViewUsages
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
-                      {voucher.usedQuantity.toLocaleString("vi-VN")} /{" "}
-                      {voucher.totalQuantity.toLocaleString("vi-VN")}
+                      {formatNumber(voucher.usedQuantity)} /{" "}
+                      {formatNumber(voucher.totalQuantity)}
                       <p className="text-xs text-muted-foreground">
-                        Còn {voucher.remainingQuantity.toLocaleString("vi-VN")}
+                        Còn {formatNumber(voucher.remainingQuantity)}
                       </p>
                     </TableCell>
                     <TableCell className="min-w-44 whitespace-nowrap text-sm">

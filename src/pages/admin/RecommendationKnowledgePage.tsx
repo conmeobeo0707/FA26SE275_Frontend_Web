@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, ListItemCardSkeleton, StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { EmptyState } from "@/components/common/EmptyState";
+import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
@@ -37,10 +38,6 @@ const DIFFICULTIES = [
 
 function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
-}
-
-function formatNumber(value: number): string {
-  return value.toLocaleString("vi-VN");
 }
 
 function WeightsPanel({ knowledge }: { knowledge: KnowledgeResponse }) {
