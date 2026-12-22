@@ -10,6 +10,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -265,10 +266,7 @@ export default function StaffManagementPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && staff.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <Users className="size-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Chưa có nhân viên nào</p>
-            </div>
+            <EmptyState icon={Users} title="Chưa có nhân viên nào" />
           ) : (
             <Table>
               <TableHeader>

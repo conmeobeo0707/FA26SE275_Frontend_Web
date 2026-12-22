@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataPagination } from "@/components/common/DataPagination";
+import { EmptyState } from "@/components/common/EmptyState";
 import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
@@ -218,13 +219,7 @@ export default function Notifications() {
           {isLoading && notifications.length === 0 ? (
             <NotificationListSkeleton />
           ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-              <IconCircle icon={empty.icon} size="lg" tone="mutedPrimary" />
-              <div className="space-y-1">
-                <p className="font-medium">{empty.title}</p>
-                <p className="text-sm text-muted-foreground">{empty.description}</p>
-              </div>
-            </div>
+            <EmptyState icon={empty.icon} iconTone="mutedPrimary" title={empty.title} description={empty.description} />
           ) : (
             <div className={cn("transition-opacity", isLoading && "pointer-events-none opacity-60")}>
               {groups.map((group) => (

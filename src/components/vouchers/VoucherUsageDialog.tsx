@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { DataPagination } from "@/components/common/DataPagination";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -92,7 +93,7 @@ export function VoucherUsageDialog({ voucher, onClose }: VoucherUsageDialogProps
                   </TableRow>
                 ))
               ) : (
-                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Voucher chưa có lượt sử dụng.</TableCell></TableRow>
+                <TableEmptyRow colSpan={6} compact title="Voucher chưa có lượt sử dụng." />
               )}
             </TableBody>
           </Table>

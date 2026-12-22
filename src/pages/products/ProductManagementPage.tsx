@@ -15,6 +15,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/common/PageHeader"
+import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
@@ -242,10 +243,7 @@ export default function ProductManagementPage() {
           <Button variant="outline" size="sm" onClick={() => { void productQuery.refetch(); void categoryQuery.refetch() }}>Thử lại</Button>
         </div>
       ) : products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <Package className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm</p>
-        </div>
+        <EmptyState icon={Package} title="Không tìm thấy sản phẩm" />
       ) : view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (

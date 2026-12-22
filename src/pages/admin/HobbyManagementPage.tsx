@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { IconCircle } from "@/components/common/IconCircle"
+import { TableEmptyRow } from "@/components/common/EmptyState"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -198,37 +199,33 @@ export default function HobbyManagementPage() {
 
     if (hobbies.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={Sparkles} size="lg" />
-              <div>
-                <p className="font-medium">Chưa có sở thích nào</p>
-                <p className="text-sm text-muted-foreground">Thêm sở thích để khách hàng chọn khi tạo hồ sơ.</p>
-              </div>
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
-                Thêm sở thích
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={Sparkles}
+          title="Chưa có sở thích nào"
+          description="Thêm sở thích để khách hàng chọn khi tạo hồ sơ."
+          action={
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Thêm sở thích
+            </Button>
+          }
+        />
       )
     }
 
     if (visibleHobbies.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={Search} size="lg" />
-              <p className="text-sm text-muted-foreground">Không có sở thích nào khớp bộ lọc.</p>
-              <Button variant="outline" size="sm" onClick={clearFilters}>
-                Xóa bộ lọc
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={Search}
+          title="Không có sở thích nào khớp bộ lọc."
+          action={
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Xóa bộ lọc
+            </Button>
+          }
+        />
       )
     }
 

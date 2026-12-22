@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { EmptyState } from "@/components/common/EmptyState"
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
@@ -37,7 +38,7 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
             {getApiErrorMessage(historyQuery.error, "Không tải được lịch sử giá.")}
           </p>
         ) : !historyQuery.isLoading && rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Chưa có lịch sử thay đổi giá</p>
+          <EmptyState compact title="Chưa có lịch sử thay đổi giá" />
         ) : (
           <div className="max-h-80 overflow-y-auto">
             <Table>

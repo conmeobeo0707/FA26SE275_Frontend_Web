@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { DataPagination } from "@/components/common/DataPagination";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
@@ -98,7 +99,7 @@ export default function Recipes() {
           </div>
         </section>
       ) : !error ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Không có công thức nào khớp với tìm kiếm của bạn.</p>
+        <EmptyState icon={Search} title="Không có công thức nào khớp với tìm kiếm của bạn." />
       ) : null}
 
       {!error && !isLoading && (

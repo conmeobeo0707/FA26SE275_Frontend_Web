@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { getRecipeErrorMessage } from "@/lib/apiError";
@@ -162,10 +163,7 @@ export default function CommentManagementPage() {
           ))}
 
         {!isLoading && comments.length === 0 && !error && (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-            <MessageCircle className="h-8 w-8" />
-            <p className="text-sm">Chưa có bình luận nào.</p>
-          </div>
+          <EmptyState icon={MessageCircle} title="Chưa có bình luận nào." />
         )}
 
         {!isLoading &&

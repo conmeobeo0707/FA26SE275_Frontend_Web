@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { LifeBuoy } from "lucide-react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
@@ -320,7 +322,7 @@ export default function SupportRequestsPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && rows.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
+            <EmptyState icon={LifeBuoy} title={EMPTY_MESSAGE[statusTab]} />
           ) : (
             <Table>
               <TableHeader>

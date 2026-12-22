@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, ListItemCardSkeleton, StatCardSkeleton } from "@/components/ui/skeleton-patterns";
-import { IconCircle } from "@/components/common/IconCircle";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
@@ -153,10 +153,7 @@ function LearnedHobbiesPanel({ knowledge }: { knowledge: KnowledgeResponse }) {
       </CardHeader>
       <CardContent>
         {hobbies.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <IconCircle icon={Sparkles} size="lg" />
-            <p className="text-sm text-muted-foreground">Chưa có sở thích nào đủ dữ liệu để học (cần ≥5 lượt thích).</p>
-          </div>
+          <EmptyState icon={Sparkles} title="Chưa có sở thích nào đủ dữ liệu để học (cần ≥5 lượt thích)." />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {hobbies.map((hobby) => (

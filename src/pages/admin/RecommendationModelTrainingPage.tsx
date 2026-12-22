@@ -24,7 +24,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, StatCardSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { IconCircle } from "@/components/common/IconCircle";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { ROUTES } from "@/config/routes";
@@ -429,12 +429,12 @@ export default function RecommendationModelTrainingPage() {
 
       {!isTraining && !result && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <IconCircle icon={BrainCircuit} size="lg" />
-            <p className="font-medium">Chưa có kết quả huấn luyện</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Bấm "Huấn luyện" để học trọng số mới. Kết quả sẽ so sánh model mới với baseline và trọng số mặc định.
-            </p>
+          <CardContent>
+            <EmptyState
+              icon={BrainCircuit}
+              title="Chưa có kết quả huấn luyện"
+              description='Bấm "Huấn luyện" để học trọng số mới. Kết quả sẽ so sánh model mới với baseline và trọng số mặc định.'
+            />
           </CardContent>
         </Card>
       )}

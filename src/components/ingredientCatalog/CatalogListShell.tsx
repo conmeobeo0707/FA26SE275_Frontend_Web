@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from "react"
-import { Plus, RotateCw, Search, X } from "lucide-react"
+import { Inbox, Plus, RotateCw, Search, X } from "lucide-react"
 
 import { DataPagination } from "@/components/common/DataPagination"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -106,9 +107,7 @@ export function CatalogListShell({
               <Button variant="outline" onClick={list.reload}><RotateCw className="size-4" /> Thử lại</Button>
             </div>
           ) : list.items.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="text-sm text-muted-foreground">{emptyMessage}</p>
-            </div>
+            <EmptyState icon={Inbox} title={emptyMessage} />
           ) : (
             children
           )}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -132,14 +134,7 @@ export default function ProductCategoryManagementPage() {
                   </TableCell>
                 </TableRow>
               ) : categories.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={3}
-                    className="py-12 text-center text-muted-foreground"
-                  >
-                    Chưa có danh mục
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={3} icon={Tags} title="Chưa có danh mục" />
               ) : (
                 categories.map((category) => (
                   <TableRow key={category.productCategoryId}>

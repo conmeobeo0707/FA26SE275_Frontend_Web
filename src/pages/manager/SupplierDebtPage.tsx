@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -325,7 +326,7 @@ export default function SupplierDebtPage() {
             {historyError && <p className="text-sm text-destructive">{historyError}</p>}
             {historyLoading && <ListItemCardSkeleton items={3} />}
             {!historyLoading && payments.length === 0 && !historyError && (
-              <p className="py-8 text-center text-sm text-muted-foreground">Chưa có phiếu thanh toán nào</p>
+              <EmptyState compact title="Chưa có phiếu thanh toán nào" />
             )}
             {payments.map((p) => (
               <div key={p.id} className="rounded-lg border p-3 text-sm">

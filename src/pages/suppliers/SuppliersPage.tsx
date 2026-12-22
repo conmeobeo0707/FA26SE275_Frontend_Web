@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, Truck } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { EmptyState } from "@/components/common/EmptyState"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -239,7 +240,7 @@ export default function SuppliersPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && suppliers.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">Không tìm thấy nhà cung cấp nào</div>
+            <EmptyState icon={Truck} title="Không tìm thấy nhà cung cấp nào" />
           ) : (
             <Table>
               <TableHeader>

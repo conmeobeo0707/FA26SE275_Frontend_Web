@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, ClipboardList, Search, X } from "lucide-react"
+import { AlertTriangle, ClipboardList, Package, Search, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { PageHeader } from "@/components/common/PageHeader"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -293,9 +294,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
       <Card>
         <CardContent className="p-0">
           {!isLoading && filteredItems.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
-            </div>
+            <EmptyState icon={Package} title="Không tìm thấy sản phẩm nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>

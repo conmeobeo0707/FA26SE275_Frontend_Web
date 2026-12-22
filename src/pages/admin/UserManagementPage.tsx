@@ -9,6 +9,7 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -240,10 +241,7 @@ export default function UserManagementPage() {
               <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
             </div>
           ) : !isLoading && customers.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <UserX className="size-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
-            </div>
+            <EmptyState icon={UserX} title="Không tìm thấy tài khoản nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>

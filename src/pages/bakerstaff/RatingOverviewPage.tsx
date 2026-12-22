@@ -3,6 +3,7 @@ import { Star, MessageSquareOff } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
+import { EmptyState } from "@/components/common/EmptyState";
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
@@ -114,10 +115,7 @@ export default function RatingOverviewPage() {
           ))}
 
         {!isLoading && recipes.length === 0 && !error && (
-          <div className="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-            <Star className="h-8 w-8" />
-            <p className="text-sm">Bạn chưa có công thức nào để hiển thị đánh giá.</p>
-          </div>
+          <EmptyState className="col-span-full" icon={Star} title="Bạn chưa có công thức nào để hiển thị đánh giá." />
         )}
 
         {!isLoading &&

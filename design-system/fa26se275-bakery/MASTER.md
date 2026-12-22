@@ -69,6 +69,10 @@ modes must be checked before shipping a new component.
   (pattern: `SuppliersView`, `OrdersView`, `DamagedGoodsView`, `InventoryView`) — when a Staff and Manager page
   render near-identical UI, extend the shared view with a prop instead of forking a second page.
 - Icons: Lucide (`lucide-react`) only, consistent stroke width — no emoji as a structural icon.
+- Empty lists/tables/sections: `EmptyState` (or `TableEmptyRow` inside a `TableBody`) from
+  `src/components/common/EmptyState.tsx` — icon in an `IconCircle`, a title (bold only when a `description`
+  follows), optional action button; `compact` inside cards, sheets and dialogs. Don't hand-write a
+  `py-16 text-center` message.
 
 ## Style / Pattern
 

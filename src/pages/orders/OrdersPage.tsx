@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Search } from "lucide-react"
+import { Search, ShoppingBag } from "lucide-react"
 
 import { Banner } from "@/components/common/Banner"
+import { EmptyState } from "@/components/common/EmptyState"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
@@ -381,9 +382,7 @@ export default function OrdersPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && sortedOrders.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Không tìm thấy đơn hàng nào phù hợp</p>
-            </div>
+            <EmptyState icon={ShoppingBag} title="Không tìm thấy đơn hàng nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns";
 import { IconCircle } from "@/components/common/IconCircle";
+import { EmptyState } from "@/components/common/EmptyState";
 import { AiCards } from "@/components/dashboard/admin/AiCards";
 import { CustomerCards } from "@/components/dashboard/admin/CustomerCards";
 import { RecommendationCards } from "@/components/dashboard/admin/RecommendationCards";
@@ -122,7 +123,7 @@ function TopHobbiesCard({ section }: { section: ReturnType<typeof useSection<Kno
         ) : section.error ? (
           <SectionError onRetry={() => void section.reload()} />
         ) : hobbies.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Chưa có dữ liệu sở thích.</p>
+          <EmptyState compact title="Chưa có dữ liệu sở thích." />
         ) : (
           <ul className="flex flex-col gap-4">
             {hobbies.map((hobby) => {

@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { IconCircle } from "@/components/common/IconCircle"
+import { TableEmptyRow } from "@/components/common/EmptyState"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -202,39 +203,33 @@ export default function AllergenManagementPage() {
 
     if (allergens.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={ShieldAlert} size="lg" />
-              <div>
-                <p className="font-medium">Chưa có chất gây dị ứng nào</p>
-                <p className="text-sm text-muted-foreground">
-                  Thêm danh mục để khách hàng khai báo dị ứng và nhân viên làm bánh gắn cho nguyên liệu.
-                </p>
-              </div>
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
-                Thêm chất gây dị ứng
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={ShieldAlert}
+          title="Chưa có chất gây dị ứng nào"
+          description="Thêm danh mục để khách hàng khai báo dị ứng và nhân viên làm bánh gắn cho nguyên liệu."
+          action={
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Thêm chất gây dị ứng
+            </Button>
+          }
+        />
       )
     }
 
     if (visibleAllergens.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={Search} size="lg" />
-              <p className="text-sm text-muted-foreground">Không có chất gây dị ứng nào khớp bộ lọc.</p>
-              <Button variant="outline" size="sm" onClick={clearFilters}>
-                Xóa bộ lọc
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={Search}
+          title="Không có chất gây dị ứng nào khớp bộ lọc."
+          action={
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Xóa bộ lọc
+            </Button>
+          }
+        />
       )
     }
 

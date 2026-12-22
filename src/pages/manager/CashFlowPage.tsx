@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
+import { ArrowLeftRight } from "lucide-react"
 
 import { PageHeader } from "@/components/common/PageHeader"
+import { EmptyState } from "@/components/common/EmptyState"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { CashFlowChart } from "@/components/dashboard/manager/CashFlowChart"
 import { SupplierDebtCard } from "@/components/dashboard/manager/SupplierDebtCard"
@@ -217,7 +219,7 @@ export default function CashFlowPage() {
       <Card>
         <CardContent className="p-0">
           {!txLoading && transactions.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Không có giao dịch trong tháng này</div>
+            <EmptyState icon={ArrowLeftRight} title="Không có giao dịch trong tháng này" />
           ) : (
             <Table>
               <TableHeader>

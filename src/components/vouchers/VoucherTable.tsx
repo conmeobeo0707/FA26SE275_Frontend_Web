@@ -1,4 +1,5 @@
 import { History, TicketPercent } from "lucide-react";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,14 +61,7 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onViewUsages
                   </TableCell>
                 </TableRow>
               ) : vouchers.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
-                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                      <TicketPercent aria-hidden="true" className="size-8" />
-                      <p>Chưa có voucher phù hợp.</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={7} icon={TicketPercent} title="Chưa có voucher phù hợp." />
               ) : (
                 vouchers.map((voucher) => (
                   <TableRow key={voucher.id}>

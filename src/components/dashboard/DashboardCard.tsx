@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { EmptyState } from "@/components/common/EmptyState"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 
@@ -35,7 +36,7 @@ export function DashboardCard<T>({
   function renderBody() {
     if (query.data !== undefined) {
       return isEmpty?.(query.data) ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <EmptyState compact title={emptyText} />
       ) : (
         children(query.data)
       )

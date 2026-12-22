@@ -2,9 +2,10 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Boxes } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { DataPagination } from "@/components/common/DataPagination";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -320,14 +321,7 @@ export default function BatchManagementPage() {
                   </TableCell>
                 </TableRow>
               ) : expiredLots.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    Không có lô hàng đã hết hạn còn tồn.
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={5} compact title="Không có lô hàng đã hết hạn còn tồn." />
               ) : (
                 expiredLots.map((lot) => (
                   <TableRow key={lot.lotId}>
@@ -460,14 +454,7 @@ export default function BatchManagementPage() {
                     </TableCell>
                   </TableRow>
                 ) : lots.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      Không có lô phù hợp
-                    </TableCell>
-                  </TableRow>
+                  <TableEmptyRow colSpan={8} icon={Boxes} title="Không có lô phù hợp" />
                 ) : (
                   lots.map((lot) => {
                     const status = lotStatus(lot);

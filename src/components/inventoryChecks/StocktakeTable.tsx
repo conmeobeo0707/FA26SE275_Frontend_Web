@@ -1,4 +1,6 @@
 import { Badge } from "@/components/ui/badge";
+import { TableEmptyRow } from "@/components/common/EmptyState";
+import { ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
@@ -39,14 +41,7 @@ export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onVi
                 </TableCell>
               </TableRow>
             ) : notes.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className="py-12 text-center text-muted-foreground"
-                >
-                  {emptyMessage}
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={5} icon={ClipboardCheck} title={emptyMessage} />
             ) : (
               notes.map((stocktakeNote) => (
                 <TableRow key={stocktakeNote.noteId}>

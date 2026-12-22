@@ -1,4 +1,6 @@
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { EmptyState } from "@/components/common/EmptyState"
+import { Receipt } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -24,7 +26,7 @@ export function ReceiptVoucherTable({ vouchers, isLoading, sortField, sortDir, o
     <Card>
       <CardContent className="p-0">
         {!isLoading && vouchers.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">Chưa có phiếu thu nào</div>
+          <EmptyState icon={Receipt} title="Chưa có phiếu thu nào" />
         ) : (
           <Table>
             <TableHeader>

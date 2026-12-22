@@ -1,4 +1,6 @@
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead";
+import { TableEmptyRow } from "@/components/common/EmptyState";
+import { PackagePlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,14 +76,7 @@ export function PurchaseReceiptTable({ notes, isLoading, supplierNames, sortFiel
                 </TableCell>
               </TableRow>
             ) : notes.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={8}
-                  className="py-12 text-center text-muted-foreground"
-                >
-                  Chưa có phiếu nhập
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={8} icon={PackagePlus} title="Chưa có phiếu nhập" />
             ) : (
               notes.map((stockInNote) => (
                 <TableRow key={stockInNote.noteId}>
