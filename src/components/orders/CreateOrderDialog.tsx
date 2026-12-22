@@ -241,7 +241,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
         setError("Không thể tạo đơn vì có sản phẩm trong yêu cầu hiện không còn bán. Hãy liên hệ khách hoặc từ chối yêu cầu.")
         return
       }
-      if (code === "CONFLICT") {
+      if (code === "EXPIRY_DISCOUNT_STOCK_CHANGED") {
         // Stock (usually the near-expiry lots) moved while the order was being made: price it again, keep what was typed.
         setConfirmedPrice(null)
         invalidateRates()

@@ -1,6 +1,5 @@
 import axios from "axios";
 import type { RecipeImportRowError } from "@/types";
-import { translateBackendMessage } from "./apiErrorPhrases";
 
 /** Optional lookups a caller can supply so coded messages can name the offending row. */
 export interface ApiErrorContext {
@@ -11,8 +10,8 @@ export interface ApiErrorContext {
 type ApiErrorData = Record<string, unknown>;
 
 /**
- * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, a known uncoded
- * BE message, then `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
+ * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, 413 (no code), then
+ * `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
  */
 export function getApiErrorMessage(
   error: unknown,
@@ -25,8 +24,7 @@ export function getApiErrorMessage(
     if (coded) return coded;
     const status = error.response?.status;
     if (status !== undefined && byStatus?.[status]) return byStatus[status] as string;
-    const known = getUncodedErrorMessage(error);
-    if (known) return known;
+    if (status === 413) return RECIPE_STATUS_ERRORS[413] as string;
     logUnmappedApiError(error);
   }
   return fallback;
@@ -268,7 +266,13 @@ const STATIC_ERRORS: Record<string, string> = {
 
   // Refunds and complaints (BE `SupportErrorCode`)
   SUPPORT_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu này.",
-  INVALID_REQUEST_STATE: "Yêu cầu đã đổi trạng thái, có thể Manager khác vừa xử lý.",
+  SUPPORT_REQUEST_NOT_PENDING: "Yêu cầu này đã có người nhận hoặc đã xử lý xong.",
+  SUPPORT_REQUEST_NOT_IN_PROGRESS: "Yêu cầu chưa được nhận hoặc đã kết thúc.",
+  SUPPORT_REQUEST_TYPE_MISMATCH: "Thao tác này không áp dụng cho loại yêu cầu này.",
+  VIDEO_RENDER_IN_PROGRESS: "Công thức này đang có video được tạo.",
+  VIDEO_RENDER_BUSY: "Đang có quá nhiều video chờ xử lý. Vui lòng thử lại sau ít phút.",
+  VIDEO_RENDER_ACCESS_DENIED: "Chỉ chủ công thức hoặc Admin mới tạo hoặc hủy được video này.",
+  VIDEO_RENDER_NOT_FOUND: "Không có video nào đang được tạo cho công thức này.",
   NOT_CLAIMED_BY_YOU: "Yêu cầu này do Manager khác phụ trách.",
   INVALID_FILE_URL: "Ảnh không hợp lệ. Hãy xóa và tải lại ảnh.",
   // Shared by the proof photo and the media uploads, so they must read right for a video too.
@@ -433,23 +437,8 @@ function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string
   if (!code) return undefined;
   const dynamic = DYNAMIC_ERRORS[code];
   if (dynamic) return dynamic(getApiErrorData(error), context);
-  if (SHARED_CODES.has(code)) {
-    const translated = getTranslatedMessage(error);
-    if (translated) return translated;
-    logUnmappedApiError(error);
-  }
+  if (SHARED_CODES.has(code)) logUnmappedApiError(error);
   return STATIC_ERRORS[code];
-}
-
-function getTranslatedMessage(error: unknown): string | undefined {
-  if (!axios.isAxiosError<{ message?: unknown }>(error)) return undefined;
-  const message = error.response?.data?.message;
-  return typeof message === "string" ? translateBackendMessage(message) : undefined;
-}
-
-/** Vietnamese text for an error without a `code` whose BE message is known. */
-export function getUncodedErrorMessage(error: unknown): string | undefined {
-  return getApiErrorCode(error) ? undefined : getTranslatedMessage(error);
 }
 
 const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
@@ -463,15 +452,13 @@ const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
 };
 
 /**
- * Error message for recipe / catalog flows: BE `code` first, then a known uncoded message, then a generic Vietnamese message for the
+ * Error message for recipe / catalog flows: BE `code` first, then a generic Vietnamese message for the
  * status, then `fallback`. Never returns the BE's English `message`. A 409 with an unmapped code goes straight
  * to `fallback`: the generic 409 text only fits the uncoded media conflict.
  */
 export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
   const coded = getCodedErrorMessage(error, context);
   if (coded) return coded;
-  const known = getUncodedErrorMessage(error);
-  if (known) return known;
   logUnmappedApiError(error);
   const status = getApiErrorStatus(error);
   if (status === 409 && getApiErrorCode(error)) return fallback;

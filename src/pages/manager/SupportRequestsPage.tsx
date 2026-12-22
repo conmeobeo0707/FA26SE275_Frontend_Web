@@ -65,7 +65,7 @@ const TEXT_ACTION = {
 } as const
 
 /** Codes meaning the request changed under us: toast, then reload to show the real state. */
-const STALE_CODES = new Set(["INVALID_REQUEST_STATE", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
+const STALE_CODES = new Set(["SUPPORT_REQUEST_NOT_PENDING", "SUPPORT_REQUEST_NOT_IN_PROGRESS", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
 
 /**
  * Refund requests and complaints customers send about an order (`/api/v1/support-requests`, MANAGER only).

@@ -14,7 +14,7 @@ const BASE = "/api/v1/support-requests";
 
 /**
  * Refunds and complaints, manager side (`StaffSupportRequestController`, MANAGER only — STAFF gets 403).
- * Every action but `claim` needs an IN_PROGRESS request claimed by the caller: 409 `INVALID_REQUEST_STATE` /
+ * Every action but `claim` needs an IN_PROGRESS request claimed by the caller: 409 `SUPPORT_REQUEST_NOT_PENDING` (claim) or `SUPPORT_REQUEST_NOT_IN_PROGRESS` /
  * 403 `NOT_CLAIMED_BY_YOU` otherwise. There is no endpoint to release a claim.
  */
 export const supportRequestService = {

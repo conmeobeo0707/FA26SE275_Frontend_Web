@@ -478,6 +478,14 @@ export interface CreateRecipeVideoRequest {
 /** PLANNING: script and voices; GENERATING_CLIPS: AI clips; PROCESSING: Shotstack render. A cancelled render is FAILED. */
 export type RecipeVideoRenderStatus = "PLANNING" | "GENERATING_CLIPS" | "PROCESSING" | "DONE" | "FAILED";
 
+export type RecipeVideoRenderErrorCode =
+  | "CANCELLED_BY_USER"
+  | "SCRIPT_GENERATION_FAILED"
+  | "RENDER_CREDIT_EXHAUSTED"
+  | "RENDER_QUEUE_FULL"
+  | "RENDER_INTERRUPTED"
+  | "RENDER_FAILED";
+
 /** BE `RecipeVideoRenderResponse`. */
 export interface RecipeVideoRenderResponse {
   id: string;
@@ -491,6 +499,8 @@ export interface RecipeVideoRenderResponse {
   clipsTotal?: number | null;
   /** Technical English text — don't show it as is. */
   errorMessage?: string | null;
+  /** Set on every FAILED render, null otherwise. */
+  errorCode?: RecipeVideoRenderErrorCode | null;
   createdAt: string;
   completedAt?: string | null;
 }
