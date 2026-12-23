@@ -62,7 +62,7 @@ export function AdminDashboardSummaryCards() {
         icon={UserCog}
         description={
           staff
-            ? `${formatNumber(staff.byRole.MANAGER)} quản lý · ${formatNumber(staff.byRole.STAFF)} cửa hàng · ${formatNumber(staff.byRole.BAKER_STAFF)} làm bánh`
+            ? `${formatNumber(staff.byRole.MANAGER)} quản lý · ${formatNumber(staff.byRole.STAFF)} nhân viên · ${formatNumber(staff.byRole.BAKER_STAFF)} làm bánh`
             : PENDING_DESCRIPTION
         }
       />

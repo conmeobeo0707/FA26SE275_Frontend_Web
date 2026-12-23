@@ -1,8 +1,14 @@
-import { lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
+import {
+  AdminDashboardLoading,
+  BakerstaffDashboardLoading,
+  ManagerDashboardLoading,
+  StaffDashboardLoading,
+} from "@/components/dashboard/DashboardPageLoading";
 import { PublicRoute } from "./PublicRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { RoleGuard } from "./RoleGuard";
@@ -136,7 +142,7 @@ export function AppRouter() {
 
           {/* Admin only */}
           <Route element={<RoleGuard allowedRoles={["ADMIN"]} />}>
-            <Route path={ROUTES.ADMIN.dashboard} element={<AdminDashboard />} />
+            <Route path={ROUTES.ADMIN.dashboard} element={<Suspense fallback={<AdminDashboardLoading />}><AdminDashboard /></Suspense>} />
             <Route path={ROUTES.ADMIN.customers} element={<UserManagement />} />
             <Route path={ROUTES.ADMIN.staff} element={<StaffManagement />} />
             <Route path={ROUTES.ADMIN.recommendationKnowledge} element={<RecommendationKnowledge />} />
@@ -147,7 +153,7 @@ export function AppRouter() {
 
           {/* Manager only */}
           <Route element={<RoleGuard allowedRoles={["MANAGER"]} />}>
-            <Route path={ROUTES.MANAGER.dashboard} element={<ManagerDashboard />} />
+            <Route path={ROUTES.MANAGER.dashboard} element={<Suspense fallback={<ManagerDashboardLoading />}><ManagerDashboard /></Suspense>} />
             <Route path={ROUTES.MANAGER.products} element={<ManagerProducts />} />
             <Route path={ROUTES.MANAGER.productCreate} element={<ProductCreatePage />} />
             <Route path={ROUTES.MANAGER.productEditPattern} element={<ProductCreatePage />} />
@@ -171,7 +177,7 @@ export function AppRouter() {
 
           {/* Staff only */}
           <Route element={<RoleGuard allowedRoles={["STAFF"]} />}>
-            <Route path={ROUTES.STAFF.dashboard} element={<StaffDashboard />} />
+            <Route path={ROUTES.STAFF.dashboard} element={<Suspense fallback={<StaffDashboardLoading />}><StaffDashboard /></Suspense>} />
             <Route path={ROUTES.STAFF.orders} element={<StaffOrders />} />
             <Route path={ROUTES.STAFF.purchaseReceipts} element={<StaffPurchaseReceipts />} />
             <Route path={ROUTES.STAFF.suppliers} element={<StaffSuppliers />} />
@@ -187,7 +193,7 @@ export function AppRouter() {
 
           {/* Bakerstaff only */}
           <Route element={<RoleGuard allowedRoles={["BAKER_STAFF"]} />}>
-            <Route path={ROUTES.BAKERSTAFF.dashboard} element={<BakerstaffDashboard />} />
+            <Route path={ROUTES.BAKERSTAFF.dashboard} element={<Suspense fallback={<BakerstaffDashboardLoading />}><BakerstaffDashboard /></Suspense>} />
             <Route path={ROUTES.BAKERSTAFF.recipes} element={<MyRecipes />} />
             <Route path={ROUTES.BAKERSTAFF.recipeCreate} element={<RecipeEditor />} />
             <Route path={ROUTES.BAKERSTAFF.recipeEditPattern} element={<RecipeEditor />} />
