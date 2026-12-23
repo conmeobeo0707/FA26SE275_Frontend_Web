@@ -83,6 +83,8 @@ modes must be checked before shipping a new component.
   page-level error above content that stays visible: `Banner tone="danger" action={…}`.
 - Step history (request, support, order): `Timeline` (`src/components/common/Timeline.tsx`) — map your data to
   `{ key, tone, title, time, body }` steps; don't draw dots and lines by hand.
+- Recipe content (ingredients, tools, steps, a comment): `src/components/recipes/RecipeDetailSections.tsx` —
+  shared by the public recipe page and the baker staff's recipe detail.
 - Search boxes: `SearchInput` (`src/components/common/SearchInput.tsx`) — icon on the left, `onClear` adds ×;
   `className` sizes the box.
 

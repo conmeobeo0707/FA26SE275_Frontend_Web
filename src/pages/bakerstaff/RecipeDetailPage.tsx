@@ -22,6 +22,8 @@ import { recipeRatingService } from "@/services/recipeRatingService"
 import { fetchAllPages } from "@/services/pageParams"
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage"
 import { StarRating } from "@/components/common/StarRating"
+import { EmptyState } from "@/components/common/EmptyState"
+import { RecipeCommentItem, RecipeIngredientList, RecipeStepList, RecipeToolList } from "@/components/recipes/RecipeDetailSections"
 import { useBreadcrumbLabel } from "@/stores/breadcrumbStore"
 import { apiDifficultyToUi } from "@/lib/recipeAdapters"
 import { formatInstant } from "@/lib/format"
@@ -417,46 +419,14 @@ export default function RecipeDetailPage() {
               <Card>
                 <CardContent className="flex flex-col gap-2">
                   <h2 className="font-semibold">Nguyên liệu</h2>
-                  {recipe.ingredients.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Không có nguyên liệu nào.</p>
-                  ) : (
-                    <ul className="divide-y text-sm">
-                      {recipe.ingredients.map((ing) => (
-                        <li key={ing.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                          <span className="min-w-0">
-                            {ing.ingredientName}
-                            {ing.note && <span className="block text-xs text-muted-foreground italic">{ing.note}</span>}
-                          </span>
-                          <span className="shrink-0 text-right text-muted-foreground tabular-nums">
-                            {ing.quantity} {ing.unitName}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <RecipeIngredientList ingredients={recipe.ingredients} />
                 </CardContent>
               </Card>
 
               <Card>
                 <CardContent className="flex flex-col gap-2">
                   <h2 className="font-semibold">Dụng cụ</h2>
-                  {recipe.tools.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Không có dụng cụ nào.</p>
-                  ) : (
-                    <ul className="divide-y text-sm">
-                      {recipe.tools.map((tool) => (
-                        <li key={tool.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                          <span className="min-w-0">
-                            {tool.toolName}
-                            {tool.note && <span className="block text-xs text-muted-foreground italic">{tool.note}</span>}
-                          </span>
-                          {tool.quantity !== undefined && tool.quantity !== 1 && (
-                            <span className="shrink-0 text-muted-foreground tabular-nums">x{tool.quantity}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <RecipeToolList tools={recipe.tools} />
                 </CardContent>
               </Card>
             </div>
@@ -464,62 +434,7 @@ export default function RecipeDetailPage() {
             <Card>
               <CardContent className="flex flex-col gap-4">
                 <h2 className="font-semibold">Các bước thực hiện ({steps.length})</h2>
-                {steps.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Chưa có bước nào.</p>
-                ) : (
-                  <ol className="flex flex-col">
-                    {steps.map((step, index) => {
-                      const image = step.imageUrls?.[0]
-                      return (
-                        <li key={step.id} aria-label={`Bước ${step.stepNumber}`} className="relative flex gap-4 pb-6 last:pb-0">
-                          {index < steps.length - 1 && (
-                            <span aria-hidden className="absolute top-8 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border" />
-                          )}
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                            {step.stepNumber}
-                          </span>
-                          <div className={`min-w-0 flex-1 gap-3 ${image ? "grid md:grid-cols-[1fr_180px]" : "flex flex-col"}`}>
-                            <div className="flex min-w-0 flex-col gap-2 pt-0.5">
-                              <p className="text-sm whitespace-pre-line">{step.instruction}</p>
-                              {((step.durationMinutes ?? 0) > 0 || step.notes) && (
-                                <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-                                  {step.notes && <p className="italic">Ghi chú: {step.notes}</p>}
-                                  {(step.durationMinutes ?? 0) > 0 && (
-                                    <span className="flex items-center gap-1 text-xs">
-                                      <Clock className="size-3" /> {step.durationMinutes} phút
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                              {(step.ingredients.length > 0 || step.tools.length > 0) && (
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                  {step.ingredients.map((link) => (
-                                    <Badge key={link.id} variant="outline" title={link.note}>
-                                      {link.quantity} {link.unitName} {link.ingredientName}
-                                      {link.note ? ` — ${link.note}` : ""}
-                                    </Badge>
-                                  ))}
-                                  {step.tools.map((link) => (
-                                    <Badge key={link.id} variant="outline" title={link.note}>
-                                      {link.toolName}
-                                      {link.quantity !== 1 ? ` (x${link.quantity})` : ""}
-                                      {link.note ? ` — ${link.note}` : ""}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                            {image && (
-                              <a href={image} target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc" className="block w-full max-w-sm self-start md:w-[180px]">
-                                <img loading="lazy" src={image} alt={`Bước ${step.stepNumber}`} className="aspect-4/3 w-full rounded-lg object-cover transition-opacity hover:opacity-90" />
-                              </a>
-                            )}
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                )}
+                <RecipeStepList steps={steps} />
               </CardContent>
             </Card>
           </div>
@@ -529,23 +444,14 @@ export default function RecipeDetailPage() {
           <Card>
             <CardContent>
               {topComments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Chưa có bình luận.</p>
+                <EmptyState compact title="Chưa có bình luận nào." />
               ) : (
                 <ul className="divide-y">
                   {topComments.map((comment) => {
                     const replies = repliesByParentId[comment.id] ?? []
                     return (
-                      <li key={comment.id} className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-                        <Avatar>
-                          <AvatarImage src={comment.user?.avatarUrl} alt={comment.user?.fullName ?? "Người dùng"} />
-                          <AvatarFallback>{(comment.user?.fullName ?? "U").charAt(0).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="truncate text-sm font-semibold">{comment.user?.fullName ?? `Người dùng ${comment.userId}`}</p>
-                            <span className="shrink-0 text-xs text-muted-foreground">{formatInstant(comment.createdAt)}</span>
-                          </div>
-                          <p className={comment.deleted ? "text-sm text-muted-foreground italic" : "text-sm"}>{comment.content}</p>
+                      <li key={comment.id} className="py-4 first:pt-0 last:pb-0">
+                        <RecipeCommentItem comment={comment}>
                           {/* A deleted comment can't be replied to (BE: parent must not be deleted). */}
                           {!comment.deleted && (
                             <Button
@@ -575,23 +481,13 @@ export default function RecipeDetailPage() {
                           {replies.length > 0 && (
                             <ul className="mt-3 flex flex-col gap-3 border-l pl-4">
                               {replies.map((reply) => (
-                                <li key={reply.id} className="flex items-start gap-2">
-                                  <Avatar size="sm">
-                                    <AvatarImage src={reply.user?.avatarUrl} alt={reply.user?.fullName ?? "Bạn"} />
-                                    <AvatarFallback>{(reply.user?.fullName ?? "B").charAt(0).toUpperCase()}</AvatarFallback>
-                                  </Avatar>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center justify-between gap-3">
-                                      <p className="truncate text-sm font-semibold">{reply.user?.fullName ?? "Bạn"}</p>
-                                      <span className="shrink-0 text-xs text-muted-foreground">{formatInstant(reply.createdAt)}</span>
-                                    </div>
-                                    <p className={reply.deleted ? "text-sm text-muted-foreground italic" : "text-sm"}>{reply.content}</p>
-                                  </div>
+                                <li key={reply.id}>
+                                  <RecipeCommentItem comment={reply} size="sm" fallbackName="Bạn" />
                                 </li>
                               ))}
                             </ul>
                           )}
-                        </div>
+                        </RecipeCommentItem>
                       </li>
                     )
                   })}
