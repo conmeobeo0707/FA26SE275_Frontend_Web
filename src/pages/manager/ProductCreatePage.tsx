@@ -1,3 +1,4 @@
+import { formatVnDate } from "@/lib/vnTime";
 import { useEffect, useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -5,7 +6,7 @@ import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { PRODUCT_STATUS_LABEL } from "@/lib/productStatus"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate, formatNumber, formatVND } from "@/lib/format"
+import { formatNumber, formatVND } from "@/lib/format"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -622,7 +623,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     <p className="font-medium">Theo cấu hình đã lưu</p>
                     <p className="text-muted-foreground">
                       Hạn gần nhất của hàng còn bán được: {loadedProduct.nearestSaleableExpiryDate
-                        ? formatDate(loadedProduct.nearestSaleableExpiryDate) : "—"}
+                        ? formatVnDate(loadedProduct.nearestSaleableExpiryDate) : "—"}
                     </p>
                     {loadedProduct.units.filter((unit) => unit.status === ApiProductStatus.Active && unit.sale).map((unit) => (
                       <p key={unit.unitId}>

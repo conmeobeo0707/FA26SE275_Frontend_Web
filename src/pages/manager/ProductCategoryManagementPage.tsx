@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useState } from "react";
 import { Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -27,7 +28,6 @@ import {
 } from "@/components/ui/table";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
-import { formatDateTime } from "@/lib/format";
 import type { ApiProductCategory, ProductCategoryRequest } from "@/types";
 
 export default function ProductCategoryManagementPage() {
@@ -155,7 +155,7 @@ export default function ProductCategoryManagementPage() {
                     <TableCell className="font-medium">
                       {category.categoryName}
                     </TableCell>
-                    <TableCell>{formatDateTime(category.createdAt)}</TableCell>
+                    <TableCell>{formatVnDateTime(category.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         size="sm"

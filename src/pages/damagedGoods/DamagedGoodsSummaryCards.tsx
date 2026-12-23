@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { startOfMonth, startOfWeek } from "date-fns";
+import { parseVnDate, vnNow } from "@/lib/vnTime";
 
 import { CalendarDays, CalendarRange } from "lucide-react";
 
@@ -11,20 +13,17 @@ import type { ApiStockOutNote } from "@/types";
 interface WastePeriodSummary { noteCount: number; totalCost: number }
 
 function getPeriodSummaries(notes: ApiStockOutNote[]): { week: WastePeriodSummary; month: WastePeriodSummary } {
-  const now = new Date();
-  const weekStart = new Date(now);
-  weekStart.setHours(0, 0, 0, 0);
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const now = vnNow();
+  const weekStart = startOfWeek(now, { weekStartsOn: 1 });
+  const monthStart = startOfMonth(now);
   const summaries = {
     week: { noteCount: 0, totalCost: 0 },
     month: { noteCount: 0, totalCost: 0 },
   };
 
   for (const stockOutNote of notes) {
-    // A disposal affects inventory when it is completed, so use updatedAt
-    // rather than the note creation date (which may have been PENDING).
-    const completedAt = new Date(stockOutNote.updatedAt);
+    // Count the completion instant; older notes may only have updatedAt.
+    const completedAt = parseVnDate(stockOutNote.completedAt ?? stockOutNote.updatedAt);
     if (Number.isNaN(completedAt.getTime()) || completedAt > now) continue;
     if (completedAt >= weekStart) {
       summaries.week.noteCount += 1;

@@ -1,3 +1,4 @@
+import { formatVnDateTime, parseVnDate } from "@/lib/vnTime";
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Plus, Truck } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -20,7 +21,6 @@ import { ROUTES } from "@/config/routes"
 import { useAuth } from "@/hooks/useAuth"
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime } from "@/lib/format"
 import { supplierApiService } from "@/services/supplierApiService"
 import type { ApiSupplier, SupplierRequest } from "@/types"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
@@ -44,7 +44,7 @@ const EMPTY_FORM: FormState = { supplierName: "", phoneNumber: "", email: "", ad
 type SortField = "createdAt"
 
 const SORT_ACCESSOR: Record<SortField, (s: ApiSupplier) => number> = {
-  createdAt: (s) => new Date(s.createdAt).getTime(),
+  createdAt: (s) => parseVnDate(s.createdAt).getTime(),
 }
 
 /**
@@ -264,7 +264,7 @@ export default function SuppliersPage() {
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>
                     <TableCell>{s.email ?? "—"}</TableCell>
                     <TableCell className="max-w-64 truncate text-muted-foreground">{s.address ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(s.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(s.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                         Sửa

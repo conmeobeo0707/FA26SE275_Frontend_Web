@@ -1,3 +1,4 @@
+import { formatVnDateTime, parseVnDate } from "@/lib/vnTime";
 import { useQuery } from "@tanstack/react-query"
 import { EmptyState } from "@/components/common/EmptyState"
 import { ErrorState } from "@/components/common/ErrorState"
@@ -6,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime, formatVND } from "@/lib/format"
+import { formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 
 interface ProductUnitPriceHistoryDialogProps {
@@ -24,7 +25,7 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
     enabled: !!unit,
   })
   const rows = [...(historyQuery.data ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    (a, b) => parseVnDate(b.createdAt).getTime() - parseVnDate(a.createdAt).getTime(),
   )
 
   return (
@@ -61,7 +62,7 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
                   </TableRow>
                 ) : rows.map((row) => (
                   <TableRow key={row.unitHistoryId}>
-                    <TableCell className="text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(row.createdAt)}</TableCell>
                     <TableCell className="text-right font-medium">{formatVND(row.sellingPrice)}</TableCell>
                   </TableRow>
                 ))}

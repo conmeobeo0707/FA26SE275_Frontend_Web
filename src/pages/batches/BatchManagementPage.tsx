@@ -1,3 +1,4 @@
+import { formatVnDate, vnToday } from "@/lib/vnTime";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useMemo, useState } from "react";
@@ -41,7 +42,7 @@ import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
 import { stockOutService } from "@/services/stockOutService";
-import { formatDate, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import type { ApiProduct, ApiStockLot } from "@/types";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
@@ -62,7 +63,7 @@ const STATUS_CLASS: Record<LotViewStatus, string> = {
   CANCELED: STATUS_TONE_CLASS.neutral,
 };
 const dateLabel = (value: string | null) =>
-  value ? formatDate(value) : "Không có hạn";
+  value ? formatVnDate(value) : "Không có hạn";
 
 export default function BatchManagementPage() {
   const { user } = useAuth();
@@ -202,11 +203,10 @@ export default function BatchManagementPage() {
   function lotStatus(lot: ApiStockLot): LotViewStatus {
     if (lot.status === "CANCELED") return "CANCELED";
     if (lot.currentQuantity <= 0 || lot.status === "EMPTY") return "EMPTY";
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = vnToday();
     if (
       lot.status === "EXPIRED" ||
-      (lot.expiryDate && new Date(lot.expiryDate + "T00:00:00") < today)
+      (lot.expiryDate && lot.expiryDate < today)
     )
       return "EXPIRED";
     return "STORAGE";
@@ -262,7 +262,7 @@ export default function BatchManagementPage() {
     (lot) =>
       lotStatus(lot) === "STORAGE" &&
       lot.expiryDate &&
-      new Date(lot.expiryDate).getTime() <= Date.now() + 30 * 86400000,
+      lot.expiryDate <= vnToday(30),
   ).length;
 
   return (
