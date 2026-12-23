@@ -81,6 +81,8 @@ modes must be checked before shipping a new component.
 - Failed loads: `ErrorState` (or `TableErrorRow`) from `src/components/common/ErrorState.tsx` — red message +
   outline "Thử lại" button with `RotateCw`; `inline` inside forms/dialogs, `compact` inside cards/sheets. A
   page-level error above content that stays visible: `Banner tone="danger" action={…}`.
+- Step history (request, support, order): `Timeline` (`src/components/common/Timeline.tsx`) — map your data to
+  `{ key, tone, title, time, body }` steps; don't draw dots and lines by hand.
 - Search boxes: `SearchInput` (`src/components/common/SearchInput.tsx`) — icon on the left, `onClear` adds ×;
   `className` sizes the box.
 
