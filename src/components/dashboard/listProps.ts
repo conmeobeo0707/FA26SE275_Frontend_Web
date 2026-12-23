@@ -5,5 +5,8 @@
  */
 export const DASHBOARD_LIST_ROWS = 5
 
-/** Body height that fits 5 rows of the tallest list (BarList with a hint line; a table with thumbnails is shorter). */
-export const DASHBOARD_LIST_MIN_HEIGHT = "min-h-84"
+/**
+ * Body height (360px) that fits 5 rows of the tallest list: bordered two-line rows ("Đơn chờ xác nhận lâu nhất").
+ * BarList with a hint line and tables are shorter.
+ */
+export const DASHBOARD_LIST_MIN_HEIGHT = "min-h-90"

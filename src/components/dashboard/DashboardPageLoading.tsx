@@ -217,32 +217,36 @@ export function ManagerDashboardLoading() {
 export function StaffDashboardLoading() {
   return (
     <Page label="Đang tải bảng điều khiển">
-      {/* WorkQueueCard */}
-      <CardShell>
-        <LinesSkeleton lines={6} className="h-11 w-full" />
-      </CardShell>
-      {/* OldestOrdersCard + OrderFlowCard */}
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <CardShell>
-          <ListItemCardSkeleton items={5} />
-        </CardShell>
-        <CardShell>
-          <BarChartSkeleton height={280} />
-        </CardShell>
-      </div>
-      {/* ExpirySummaryCard + SoonestLotsCard */}
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <CardShell>
-          <LinesSkeleton lines={5} className="h-8 w-full" />
-        </CardShell>
-        <CardShell>
-          <ListItemCardSkeleton items={5} />
-        </CardShell>
-      </div>
-      {/* RestockCard */}
-      <CardShell>
-        <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
-      </CardShell>
+      <section className="flex flex-col gap-3">
+        <SectionTitleSkeleton />
+        <StatCardsSkeleton />
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionTitleSkeleton />
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* OrderFlowCard + WorkQueueCard */}
+          <CardShell className="lg:col-span-8">
+            <BarChartSkeleton height={280} />
+          </CardShell>
+          <CardShell className="lg:col-span-4">
+            <LinesSkeleton lines={5} className="h-11 w-full" />
+          </CardShell>
+          {/* OldestOrdersCard + RestockCard */}
+          <CardShell className="lg:col-span-4" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <ListItemCardSkeleton items={DASHBOARD_LIST_ROWS} />
+          </CardShell>
+          <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
+          </CardShell>
+          {/* SoonestLotsCard + ExpirySummaryCard */}
+          <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["text", "text", "text", "text"]} />
+          </CardShell>
+          <CardShell className="lg:col-span-4">
+            <LinesSkeleton lines={5} className="h-8 w-full" />
+          </CardShell>
+        </div>
+      </section>
     </Page>
   )
 }
@@ -273,11 +277,11 @@ export function BakerstaffDashboardLoading() {
         </CardShell>
       </div>
       {/* RecipePerformanceCard */}
-      <CardShell>
+      <CardShell reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
         <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
       </CardShell>
       {/* RatingSummaryCard + ContentGapCard */}
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <CardShell>
           <LinesSkeleton lines={5} className="h-8 w-full" />
         </CardShell>

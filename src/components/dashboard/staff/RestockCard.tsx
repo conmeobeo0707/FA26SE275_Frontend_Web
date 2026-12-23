@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { Button } from "@/components/ui/button"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -9,11 +10,9 @@ import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatNumber } from "@/lib/format"
 import { roleDashboardService } from "@/services/roleDashboardService"
 
-const LIMIT = 10
-
 /** Products to restock, soonest to run out first. Daily sales are averaged over the last 30 days by the BE. */
 export function RestockCard({ className }: { className?: string }) {
-  const query = useDashboardQuery(["restock-list"], () => roleDashboardService.restockList(LIMIT))
+  const query = useDashboardQuery(["restock-list"], () => roleDashboardService.restockList(DASHBOARD_LIST_ROWS))
 
   return (
     <DashboardCard
@@ -25,6 +24,7 @@ export function RestockCard({ className }: { className?: string }) {
           <Link to={ROUTES.STAFF.purchaseReceipts}>Phiếu nhập</Link>
         </Button>
       }
+      reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}
       query={query}
       skeleton={<TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />}
       isEmpty={(data) => data.items.length === 0}
