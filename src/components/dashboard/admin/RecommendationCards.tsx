@@ -107,7 +107,7 @@ export function RecommendationCard({ range, className }: { range: { from: string
                 { key: "recommendedViews", name: "Từ gợi ý", color: "var(--color-series-1)" },
                 { key: "otherViews", name: "Nguồn khác", color: "var(--color-series-3)" },
               ]}
-              stacked
+              // Not stacked: each line shows its own count, the same number as the tooltip.
               height={HEIGHT}
             />
           </div>

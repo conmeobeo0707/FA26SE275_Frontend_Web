@@ -147,7 +147,7 @@ export function AiUsageCard({ range, className }: { range: { from: string; to: s
             { key: "ingredientImage", name: FEATURE_LABEL.INGREDIENT_IMAGE, color: "var(--color-series-3)" },
             { key: "recipeVideo", name: FEATURE_LABEL.RECIPE_VIDEO, color: "var(--color-series-1)" },
           ]}
-          stacked
+          // Not stacked: each line shows its own count, the same number as the tooltip.
           height={HEIGHT}
         />
       )}
