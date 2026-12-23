@@ -84,18 +84,6 @@ export function RequestQuoteDetailSheet({ detail, onReject, onCreateOrder }: Req
                       </Button>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-muted-foreground">Mã khách hàng: {quote.customerId}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 shrink-0"
-                      aria-label="Sao chép mã khách hàng"
-                      onClick={() => copyToClipboard(quote.customerId, "mã khách hàng")}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
                 </div>
               </Section>
 
