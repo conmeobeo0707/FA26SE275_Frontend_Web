@@ -1,4 +1,3 @@
-import { Package } from "lucide-react"
 
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { Badge } from "@/components/ui/badge"
@@ -7,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatNumber, formatVND } from "@/lib/format"
 import { roleDashboardService } from "@/services/roleDashboardService"
+import { ProductThumbnail } from "@/components/common/ProductThumbnail"
 
 const LIMIT = 10
 
@@ -47,13 +47,7 @@ export function TopProductsCard({ range, className }: TopProductsCardProps) {
                 <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    {item.imageUrl ? (
-                      <img loading="lazy" src={item.imageUrl} alt="" className="size-8 shrink-0 rounded object-cover" />
-                    ) : (
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
-                        <Package className="size-4" aria-hidden="true" />
-                      </span>
-                    )}
+                    <ProductThumbnail src={item.imageUrl} alt="" className="size-8 rounded" />
                     <span className="max-w-56 truncate font-medium" title={item.name}>
                       {item.name}
                     </span>

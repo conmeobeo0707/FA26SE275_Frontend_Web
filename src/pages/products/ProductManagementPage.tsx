@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom"
-import { LayoutGrid, List, Package, Search } from "lucide-react"
+import { LayoutGrid, List, Package } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
@@ -15,17 +15,20 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/common/PageHeader"
+import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { ErrorState } from "@/components/common/ErrorState";
+import { SearchInput } from "@/components/common/SearchInput";
+import { ProductThumbnail } from "@/components/common/ProductThumbnail";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -200,10 +203,7 @@ export default function ProductManagementPage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <SearchInput className="flex-1" aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
           <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-48">
             <SelectValue placeholder="Tất cả danh mục" />
@@ -237,20 +237,17 @@ export default function ProductManagementPage() {
           ))}
         </div>
       ) : loadError ? (
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <p className="text-sm text-destructive">{getApiErrorMessage(loadError, "Không tải được danh sách sản phẩm. Vui lòng thử lại.")}</p>
-          <Button variant="outline" size="sm" onClick={() => { void productQuery.refetch(); void categoryQuery.refetch() }}>Thử lại</Button>
-        </div>
+        <ErrorState
+          message={getApiErrorMessage(loadError, "Không tải được danh sách sản phẩm. Vui lòng thử lại.")}
+          onRetry={() => { void productQuery.refetch(); void categoryQuery.refetch() }}
+        />
       ) : products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <Package className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm</p>
-        </div>
+        <EmptyState icon={Package} title="Không tìm thấy sản phẩm" />
       ) : view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (
             <Card key={product.id} className="overflow-hidden py-0">
-              <img loading="lazy" src={product.image} alt={product.name} className="aspect-square w-full rounded-none object-cover" />
+              <ProductThumbnail src={product.image} alt={product.name} className="aspect-square w-full" />
               <CardContent className="flex flex-col gap-2 p-4">
                 <p className="truncate font-semibold">{product.name}</p>
                 <p className="text-xs text-muted-foreground">{product.sku}</p>
@@ -308,7 +305,7 @@ export default function ProductManagementPage() {
                 {products.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
-                      <img loading="lazy" src={product.image} alt={product.name} className="size-8 rounded object-cover" />
+                      <ProductThumbnail src={product.image} alt={product.name} className="size-8 rounded" />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{product.sku}</TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>

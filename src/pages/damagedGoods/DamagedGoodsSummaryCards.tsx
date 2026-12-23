@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CalendarDays, CalendarRange } from "lucide-react";
+
+import { Banner } from "@/components/common/Banner";
+import { StatCard } from "@/components/common/StatCard";
 import { formatVND } from "@/lib/format";
 import { stockOutService } from "@/services/stockOutService";
 import type { ApiStockOutNote } from "@/types";
@@ -63,19 +65,18 @@ export function DamagedGoodsSummaryCards({ refreshKey = 0 }: { refreshKey?: numb
 
   return (
     <>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <section className="grid gap-4 sm:grid-cols-2" aria-label="Báo cáo tổn thất">
-        {([ ["week", "Tổn thất tuần này"], ["month", "Tổn thất tháng này"] ] as const).map(([period, title]) => {
-          const summary = summaries[period];
-          return <Card key={period}><CardContent className="grid gap-2 p-4">
-            <h2 className="font-medium">{title}</h2>
-            {isLoading ? <><Skeleton className="h-4 w-48" /><Skeleton className="h-7 w-32" /></> : <>
-              <p className="text-sm text-muted-foreground">{summary.noteCount} phiếu xuất hủy đã hoàn tất</p>
-              <p className="text-xl font-semibold">{formatVND(summary.totalCost)}</p>
-              <p className="text-xs text-muted-foreground">Tổng giá vốn hàng hủy, tính theo ngày hoàn tất phiếu.</p>
-            </>}
-          </CardContent></Card>;
-        })}
+      {error && <Banner tone="danger">{error}</Banner>}
+      <section className="grid gap-4 sm:grid-cols-2" aria-label="Báo cáo tổn thất (giá vốn hàng hủy, tính theo ngày hoàn tất phiếu)">
+        {([ ["week", "Tổn thất tuần này", CalendarDays], ["month", "Tổn thất tháng này", CalendarRange] ] as const).map(([period, title, icon]) => (
+          <StatCard
+            key={period}
+            label={title}
+            icon={icon}
+            value={formatVND(summaries[period].totalCost)}
+            description={`Giá vốn của ${summaries[period].noteCount} phiếu xuất hủy đã hoàn tất`}
+            isLoading={isLoading}
+          />
+        ))}
       </section>
     </>
   );

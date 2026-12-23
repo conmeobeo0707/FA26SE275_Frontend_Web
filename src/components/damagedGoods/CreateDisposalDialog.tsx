@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { DisposalFormState } from "@/hooks/useDisposalForm";
 import { DISPOSAL_REASONS } from "@/lib/disposal";
 import type { ApiProduct } from "@/types";
+import { Banner } from "@/components/common/Banner";
 
 interface CreateDisposalDialogProps {
   form: DisposalFormState;
@@ -52,9 +53,7 @@ export function CreateDisposalDialog({ form, selectableProducts, productById }: 
         </div>
         <DisposalItemsEditor form={form} selectableProducts={selectableProducts} productById={productById} />
         {error && (
-          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
+          <Banner tone="danger">{error}</Banner>
         )}
         <DialogFooter>
           <Button variant="outline" disabled={isSaving} onClick={() => form.close()}>

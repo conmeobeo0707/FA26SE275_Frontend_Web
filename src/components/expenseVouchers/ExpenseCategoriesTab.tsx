@@ -1,6 +1,8 @@
 import { useState } from "react"
+import { Tags } from "lucide-react"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { ExpenseCategoryDialog } from "@/components/expenseVouchers/ExpenseCategoryDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -72,9 +74,7 @@ export function ExpenseCategoriesTab({ categories, error, isManager, onError, re
       <Card>
         <CardContent className="p-0">
           {categories.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Chưa có danh mục chi nào</p>
-            </div>
+            <EmptyState icon={Tags} title="Chưa có danh mục chi nào" />
           ) : (
             <Table>
               <TableHeader>

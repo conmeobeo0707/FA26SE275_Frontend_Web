@@ -13,7 +13,6 @@ import {
   Loader2,
   Play,
   Users,
-  XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,9 +23,11 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, StatCardSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { IconCircle } from "@/components/common/IconCircle";
+import { EmptyState } from "@/components/common/EmptyState";
+import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
+import { Banner } from "@/components/common/Banner";
 import { ROUTES } from "@/config/routes";
 import { logUnmappedApiError } from "@/lib/apiError";
 import { TREND_TONE_CLASS } from "@/lib/statusStyles";
@@ -222,13 +223,13 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
         />
         <StatCard
           label="Mẫu huấn luyện"
-          value={result.trainingSamples.toLocaleString("vi-VN")}
+          value={formatNumber(result.trainingSamples)}
           icon={Database}
           description="Gồm cả mẫu thích và không thích"
         />
         <StatCard
           label="Mẫu thích"
-          value={result.positiveSamples.toLocaleString("vi-VN")}
+          value={formatNumber(result.positiveSamples)}
           icon={Heart}
           description={
             result.trainingSamples > 0
@@ -238,7 +239,7 @@ function TrainingResult({ result, previousWeights }: { result: TrainingResponse;
         />
         <StatCard
           label="Customer kiểm tra"
-          value={result.testCustomers.toLocaleString("vi-VN")}
+          value={formatNumber(result.testCustomers)}
           icon={Users}
           description={`Loss cuối: ${result.finalLoss.toFixed(4)}`}
         />
@@ -407,10 +408,7 @@ export default function RecommendationModelTrainingPage() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>{error}</p>
-              </div>
+              <Banner tone="danger">{error}</Banner>
             )}
 
             <Button onClick={handleTrain} disabled={isTraining || !isKValid} className="self-start">
@@ -429,12 +427,12 @@ export default function RecommendationModelTrainingPage() {
 
       {!isTraining && !result && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <IconCircle icon={BrainCircuit} size="lg" />
-            <p className="font-medium">Chưa có kết quả huấn luyện</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Bấm "Huấn luyện" để học trọng số mới. Kết quả sẽ so sánh model mới với baseline và trọng số mặc định.
-            </p>
+          <CardContent>
+            <EmptyState
+              icon={BrainCircuit}
+              title="Chưa có kết quả huấn luyện"
+              description='Bấm "Huấn luyện" để học trọng số mới. Kết quả sẽ so sánh model mới với baseline và trọng số mặc định.'
+            />
           </CardContent>
         </Card>
       )}

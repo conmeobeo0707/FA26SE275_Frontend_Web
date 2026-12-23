@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
-import { CakeSlice, Clapperboard, Loader2, Sparkles, Trash2, Video } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Clapperboard, Loader2, Sparkles, Trash2, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { PageHeader } from "@/components/common/PageHeader";
+import { RecipeCoverImage } from "@/components/common/RecipeCoverImage";
 import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiErrorCode, getRecipeErrorMessage } from "@/lib/apiError";
@@ -370,13 +362,7 @@ export default function AIVideoGenerationPage() {
                   <TableRow key={recipe.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {cover ? (
-                          <img src={cover} alt="" className="size-12 shrink-0 rounded-md object-cover" />
-                        ) : (
-                          <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                            <CakeSlice className="size-5" />
-                          </div>
-                        )}
+                        <RecipeCoverImage src={cover} alt="" label="" className="size-12 shrink-0 rounded-md [&_svg]:size-5" />
                         <div className="flex min-w-0 max-w-64 flex-col">
                           <span className="truncate font-medium">{recipe.title}</span>
                           {recipe.description && (
@@ -462,37 +448,35 @@ export default function AIVideoGenerationPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingConfirm?.kind === "delete"
-                ? `Xoá video của "${confirmRecipe?.title}"?`
-                : confirmIsRegenerate
-                  ? `Tạo lại video cho "${confirmRecipe?.title}"?`
-                  : `Tạo video AI cho "${confirmRecipe?.title}"?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingConfirm?.kind === "delete"
-                ? "Video sẽ bị gỡ khỏi công thức và không thể khôi phục."
-                : confirmIsRegenerate
-                  ? "Video hiện tại sẽ được thay bằng video mới khi tạo xong."
-                  : `Hệ thống sẽ dựng video từ ${confirmRecipe?.stepCount ?? 0} bước của công thức.`}{" "}
-              {pendingConfirm?.kind === "delete"
-                ? confirmIsPublished && "Công thức đã đăng — khách hàng sẽ không còn thấy video này."
-                : confirmIsPublished
-                  ? "Công thức đã đăng — khách hàng sẽ thấy video mới ngay khi tạo xong."
-                  : "Quá trình có thể mất tới khoảng 45 phút, bạn có thể rời trang và quay lại sau."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Huỷ</AlertDialogCancel>
-            <AlertDialogAction variant={pendingConfirm?.kind === "delete" ? "destructive" : "default"} onClick={handleConfirm}>
-              {pendingConfirm?.kind === "delete" ? "Xoá video" : confirmIsRegenerate ? "Tạo lại" : "Tạo video"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={confirmOpen}
+        title={
+          pendingConfirm?.kind === "delete"
+            ? `Xoá video của "${confirmRecipe?.title}"?`
+            : confirmIsRegenerate
+              ? `Tạo lại video cho "${confirmRecipe?.title}"?`
+              : `Tạo video AI cho "${confirmRecipe?.title}"?`
+        }
+        description={
+          <>
+            {pendingConfirm?.kind === "delete"
+              ? "Video sẽ bị gỡ khỏi công thức và không thể khôi phục."
+              : confirmIsRegenerate
+                ? "Video hiện tại sẽ được thay bằng video mới khi tạo xong."
+                : `Hệ thống sẽ dựng video từ ${confirmRecipe?.stepCount ?? 0} bước của công thức.`}{" "}
+            {pendingConfirm?.kind === "delete"
+              ? confirmIsPublished && "Công thức đã đăng — khách hàng sẽ không còn thấy video này."
+              : confirmIsPublished
+                ? "Công thức đã đăng — khách hàng sẽ thấy video mới ngay khi tạo xong."
+                : "Quá trình có thể mất tới khoảng 45 phút, bạn có thể rời trang và quay lại sau."}
+          </>
+        }
+        confirmLabel={pendingConfirm?.kind === "delete" ? "Xoá video" : confirmIsRegenerate ? "Tạo lại" : "Tạo video"}
+        cancelLabel="Huỷ"
+        destructive={pendingConfirm?.kind === "delete"}
+        onOpenChange={setConfirmOpen}
+        onConfirm={handleConfirm}
+      />
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { DataPagination } from "@/components/common/DataPagination";
-import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RecipeCard } from "@/components/common/RecipeCard";
+import { SearchInput } from "@/components/common/SearchInput";
 import { RecommendedRecipes } from "@/components/recipes/RecommendedRecipes";
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
 import { recipeApiService } from "@/services/recipeApiService";
@@ -65,19 +66,16 @@ export default function Recipes() {
 
       {user?.role === UserRole.Customer && <RecommendedRecipes />}
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          aria-label="Tìm công thức"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(0);
-          }}
-          placeholder="Tìm theo tên hoặc danh mục…"
-          className="pl-9"
-        />
-      </div>
+      <SearchInput
+        className="max-w-md"
+        aria-label="Tìm công thức"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên hoặc danh mục…"
+      />
 
       {error && <p className="py-4 text-center text-sm text-destructive">{error}</p>}
 
@@ -98,7 +96,7 @@ export default function Recipes() {
           </div>
         </section>
       ) : !error ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Không có công thức nào khớp với tìm kiếm của bạn.</p>
+        <EmptyState icon={Search} title="Không có công thức nào khớp với tìm kiếm của bạn." />
       ) : null}
 
       {!error && !isLoading && (

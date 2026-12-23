@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { DateTimePicker } from "@/components/common/DateTimePicker";
+import { Banner } from "@/components/common/Banner";
 import { PurchaseReceiptItemsEditor } from "@/components/purchaseReceipts/PurchaseReceiptItemsEditor";
 import { SupplierPicker } from "@/components/suppliers/SupplierPicker";
 import { Button } from "@/components/ui/button";
@@ -96,12 +97,7 @@ function ReceiptFormContent({ editing, products, productById, onClose, onSaved }
       </DialogHeader>
       <div className="grid gap-4">
         {formError && (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-          >
-            {formError}
-          </p>
+          <Banner tone="danger">{formError}</Banner>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-2">

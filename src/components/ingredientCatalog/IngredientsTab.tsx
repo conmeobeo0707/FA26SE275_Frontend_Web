@@ -94,8 +94,8 @@ function AllergenBadges({ ingredient, highlightId }: AllergenBadgesProps) {
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              size="sm"
-              className="h-6 rounded-full px-2 text-xs"
+              size="xs"
+              className="rounded-full"
               aria-label={`Xem tất cả ${ordered.length} chất gây dị ứng của ${ingredient.name}`}
             >
               +{hiddenCount}

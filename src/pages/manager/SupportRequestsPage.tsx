@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { LifeBuoy } from "lucide-react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { ErrorState } from "@/components/common/ErrorState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -320,7 +323,7 @@ export default function SupportRequestsPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && rows.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
+            <EmptyState icon={LifeBuoy} title={EMPTY_MESSAGE[statusTab]} />
           ) : (
             <Table>
               <TableHeader>
@@ -409,14 +412,7 @@ export default function SupportRequestsPage() {
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
             {!selected &&
               (detailError ? (
-                <div className="flex flex-col items-start gap-3">
-                  <p role="alert" className="text-sm text-destructive">
-                    {detailError}
-                  </p>
-                  <Button variant="outline" size="sm" onClick={() => openId && void loadDetail(openId)}>
-                    Thử lại
-                  </Button>
-                </div>
+                <ErrorState compact message={detailError} onRetry={() => openId && void loadDetail(openId)} />
               ) : (
                 openId && <LinesSkeleton lines={6} />
               ))}

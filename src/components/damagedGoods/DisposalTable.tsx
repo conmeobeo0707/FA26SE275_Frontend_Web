@@ -1,4 +1,6 @@
 import { Badge } from "@/components/ui/badge";
+import { TableEmptyRow } from "@/components/common/EmptyState";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
@@ -37,11 +39,7 @@ export function DisposalTable({ notes, isLoading, onView }: DisposalTableProps) 
                 </TableCell>
               </TableRow>
             ) : notes.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center">
-                  Chưa có phiếu xuất hủy
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={5} icon={Trash2} title="Chưa có phiếu xuất hủy" />
             ) : (
               notes.map((stockOutNote) => (
                 <TableRow key={stockOutNote.noteId}>

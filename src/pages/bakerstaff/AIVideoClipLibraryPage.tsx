@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Film, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ClipActionGroups } from "@/components/aiVideoClips/ClipActionGroups";
 import { RegenerateClipDialog, type RegenerateAbort } from "@/components/aiVideoClips/RegenerateClipDialog";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export default function AIVideoClipLibraryPage() {
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Đang tải" />
         </div>
       ) : groups.length === 0 ? (
-        !error && <p className="py-16 text-center text-sm text-muted-foreground">{EMPTY_TEXT[tab]}</p>
+        !error && <EmptyState icon={Film} title={EMPTY_TEXT[tab]} />
       ) : (
         <ClipActionGroups groups={groups} regenerateDisabled={disabled} onRegenerate={openRegenerate} />
       )}

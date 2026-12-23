@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Loader2, RotateCw } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,8 @@ import { allergenService } from "@/services/allergenService"
 import { ingredientService } from "@/services/ingredientService"
 import { VegetarianStatus } from "@/types"
 import type { Allergen, Ingredient } from "@/types"
+import { ErrorState } from "@/components/common/ErrorState"
+import { Banner } from "@/components/common/Banner"
 
 // BE `IngredientRequest.allergenIds` @Size(max = 20).
 const MAX_ALLERGENS = 20
@@ -130,12 +132,7 @@ export function IngredientTagsDialog({ ingredient, onClose, onSaved }: Ingredien
     if (isLoading) return <LinesSkeleton lines={4} />
     if (loadError) {
       return (
-        <div className="flex flex-col items-center gap-3 py-6 text-center">
-          <p className="text-sm text-destructive">{loadError}</p>
-          <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
-            <RotateCw className="size-4" /> Thử lại
-          </Button>
-        </div>
+        <ErrorState compact message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
       )
     }
     if (options.length === 0) {
@@ -191,9 +188,7 @@ export function IngredientTagsDialog({ ingredient, onClose, onSaved }: Ingredien
         </DialogHeader>
 
         {saveError && (
-          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {saveError}
-          </p>
+          <Banner tone="danger">{saveError}</Banner>
         )}
 
         <div className="flex flex-col gap-2">

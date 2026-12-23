@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AlertTriangle, BadgeCheck, Search, UserX } from "lucide-react"
+import { BadgeCheck, UserX } from "lucide-react"
 import { adminCustomerService } from "@/services/adminCustomerService"
 import { CustomerLoyaltyPanel } from "@/components/customers/CustomerLoyaltyPanel"
 import { AccountStatus, SkillLevel, type AdminCustomerResponse } from "@/types"
@@ -9,12 +9,16 @@ import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
+import { DatePicker } from "@/components/common/DatePicker"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -200,19 +204,16 @@ export default function UserManagementPage() {
       <PageHeader title="Quản lý khách hàng" />
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Tìm khách hàng"
-            placeholder="Tìm theo tên hoặc email..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          aria-label="Tìm khách hàng"
+          placeholder="Tìm theo tên hoặc email..."
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setPage(1)
+          }}
+        />
         <Select
           value={statusFilter}
           onValueChange={(value) => {
@@ -235,15 +236,9 @@ export default function UserManagementPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && isError ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <AlertTriangle className="size-8 text-destructive" />
-              <p className="text-sm text-muted-foreground">Không thể tải dữ liệu tài khoản.</p>
-            </div>
+            <ErrorState message="Không thể tải dữ liệu tài khoản." onRetry={() => void loadCustomers()} />
           ) : !isLoading && customers.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <UserX className="size-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào phù hợp</p>
-            </div>
+            <EmptyState icon={UserX} title="Không tìm thấy tài khoản nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>
@@ -373,11 +368,11 @@ export default function UserManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="customer-dob">Ngày sinh</Label>
-                <Input
+                <DatePicker
                   id="customer-dob"
-                  type="date"
                   value={form.dateOfBirth}
-                  onChange={(e) => setForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
+                  onChange={(dateOfBirth) => setForm((f) => ({ ...f, dateOfBirth }))}
+                  maxDate={new Date()}
                 />
               </div>
               <div className="grid gap-2">

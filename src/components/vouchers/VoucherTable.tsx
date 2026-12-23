@@ -1,4 +1,6 @@
 import { History, TicketPercent } from "lucide-react";
+import { TableEmptyRow } from "@/components/common/EmptyState";
+import { TableErrorRow } from "@/components/common/ErrorState";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatDateTime, formatNumber, formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { formatDiscount, VOUCHER_STATUS_LABEL, VOUCHER_STATUS_TONE } from "@/lib/voucher";
 import type { ApiVoucher } from "@/types";
@@ -47,27 +49,9 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onViewUsages
                   </TableCell>
                 </TableRow>
               ) : error ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <p role="alert" className="text-sm text-destructive">
-                        {getApiErrorMessage(error, "Không tải được danh sách voucher.")}
-                      </p>
-                      <Button variant="outline" size="sm" onClick={onRetry}>
-                        Thử lại
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TableErrorRow colSpan={7} message={getApiErrorMessage(error, "Không tải được danh sách voucher.")} onRetry={onRetry} />
               ) : vouchers.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
-                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                      <TicketPercent aria-hidden="true" className="size-8" />
-                      <p>Chưa có voucher phù hợp.</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={7} icon={TicketPercent} title="Chưa có voucher phù hợp." />
               ) : (
                 vouchers.map((voucher) => (
                   <TableRow key={voucher.id}>
@@ -91,10 +75,10 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onViewUsages
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
-                      {voucher.usedQuantity.toLocaleString("vi-VN")} /{" "}
-                      {voucher.totalQuantity.toLocaleString("vi-VN")}
+                      {formatNumber(voucher.usedQuantity)} /{" "}
+                      {formatNumber(voucher.totalQuantity)}
                       <p className="text-xs text-muted-foreground">
-                        Còn {voucher.remainingQuantity.toLocaleString("vi-VN")}
+                        Còn {formatNumber(voucher.remainingQuantity)}
                       </p>
                     </TableCell>
                     <TableCell className="min-w-44 whitespace-nowrap text-sm">

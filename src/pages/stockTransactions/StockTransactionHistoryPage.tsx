@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataPagination } from "@/components/common/DataPagination";
@@ -178,7 +180,7 @@ export default function StockTransactionHistoryPage() {
         </TableRow></TableHeader>
         <TableBody>
           {isLoading ? <TableRow className="hover:bg-transparent"><TableCell colSpan={8} className="p-0"><TableRowsSkeleton columns={["text", "text", "text", "badge", "text", "text", "text", "text"]} /></TableCell></TableRow>
-            : transactions.length === 0 ? <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Không tìm thấy giao dịch phù hợp.</TableCell></TableRow>
+            : transactions.length === 0 ? <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Không tìm thấy giao dịch phù hợp." />
               : transactions.map((transaction) => <TableRow key={transaction.id}>
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
                 <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? "Không rõ sản phẩm"}</TableCell>

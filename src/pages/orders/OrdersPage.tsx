@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Search } from "lucide-react"
+import { ShoppingBag } from "lucide-react"
 
 import { Banner } from "@/components/common/Banner"
+import { EmptyState } from "@/components/common/EmptyState"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { DatePicker } from "@/components/common/DatePicker"
@@ -9,8 +10,8 @@ import { PageHeader } from "@/components/common/PageHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { SearchInput } from "@/components/common/SearchInput"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -334,16 +335,13 @@ export default function OrdersPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1 min-w-48">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Tìm đơn hàng"
-              placeholder="Tìm theo mã đơn hoặc tên người nhận..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="min-w-48 flex-1"
+            aria-label="Tìm đơn hàng"
+            placeholder="Tìm theo mã đơn hoặc tên người nhận..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Select
             value={paymentFilter}
             onValueChange={(value) => {
@@ -381,9 +379,7 @@ export default function OrdersPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && sortedOrders.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Không tìm thấy đơn hàng nào phù hợp</p>
-            </div>
+            <EmptyState icon={ShoppingBag} title="Không tìm thấy đơn hàng nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>

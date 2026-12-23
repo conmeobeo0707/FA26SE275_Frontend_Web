@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MonthPicker } from "@/components/common/MonthPicker";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ErrorState } from "@/components/common/ErrorState";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatNumber, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -169,10 +170,7 @@ export default function FinancialReportPage() {
         </form>
 
         {error && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-            <p>{getApiErrorMessage(error, "Không tải được báo cáo tài chính.")}</p>
-            <Button variant="outline" size="sm" onClick={() => void refetch()}>Thử lại</Button>
-          </div>
+          <ErrorState inline message={getApiErrorMessage(error, "Không tải được báo cáo tài chính.")} onRetry={() => void refetch()} />
         )}
 
         {isLoading ? (

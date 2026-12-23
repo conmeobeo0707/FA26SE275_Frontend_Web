@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
-import { Pencil, Plus, RefreshCw, Search, ShieldAlert, X } from "lucide-react"
+import { Pencil, Plus, Search, ShieldAlert } from "lucide-react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { IconCircle } from "@/components/common/IconCircle"
+import { TableEmptyRow } from "@/components/common/EmptyState"
 import { PageHeader } from "@/components/common/PageHeader"
+import { TableErrorRow } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
+import { Banner } from "@/components/common/Banner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -184,57 +188,39 @@ export default function AllergenManagementPage() {
 
     if (loadError) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <p role="alert" className="text-sm text-destructive">
-                {loadError}
-              </p>
-              <Button variant="outline" size="sm" onClick={() => void loadAllergens()}>
-                <RefreshCw className="h-4 w-4" />
-                Thử lại
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableErrorRow colSpan={4} message={loadError} onRetry={() => void loadAllergens()} />
       )
     }
 
     if (allergens.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={ShieldAlert} size="lg" />
-              <div>
-                <p className="font-medium">Chưa có chất gây dị ứng nào</p>
-                <p className="text-sm text-muted-foreground">
-                  Thêm danh mục để khách hàng khai báo dị ứng và nhân viên làm bánh gắn cho nguyên liệu.
-                </p>
-              </div>
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
-                Thêm chất gây dị ứng
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={ShieldAlert}
+          title="Chưa có chất gây dị ứng nào"
+          description="Thêm danh mục để khách hàng khai báo dị ứng và nhân viên làm bánh gắn cho nguyên liệu."
+          action={
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Thêm chất gây dị ứng
+            </Button>
+          }
+        />
       )
     }
 
     if (visibleAllergens.length === 0) {
       return (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4}>
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <IconCircle icon={Search} size="lg" />
-              <p className="text-sm text-muted-foreground">Không có chất gây dị ứng nào khớp bộ lọc.</p>
-              <Button variant="outline" size="sm" onClick={clearFilters}>
-                Xóa bộ lọc
-              </Button>
-            </div>
-          </TableCell>
-        </TableRow>
+        <TableEmptyRow
+          colSpan={4}
+          icon={Search}
+          title="Không có chất gây dị ứng nào khớp bộ lọc."
+          action={
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Xóa bộ lọc
+            </Button>
+          }
+        />
       )
     }
 
@@ -293,26 +279,14 @@ export default function AllergenManagementPage() {
 
       <Card className="gap-0 py-0">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo tên hoặc mô tả…"
-              className="pl-9 pr-9"
-              aria-label="Tìm chất gây dị ứng"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                aria-label="Xóa tìm kiếm"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            className="w-full sm:max-w-xs"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            placeholder="Tìm theo tên hoặc mô tả…"
+            aria-label="Tìm chất gây dị ứng"
+          />
           <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
             <TabsList>
               <TabsTrigger value="all">Tất cả</TabsTrigger>
@@ -359,9 +333,7 @@ export default function AllergenManagementPage() {
             }}
           >
             {formError && (
-              <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {formError}
-              </p>
+              <Banner tone="danger">{formError}</Banner>
             )}
             <div className="grid gap-2">
               <Label htmlFor="allergen-name">

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, Loader2, X } from "lucide-react"
+import { ArrowLeft, Loader2 } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 
+import { Banner } from "@/components/common/Banner"
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { IngredientRowsEditor } from "@/components/recipeEditor/IngredientRowsEditor"
 import { RecipeClassificationCard } from "@/components/recipeEditor/RecipeClassificationCard"
 import { RecipeEditorSkeleton } from "@/components/recipeEditor/RecipeEditorSkeleton"
@@ -43,6 +45,7 @@ export default function RecipeEditorPage() {
   const [units, setUnits] = useState<MeasurementUnit[]>([])
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
   /** show the inline "title required" error once the field was left blank or a save was attempted */
   const [titleTouched, setTitleTouched] = useState(false)
 
@@ -108,8 +111,8 @@ export default function RecipeEditorPage() {
   }
 
   function handleBack() {
-    if (isDirty && !window.confirm("Bạn có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?")) return
-    navigate(ROUTES.BAKERSTAFF.recipes)
+    if (isDirty) setIsLeaveConfirmOpen(true)
+    else navigate(ROUTES.BAKERSTAFF.recipes)
   }
 
   const titleInvalid = titleTouched && !form.title.trim()
@@ -153,12 +156,9 @@ export default function RecipeEditorPage() {
       </div>
 
       {saveError && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <span>{saveError}</span>
-          <button type="button" onClick={() => setSaveError(null)} aria-label="Đóng">
-            <X className="size-4" />
-          </button>
-        </div>
+        <Banner tone="danger" onDismiss={() => setSaveError(null)}>
+          {saveError}
+        </Banner>
       )}
 
       {loadError ? (
@@ -293,6 +293,20 @@ export default function RecipeEditorPage() {
           </aside>
         </div>
       )}
+
+      <ConfirmationDialog
+        open={isLeaveConfirmOpen}
+        title="Rời trang?"
+        description="Bạn có thay đổi chưa lưu. Rời trang sẽ bỏ các thay đổi này."
+        confirmLabel="Rời trang"
+        cancelLabel="Ở lại"
+        destructive
+        onOpenChange={setIsLeaveConfirmOpen}
+        onConfirm={() => {
+          setIsLeaveConfirmOpen(false)
+          navigate(ROUTES.BAKERSTAFF.recipes)
+        }}
+      />
     </div>
   )
 }
