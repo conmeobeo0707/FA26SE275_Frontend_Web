@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -17,15 +18,26 @@ import { cn } from "@/lib/utils"
  * layout changes, update its skeleton here too.
  */
 
-/** Mimics a <DashboardCard>: title + description bars in the header, then the given body. */
-function CardShell({ className, children }: { className?: string; children: ReactNode }) {
+/**
+ * Mimics a <DashboardCard>: title + description bars in the header, then the given body.
+ * `reserveClassName` matches the card's own, for ranked lists that keep room for all their rows.
+ */
+function CardShell({
+  className,
+  reserveClassName,
+  children,
+}: {
+  className?: string
+  reserveClassName?: string
+  children: ReactNode
+}) {
   return (
     <Card className={cn("min-w-0", className)}>
       <CardHeader>
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-3.5 w-64 max-w-full" />
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className={reserveClassName}>{children}</CardContent>
     </Card>
   )
 }
@@ -130,59 +142,73 @@ export function AdminDashboardLoading() {
   )
 }
 
+/** Mimics a <DonutChart> with three legend lines, inline so this fallback chunk does not pull in Recharts. */
+function DonutSkeleton() {
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <Skeleton className="size-40 rounded-full" />
+      <div className="flex w-full flex-col gap-2 border-t pt-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-5 w-full" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Mirrors ManagerDashboard. */
 export function ManagerDashboardLoading() {
   return (
     <Page label="Đang tải bảng điều khiển">
-      <div className="flex justify-end">
-        <FilterSkeleton />
-      </div>
-      <StatCardsSkeleton />
-      {/* RevenueCharts */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardShell>
-          <BarChartSkeleton height={240} />
-        </CardShell>
-        <CardShell>
-          <BarChartSkeleton height={240} />
-        </CardShell>
-      </div>
-      {/* ProfitCharts */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <CardShell className="lg:col-span-3">
-          <BarChartSkeleton bars={7} height={260} />
-        </CardShell>
-        <CardShell className="lg:col-span-2">
-          <BarChartSkeleton bars={6} height={260} />
-        </CardShell>
-      </div>
-      {/* TopProductsCard + RecentOrdersCard */}
-      <div className="grid items-start gap-4 xl:grid-cols-5">
-        <CardShell className="xl:col-span-3">
-          <TableRowsSkeleton columns={["avatar", "text", "badge", "text", "text"]} />
-        </CardShell>
-        <CardShell className="xl:col-span-2">
-          <ListItemCardSkeleton items={5} />
-        </CardShell>
-      </div>
-      {/* InventoryHealthCard + OrderIssuesCard */}
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <CardShell>
-          <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
-        </CardShell>
-        <CardShell>
-          <LinesSkeleton lines={5} className="h-8 w-full" />
-        </CardShell>
-      </div>
-      {/* DiscountCards */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <CardShell>
-          <TableRowsSkeleton columns={["text", "text", "text", "text"]} />
-        </CardShell>
-        <CardShell>
-          <LinesSkeleton lines={5} className="h-8 w-full" />
-        </CardShell>
-      </div>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionTitleSkeleton />
+          <FilterSkeleton />
+        </div>
+        <StatCardsSkeleton />
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionTitleSkeleton />
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* RevenueCard + OrderOutcomeCard */}
+          <CardShell className="lg:col-span-8">
+            <BarChartSkeleton height={260} />
+          </CardShell>
+          <CardShell className="lg:col-span-4">
+            <DonutSkeleton />
+          </CardShell>
+          {/* SupportRequestsCard + TopProductsCard */}
+          <CardShell className="lg:col-span-4" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <LinesSkeleton lines={DASHBOARD_LIST_ROWS} className="h-8 w-full" />
+          </CardShell>
+          <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["avatar", "text", "badge", "text", "text"]} />
+          </CardShell>
+          {/* VoucherCard */}
+          <CardShell className="lg:col-span-12" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["text", "text", "text", "text"]} />
+          </CardShell>
+        </div>
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionTitleSkeleton />
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* NetProfitCard + ProfitWaterfallCard */}
+          <CardShell className="lg:col-span-4">
+            <BarChartSkeleton bars={6} height={260} />
+          </CardShell>
+          <CardShell className="lg:col-span-8">
+            <BarChartSkeleton bars={7} height={260} />
+          </CardShell>
+          {/* SlowItemsCard + InventoryValueCard */}
+          <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
+          </CardShell>
+          <CardShell className="lg:col-span-4">
+            <DonutSkeleton />
+          </CardShell>
+        </div>
+      </section>
     </Page>
   )
 }

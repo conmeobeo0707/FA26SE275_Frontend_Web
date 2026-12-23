@@ -27,13 +27,13 @@ async function fetchOldestPending(): Promise<ApiOrderSummary[]> {
   return [...before.content, ...last.content].slice(-LIMIT).reverse()
 }
 
-export function OldestOrdersCard() {
+export function OldestOrdersCard({ className }: { className?: string }) {
   const query = useDashboardQuery(["oldest-pending-orders"], fetchOldestPending)
 
   return (
     <DashboardCard
+      className={className}
       title="Đơn chờ xác nhận lâu nhất"
-      description="Đơn đặt sớm nhất ở trên cùng"
       action={
         <Button asChild variant="link" size="sm" className="h-auto p-0">
           <Link to={PENDING_ORDERS}>Xem tất cả</Link>
@@ -42,7 +42,7 @@ export function OldestOrdersCard() {
       query={query}
       skeleton={<ListItemCardSkeleton items={LIMIT} />}
       isEmpty={(orders) => orders.length === 0}
-      emptyText="Không có đơn nào đang chờ xác nhận."
+      emptyText="Chưa có dữ liệu."
     >
       {(orders) => (
         <ul className="flex flex-col gap-3">

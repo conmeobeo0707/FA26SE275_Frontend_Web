@@ -11,13 +11,15 @@ import { roleDashboardService } from "@/services/roleDashboardService"
 
 const LIMIT = 10
 
-export function RestockCard() {
+/** Products to restock, soonest to run out first. Daily sales are averaged over the last 30 days by the BE. */
+export function RestockCard({ className }: { className?: string }) {
   const query = useDashboardQuery(["restock-list"], () => roleDashboardService.restockList(LIMIT))
 
   return (
     <DashboardCard
+      className={className}
       title="Hàng cần nhập thêm"
-      description={`Tối đa ${LIMIT} sản phẩm, sắp hết trước xếp trên`}
+      info="Bán mỗi ngày tính trung bình 30 ngày gần nhất."
       action={
         <Button asChild variant="link" size="sm" className="h-auto p-0">
           <Link to={ROUTES.STAFF.purchaseReceipts}>Phiếu nhập</Link>
@@ -26,7 +28,7 @@ export function RestockCard() {
       query={query}
       skeleton={<TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />}
       isEmpty={(data) => data.items.length === 0}
-      emptyText="Chưa có sản phẩm nào cần nhập thêm."
+      emptyText="Chưa có dữ liệu."
     >
       {(data) => (
         <Table>
@@ -48,11 +50,13 @@ export function RestockCard() {
                 <TableCell className="text-right tabular-nums">
                   {formatNumber(item.stock)} {item.unitName}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(item.minStock)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatNumber(item.minStock)} {item.unitName}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{formatNumber(item.dailySales)}</TableCell>
                 <TableCell>
                   {item.daysLeft === null ? (
-                    <span className="text-muted-foreground">30 ngày qua không bán</span>
+                    <span className="text-muted-foreground">Không bán</span>
                   ) : (
                     `${formatNumber(item.daysLeft)} ngày`
                   )}
