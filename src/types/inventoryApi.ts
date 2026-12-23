@@ -87,6 +87,8 @@ export interface ApiStockLot {
   expiryDate: string | null;
   status: ApiLotStatus;
   createdAt: string;
+  /** Only from `expiring-lots`; null when the product was deleted. */
+  productName?: string | null;
 }
 
 // --- Stock in ---

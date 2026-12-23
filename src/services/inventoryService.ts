@@ -16,9 +16,10 @@ export const inventoryService = {
     );
   },
 
-  async expiringLots(withinDays?: number): Promise<ApiStockLot[]> {
+  /** Sorted by expiryDate, then createdAt, then lotId. `limit` is 1–100; without it every lot is returned. */
+  async expiringLots(withinDays?: number, limit?: number): Promise<ApiStockLot[]> {
     const res = await api.get<ApiEnvelope<ApiStockLot[]>>("/api/warehouse/inventory/expiring-lots", {
-      params: { withinDays },
+      params: { withinDays, limit },
     });
     return res.data.data;
   },
