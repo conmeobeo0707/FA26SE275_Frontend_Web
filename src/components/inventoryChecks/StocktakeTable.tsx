@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { Badge } from "@/components/ui/badge";
 import { TableEmptyRow } from "@/components/common/EmptyState";
 import { ClipboardCheck } from "lucide-react";
@@ -5,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { STOCKTAKE_STATUS_LABEL, STOCKTAKE_STATUS_TONE } from "@/lib/stockNoteStatus";
 import type { ApiStocktakeNote } from "@/types";
@@ -49,7 +49,7 @@ export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onVi
                     {stocktakeNote.code}
                   </TableCell>
                   <TableCell>
-                    {formatDateTime(stocktakeNote.stocktakeDate)}
+                    {formatVnDateTime(stocktakeNote.stocktakeDate)}
                   </TableCell>
                   <TableCell>
                     {stocktakeNote.handleBy ? staffName(stocktakeNote.handleBy) : "—"}

@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { Badge } from "@/components/ui/badge";
 import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Trash2 } from "lucide-react";
@@ -6,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { disposalStatus } from "@/lib/disposal";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE } from "@/lib/stockNoteStatus";
 import type { ApiStockOutNote } from "@/types";
@@ -53,7 +54,7 @@ export function DisposalTable({ notes, isLoading, onView }: DisposalTableProps) 
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {formatDateTime(stockOutNote.createdAt)}
+                    {formatVnDateTime(stockOutNote.createdAt)}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

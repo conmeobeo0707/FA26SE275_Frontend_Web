@@ -1,3 +1,4 @@
+import { formatVnDate, formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useState } from "react"
 import { AlertTriangle, ClipboardList, Package, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
@@ -34,7 +35,6 @@ import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInven
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
-import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
 import { ApiProductStatus, type ApiStockLot } from "@/types"
@@ -273,7 +273,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                         <TableCell>{product?.productName ?? "Không rõ sản phẩm"}</TableCell>
                         <TableCell>{lot.lotCode}</TableCell>
                         <TableCell>{lot.currentQuantity} {product?.unit}</TableCell>
-                        <TableCell className="text-destructive">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell>
+                        <TableCell className="text-destructive">{lot.expiryDate ? formatVnDate(lot.expiryDate) : "—"}</TableCell>
                       </TableRow>
                     )
                   })}
@@ -287,7 +287,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
       {canManage && expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
       {canManage && expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
         <TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Mã lô</TableHead><TableHead>Số lượng còn</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
-        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? "Không rõ sản phẩm"}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
+        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? "Không rõ sản phẩm"}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatVnDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
       </Table></CardContent></Card>}
 
       <Card>
@@ -336,7 +336,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                     <TableCell>
                       <Badge className={STATUS_TONE_CLASS[PRODUCT_STATUS_TONE[item.productStatus]]}>{PRODUCT_STATUS_LABEL[item.productStatus]}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(item.lastUpdated)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(item.lastUpdated)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

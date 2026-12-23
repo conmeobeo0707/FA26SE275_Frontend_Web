@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useMemo } from "react";
 
 import { StocktakeCountTable } from "@/components/inventoryChecks/StocktakeCountTable";
@@ -9,7 +10,6 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLotCodes } from "@/hooks/useLotCodes";
 import type { StocktakeDetailState } from "@/hooks/useStocktakeDetail";
-import { formatDateTime } from "@/lib/format";
 import { STOCKTAKE_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { StocktakeAssignee } from "@/services/stocktakeService";
 import type { ApiProduct } from "@/types";
@@ -36,7 +36,7 @@ export function StocktakeDetailSheet({ stocktake, isManager, productsById, assig
             <SheetHeader>
               <SheetTitle>{detail.note.code}</SheetTitle>
               <SheetDescription>
-                {formatDateTime(detail.note.stocktakeDate)} ·{" "}
+                {formatVnDateTime(detail.note.stocktakeDate)} ·{" "}
                 {STOCKTAKE_STATUS_LABEL[detail.note.status]}
               </SheetDescription>
             </SheetHeader>
