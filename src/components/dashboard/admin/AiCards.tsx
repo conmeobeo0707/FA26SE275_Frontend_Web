@@ -1,9 +1,7 @@
-import { BarList } from "@/components/dashboard/BarList"
 import { DailyAreaChart } from "@/components/dashboard/DailyAreaChart"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
-import { Figure } from "@/components/dashboard/Figure"
-import { Progress } from "@/components/ui/progress"
 import { BarChartSkeleton, LinesSkeleton } from "@/components/ui/skeleton-patterns"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatRate } from "@/lib/dashboardRange"
 import { formatNumber } from "@/lib/format"
@@ -15,149 +13,170 @@ const HEIGHT = 240
 type Feature = AiReliability["features"][number]
 
 const FEATURE_LABEL: Record<Feature["feature"], string> = {
-  RECIPE_VIDEO: "Trích công thức từ video",
-  INGREDIENT_IMAGE: "Nhận diện nguyên liệu từ ảnh",
+  RECIPE_VIDEO: "Trích xuất từ video",
+  INGREDIENT_IMAGE: "Nhận diện ảnh",
 }
 
 const ERROR_LABEL: Record<AiErrorGroup, string> = {
-  CAPACITY: "Hết quota, quá tải",
-  SYSTEM: "Lỗi AI, hệ thống",
-  INPUT: "Video không phù hợp",
-  UNKNOWN: "Chưa rõ nguyên nhân",
+  CAPACITY: "Quá tải",
+  SYSTEM: "Lỗi hệ thống",
+  INPUT: "Đầu vào không hợp lệ",
+  UNKNOWN: "Khác",
 }
 
-/** The BE lists errors by code; one bar per group, with the codes under it for looking up logs. */
-function errorItems(errors: Feature["errors"]) {
-  const groups = new Map<AiErrorGroup, { count: number; codes: string[] }>()
-  for (const { group, code, count } of errors) {
-    const entry = groups.get(group) ?? { count: 0, codes: [] }
+type Segment = "SUCCESS" | AiErrorGroup
+
+/**
+ * Drawing and legend order. Blue and terracotta are left out on purpose: the usage card next to this one uses them
+ * for the two features, so the same colour must not mean "success" or "system error" here.
+ */
+const SEGMENTS: { key: Segment; label: string; color: string }[] = [
+  { key: "SUCCESS", label: "Thành công", color: "var(--chart-3)" },
+  { key: "SYSTEM", label: ERROR_LABEL.SYSTEM, color: "var(--color-series-2)" },
+  { key: "CAPACITY", label: ERROR_LABEL.CAPACITY, color: "var(--chart-5)" },
+  { key: "INPUT", label: ERROR_LABEL.INPUT, color: "var(--chart-4)" },
+  { key: "UNKNOWN", label: ERROR_LABEL.UNKNOWN, color: "var(--color-muted-foreground)" },
+]
+
+/** Success plus one entry per error group; codes are kept for the tooltip, to look up logs. */
+function segmentsOf(feature: Feature) {
+  const counts = new Map<Segment, { count: number; codes: string[] }>([
+    ["SUCCESS", { count: feature.succeeded, codes: [] }],
+  ])
+  for (const { group, code, count } of feature.errors) {
+    const entry = counts.get(group) ?? { count: 0, codes: [] }
     entry.count += count
     if (code) entry.codes.push(`${code} (${formatNumber(count)})`)
-    groups.set(group, entry)
+    counts.set(group, entry)
   }
-  return [...groups]
-    .sort(([, a], [, b]) => b.count - a.count)
-    .map(([group, { count, codes }]) => ({
-      key: group,
-      label: ERROR_LABEL[group] ?? group,
-      value: count,
-      display: formatNumber(count),
-      hint: codes.join(", ") || undefined,
-    }))
+  return SEGMENTS.flatMap((segment) => {
+    const entry = counts.get(segment.key)
+    return entry && entry.count > 0 ? [{ ...segment, ...entry }] : []
+  })
 }
 
-/** Numbers on the left, error causes on the right; stacked when the card itself is narrow. */
+/** One 100% stacked bar per feature, so both success rates sit on the same scale. */
 function FeatureReliability({ feature }: { feature: Feature }) {
+  const total = feature.succeeded + feature.failed
+  const segments = segmentsOf(feature)
+
   return (
-    <section className="flex min-w-0 flex-col gap-4 py-5 first:pt-0 last:pb-0">
-      <h3 className="text-sm font-medium">{FEATURE_LABEL[feature.feature] ?? feature.feature}</h3>
-      <div className="grid gap-x-6 gap-y-4 @md:grid-cols-2">
-        <div className="grid grid-cols-2 gap-4">
-          <Figure
-            label="Thành công"
-            value={formatRate(feature.successRate)}
-            note={`${formatNumber(feature.succeeded)}/${formatNumber(feature.succeeded + feature.failed)} lượt`}
-          />
-          <Figure
-            label="Thời gian xử lý"
-            value={feature.medianSeconds === null ? "—" : `${formatNumber(feature.medianSeconds)} giây`}
-            note={feature.medianSeconds === null ? "Chưa có số đo" : "Trung vị"}
-          />
-        </div>
-        {feature.errors.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Không có lượt lỗi.</p>
-        ) : (
-          <BarList items={errorItems(feature.errors)} />
-        )}
+    <div className="flex min-w-0 flex-col gap-2">
+      {/* Same three lines for every feature: name + success rate, bar, then volume and time. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 truncate text-sm font-medium">{FEATURE_LABEL[feature.feature] ?? feature.feature}</h3>
+        <p className="shrink-0 text-xs text-muted-foreground">
+          <span className="text-base font-semibold text-foreground tabular-nums">{formatRate(feature.successRate)}</span>{" "}
+          thành công
+        </p>
       </div>
-    </section>
+      {total === 0 ? (
+        <div className="h-4 rounded-sm bg-muted" aria-label="Chưa có lượt dùng" />
+      ) : (
+        <div className="flex h-4 gap-0.5 overflow-hidden rounded-sm" role="img" aria-label={segments.map((s) => `${s.label} ${s.count}`).join(", ")}>
+          {segments.map((segment) => (
+            <Tooltip key={segment.key}>
+              <TooltipTrigger asChild>
+                <span
+                  tabIndex={0}
+                  className="h-full min-w-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  style={{ flexGrow: segment.count, flexBasis: 0, backgroundColor: segment.color }}
+                />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="font-medium">{segment.label}</p>
+                <p>
+                  {formatNumber(segment.count)} lượt · {formatRate((segment.count / total) * 100)}
+                </p>
+                {segment.codes.length > 0 && <p className="opacity-80">{segment.codes.join(", ")}</p>}
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {formatNumber(total)} lượt
+        {feature.medianSeconds !== null && ` · xử lý ${formatNumber(feature.medianSeconds)} giây`}
+      </p>
+    </div>
   )
 }
 
-export function AiCards({ range }: { range: { from: string; to: string } }) {
+/** Legend for the groups that actually appear, in drawing order. */
+function ReliabilityLegend({ features }: { features: Feature[] }) {
+  const present = new Set(features.flatMap((feature) => segmentsOf(feature).map((s) => s.key)))
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-4 text-xs text-muted-foreground">
+      {SEGMENTS.filter((segment) => present.has(segment.key)).map((segment) => (
+        <li key={segment.key} className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-sm" style={{ backgroundColor: segment.color }} />
+          {segment.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function AiUsageCard({ range, className }: { range: { from: string; to: string }; className?: string }) {
   const usage = useDashboardQuery(["ai-usage", range], () => roleDashboardService.aiUsage(range))
-  const reliability = useDashboardQuery(["ai-reliability", range], () => roleDashboardService.aiReliability(range))
-  const conversion = useDashboardQuery(["ai-conversion", range], () => roleDashboardService.aiConversion(range))
-  const windowDays = conversion.data?.windowDays
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <DashboardCard
-        title="Lượt dùng AI"
-        description="Không gồm lượt bị chặn vì hết điểm hoặc hết hạn mức ngày"
-        query={usage}
-        skeleton={<BarChartSkeleton height={HEIGHT} />}
-        isEmpty={(data) => data.points.every((point) => point.ingredientImage === 0 && point.recipeVideo === 0)}
-        emptyText="Chưa có lượt dùng AI nào trong khoảng này."
-      >
-        {(data) => (
-          <div className="flex flex-col gap-5">
-            <div className="grid grid-cols-3 gap-4">
-              <Figure label="Nhận diện ảnh" value={formatNumber(data.totals.ingredientImage)} note="lượt" />
-              <Figure label="Trích video" value={formatNumber(data.totals.recipeVideo)} note="lượt" />
-              <Figure label="Khách dùng AI" value={formatNumber(data.totals.aiCustomers)} note="khách" />
-            </div>
-            <DailyAreaChart
-              data={data.points}
-              dateKey="date"
-              series={[
-                { key: "ingredientImage", name: "Nhận diện ảnh", color: "var(--color-series-3)" },
-                { key: "recipeVideo", name: "Trích video", color: "var(--color-series-1)" },
-              ]}
-              stacked
-              height={HEIGHT}
-            />
-          </div>
-        )}
-      </DashboardCard>
+    <DashboardCard
+      className={className}
+      title="Lượt dùng AI"
+      // Total for the range, next to the title instead of a lone figure above the chart.
+      action={
+        usage.data && (
+          <p className="text-xs text-muted-foreground">
+            <span className="text-base font-semibold text-foreground tabular-nums">
+              {formatNumber(usage.data.totals.aiCustomers)}
+            </span>{" "}
+            khách dùng AI
+          </p>
+        )
+      }
+      query={usage}
+      skeleton={<BarChartSkeleton height={HEIGHT} />}
+      isEmpty={(data) => data.points.every((point) => point.ingredientImage === 0 && point.recipeVideo === 0)}
+    >
+      {(data) => (
+        <DailyAreaChart
+          data={data.points}
+          dateKey="date"
+          series={[
+            { key: "ingredientImage", name: FEATURE_LABEL.INGREDIENT_IMAGE, color: "var(--color-series-3)" },
+            { key: "recipeVideo", name: FEATURE_LABEL.RECIPE_VIDEO, color: "var(--color-series-1)" },
+          ]}
+          stacked
+          height={HEIGHT}
+        />
+      )}
+    </DashboardCard>
+  )
+}
 
-      <DashboardCard
-        title="Độ ổn định của AI"
-        description="Số lượt lỗi theo nguyên nhân. Hệ thống chưa lưu nguyên nhân lỗi nhận diện ảnh"
-        query={reliability}
-        skeleton={<LinesSkeleton lines={6} className="h-10 w-full" />}
-        isEmpty={(data) => data.features.every((feature) => feature.succeeded + feature.failed === 0)}
-        emptyText="Chưa có lượt dùng AI nào trong khoảng này."
-      >
-        {(data) => (
-          <div className="@container flex flex-col divide-y">
+export function AiResultsCard({ range, className }: { range: { from: string; to: string }; className?: string }) {
+  const reliability = useDashboardQuery(["ai-reliability", range], () => roleDashboardService.aiReliability(range))
+
+  return (
+    <DashboardCard
+      className={className}
+      contentClassName="flex flex-1 flex-col justify-center"
+      title="Kết quả xử lý AI"
+      query={reliability}
+      skeleton={<LinesSkeleton lines={3} className="h-10 w-full" />}
+      isEmpty={(data) => data.features.every((feature) => feature.succeeded + feature.failed === 0)}
+    >
+      {(data) => (
+        <TooltipProvider>
+          <div className="flex flex-col gap-5">
             {data.features.map((feature) => (
               <FeatureReliability key={feature.feature} feature={feature} />
             ))}
+            <ReliabilityLegend features={data.features} />
           </div>
-        )}
-      </DashboardCard>
-
-      <DashboardCard
-        className="lg:col-span-2"
-        title="Mua hàng sau khi dùng AI"
-        description={
-          windowDays === undefined
-            ? "Khách có đơn đã giao, đặt sau khi dùng AI"
-            : `Khách có đơn đã giao, đặt trong ${windowDays} ngày sau khi dùng AI`
-        }
-        query={conversion}
-        skeleton={<LinesSkeleton lines={3} />}
-        // The BE only judges a use once the window after it is over, so a short range is nearly always empty.
-        isEmpty={(data) => data.aiCustomers === 0}
-        emptyText={`Chưa đủ dữ liệu: lượt dùng AI chỉ được tính sau ${windowDays} ngày. Hãy thử chọn kỳ dài hơn.`}
-      >
-        {(data) => (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-2xl font-semibold">{formatRate(data.conversionRate)}</p>
-              <p className="text-sm text-muted-foreground">
-                {formatNumber(data.purchasedCustomers)}/{formatNumber(data.aiCustomers)} khách
-              </p>
-            </div>
-            <Progress value={data.conversionRate ?? 0} aria-label="Tỷ lệ khách mua hàng sau khi dùng AI" />
-            <p className="text-xs text-muted-foreground">
-              Chưa tính lượt dùng AI trong {data.windowDays} ngày gần nhất. Đây là mối liên hệ, chưa chứng minh AI khiến
-              khách mua hàng.
-            </p>
-          </div>
-        )}
-      </DashboardCard>
-    </div>
+        </TooltipProvider>
+      )}
+    </DashboardCard>
   )
 }

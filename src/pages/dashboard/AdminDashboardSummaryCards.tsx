@@ -1,40 +1,19 @@
-import { useEffect, useState } from "react";
 import { BookOpen, UserCog, UserPlus, Users } from "lucide-react";
 
 import { StatCard } from "@/components/common/StatCard";
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { formatNumber } from "@/lib/format";
-import { adminDashboardService } from "@/services/adminDashboardService";
-import type { AdminDashboardSummary } from "@/types";
+import { useAdminSummaryQuery } from "@/hooks/useAdminSummaryQuery";
 
-const PENDING_DESCRIPTION = "Chờ dữ liệu từ hệ thống";
+const PENDING_DESCRIPTION = "Không tải được dữ liệu";
 
 /**
  * Admin dashboard stat cards. All counting is done by the backend —
- * see `ADMIN_DASHBOARD_SUMMARY_API_SPEC.md`. Until BE ships the endpoint the
- * call fails and every card shows "—" instead of a number.
+ * see `ADMIN_DASHBOARD_SUMMARY_API_SPEC.md`. If the call fails every card
+ * shows "—" instead of a number. Shares its query with `StaffRoleCard`.
  */
 export function AdminDashboardSummaryCards() {
-  const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    adminDashboardService
-      .summary()
-      .then((data) => {
-        if (!cancelled) setSummary(data);
-      })
-      .catch(() => {
-        if (!cancelled) setSummary(null);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: summary, isLoading } = useAdminSummaryQuery();
 
   if (isLoading) {
     return (
@@ -47,36 +26,33 @@ export function AdminDashboardSummaryCards() {
   }
 
   const staff = summary?.staffAccounts;
+  const description = summary ? undefined : PENDING_DESCRIPTION;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
-        label="Tổng người dùng"
+        label="Khách hàng"
         value={summary ? formatNumber(summary.customers.total) : "—"}
         icon={Users}
-        description={summary ? "Tài khoản khách hàng" : PENDING_DESCRIPTION}
+        description={description}
       />
       <StatCard
-        label="Tổng nhân viên"
+        label="Nhân sự"
         value={staff ? formatNumber(staff.total) : "—"}
         icon={UserCog}
-        description={
-          staff
-            ? `${formatNumber(staff.byRole.MANAGER)} quản lý · ${formatNumber(staff.byRole.STAFF)} nhân viên · ${formatNumber(staff.byRole.BAKER_STAFF)} làm bánh`
-            : PENDING_DESCRIPTION
-        }
+        description={description}
       />
       <StatCard
-        label="Tổng công thức"
+        label="Công thức"
         value={summary ? formatNumber(summary.recipes.published) : "—"}
         icon={BookOpen}
-        description={summary ? "Đã publish" : PENDING_DESCRIPTION}
+        description={description}
       />
       <StatCard
         label="Khách mới 7 ngày"
         value={summary ? formatNumber(summary.customers.newLast7Days) : "—"}
         icon={UserPlus}
-        description={summary ? "Đăng ký trong 7 ngày qua" : PENDING_DESCRIPTION}
+        description={description}
       />
     </div>
   );

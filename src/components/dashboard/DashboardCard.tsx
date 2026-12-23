@@ -12,6 +12,8 @@ interface DashboardCardProps<T> {
   description?: string
   action?: ReactNode
   className?: string
+  /** Classes for the body, e.g. `flex-1 justify-center` to centre short content in a stretched grid cell. */
+  contentClassName?: string
   query: UseQueryResult<T>
   /** Same height as the loaded content, so the page does not jump. */
   skeleton: ReactNode
@@ -26,6 +28,7 @@ export function DashboardCard<T>({
   description,
   action,
   className,
+  contentClassName,
   query,
   skeleton,
   isEmpty,
@@ -64,7 +67,7 @@ export function DashboardCard<T>({
         {description && <CardDescription>{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent>{renderBody()}</CardContent>
+      <CardContent className={contentClassName}>{renderBody()}</CardContent>
     </Card>
   )
 }
