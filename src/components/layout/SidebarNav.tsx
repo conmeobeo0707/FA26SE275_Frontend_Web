@@ -80,7 +80,7 @@ export function SidebarNav({ role, onNavigate, collapsed }: SidebarNavProps) {
       {sections.map((section) => (
         <div key={section.title} className="flex flex-col gap-2">
           {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+            <p className="px-3 text-xs font-semibold tracking-wider text-muted-foreground/70 uppercase">
               {section.title}
             </p>
           )}

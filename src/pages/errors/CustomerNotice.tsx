@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
+import { IconCircle } from "@/components/common/IconCircle";
 
 /**
  * Landing page for CUSTOMER accounts: the web is for staff roles only,
@@ -19,9 +20,7 @@ export default function CustomerNotice() {
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Smartphone className="h-8 w-8" />
-      </span>
+      <IconCircle icon={Smartphone} size="xl" tone="primary" />
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Đang phát triển</h1>
         <p className="mt-2 max-w-md text-muted-foreground">

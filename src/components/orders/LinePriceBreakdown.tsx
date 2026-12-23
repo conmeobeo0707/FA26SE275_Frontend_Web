@@ -3,6 +3,8 @@ import { AlertTriangle } from "lucide-react"
 
 import { formatNumber, formatVND } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 
 /** What an order line and a wholesale-request line share. */
 export interface LinePrice {
@@ -115,9 +117,7 @@ function PriceBlock({
         <p className="mb-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {label}
           {!!percent && (
-            <span className="rounded-full bg-success/10 px-1.5 py-px font-semibold text-success">
-              -{formatNumber(percent)}%
-            </span>
+            <Badge className={STATUS_TONE_CLASS.success}>-{formatNumber(percent)}%</Badge>
           )}
         </p>
       )}

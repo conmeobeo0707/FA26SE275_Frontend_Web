@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
 import { ErrorState } from "@/components/common/ErrorState"
 import { SearchInput } from "@/components/common/SearchInput"
+import { ProductThumbnail } from "@/components/common/ProductThumbnail"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
@@ -320,7 +321,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                 ) : pageItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <img loading="lazy" src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
+                      <ProductThumbnail src={item.productImage} alt={item.productName} className="size-8 rounded" />
                     </TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">{item.sku}</TableCell>

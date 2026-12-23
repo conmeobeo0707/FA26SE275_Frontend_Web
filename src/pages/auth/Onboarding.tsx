@@ -155,22 +155,19 @@ export default function Onboarding() {
                     {INTEREST_OPTIONS.map((interest) => {
                       const selected = field.value.includes(interest);
                       return (
-                        <button
+                        <Button
                           key={interest}
                           type="button"
+                          size="sm"
+                          variant={selected ? "default" : "outline"}
                           aria-pressed={selected}
+                          className={cn("rounded-full font-normal", !selected && "text-muted-foreground")}
                           onClick={() =>
                             field.onChange(selected ? field.value.filter((item) => item !== interest) : [...field.value, interest])
                           }
-                          className={cn(
-                            "rounded-full border px-3 py-1 text-sm transition-colors",
-                            selected
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground",
-                          )}
                         >
                           {INTEREST_LABELS[interest]}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

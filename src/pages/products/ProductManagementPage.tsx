@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { ErrorState } from "@/components/common/ErrorState";
 import { SearchInput } from "@/components/common/SearchInput";
+import { ProductThumbnail } from "@/components/common/ProductThumbnail";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -246,7 +247,7 @@ export default function ProductManagementPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (
             <Card key={product.id} className="overflow-hidden py-0">
-              <img loading="lazy" src={product.image} alt={product.name} className="aspect-square w-full rounded-none object-cover" />
+              <ProductThumbnail src={product.image} alt={product.name} className="aspect-square w-full" />
               <CardContent className="flex flex-col gap-2 p-4">
                 <p className="truncate font-semibold">{product.name}</p>
                 <p className="text-xs text-muted-foreground">{product.sku}</p>
@@ -304,7 +305,7 @@ export default function ProductManagementPage() {
                 {products.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
-                      <img loading="lazy" src={product.image} alt={product.name} className="size-8 rounded object-cover" />
+                      <ProductThumbnail src={product.image} alt={product.name} className="size-8 rounded" />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{product.sku}</TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>

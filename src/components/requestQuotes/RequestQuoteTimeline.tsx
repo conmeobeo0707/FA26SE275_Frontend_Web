@@ -11,7 +11,7 @@ function ActorAvatar({ actor }: { actor: ApiActorSummary }) {
   return (
     <Avatar size="sm">
       {actor.avatarUrl && <AvatarImage src={actor.avatarUrl} alt={actor.fullName ?? ""} />}
-      <AvatarFallback className="text-[10px]">{actor.fullName ? initialsOf(actor.fullName) : "?"}</AvatarFallback>
+      <AvatarFallback>{actor.fullName ? initialsOf(actor.fullName) : "?"}</AvatarFallback>
     </Avatar>
   )
 }

@@ -264,7 +264,7 @@ export default function Notifications() {
                                   {notification.title}
                                 </p>
                                 {notification.refType && (
-                                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[11px] font-normal text-muted-foreground">
+                                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 font-normal text-muted-foreground">
                                     {TYPE_LABEL[notification.refType]}
                                   </Badge>
                                 )}

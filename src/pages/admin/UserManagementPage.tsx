@@ -18,6 +18,7 @@ import { CopyableId } from "@/components/common/CopyableId"
 import { PageHeader } from "@/components/common/PageHeader"
 import { ErrorState } from "@/components/common/ErrorState"
 import { SearchInput } from "@/components/common/SearchInput"
+import { DatePicker } from "@/components/common/DatePicker"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -367,11 +368,11 @@ export default function UserManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="customer-dob">Ngày sinh</Label>
-                <Input
+                <DatePicker
                   id="customer-dob"
-                  type="date"
                   value={form.dateOfBirth}
-                  onChange={(e) => setForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
+                  onChange={(dateOfBirth) => setForm((f) => ({ ...f, dateOfBirth }))}
+                  maxDate={new Date()}
                 />
               </div>
               <div className="grid gap-2">
