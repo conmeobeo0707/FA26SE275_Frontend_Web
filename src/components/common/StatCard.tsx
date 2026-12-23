@@ -1,8 +1,17 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TREND_TONE_CLASS } from "@/lib/statusStyles";
+import { cn } from "@/lib/utils";
 import type { DashboardStat } from "@/types";
 
-export function StatCard({ label, value, icon: Icon, description, trend }: DashboardStat) {
+interface StatCardProps extends DashboardStat {
+  /** Shows a skeleton in place of the value (and description) while the figure loads. */
+  isLoading?: boolean;
+  /** E.g. `TREND_TONE_CLASS.up` for money in, `.down` for money out. */
+  valueClassName?: string;
+}
+
+export function StatCard({ label, value, icon: Icon, description, trend, isLoading = false, valueClassName }: StatCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -12,9 +21,18 @@ export function StatCard({ label, value, icon: Icon, description, trend }: Dashb
         </span>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-semibold">{value}</div>
-        {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
-        {trend && (
+        {isLoading ? (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-32" />
+            {description && <Skeleton className="h-3 w-40" />}
+          </div>
+        ) : (
+          <>
+            <div className={cn("text-2xl font-semibold", valueClassName)}>{value}</div>
+            {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+          </>
+        )}
+        {!isLoading && trend && (
           <p
             className={
               "mt-1 text-xs font-medium " +

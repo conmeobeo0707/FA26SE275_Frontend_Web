@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { RecipeImportRowError } from "@/types";
+import { ORDER_STATUS_LABEL } from "@/lib/orderStatus";
 
 /** Optional lookups a caller can supply so coded messages can name the offending row. */
 export interface ApiErrorContext {
@@ -10,10 +11,8 @@ export interface ApiErrorContext {
 type ApiErrorData = Record<string, unknown>;
 
 /**
- * Pulls the backend's `ApiResponse.message` out of an axios error, with an optional per-status override.
- * A BE error `code` with a Vietnamese entry in `API_ERROR_MESSAGES` wins over both; codes with no entry
- * (every other module) keep the old behaviour. The BE `message` is English and meant for devs/logs — for
- * recipe flows use `getRecipeErrorMessage`, which never surfaces it.
+ * Vietnamese message for an API error. In order: the BE `code`, the caller's per-status text, 413 (no code), then
+ * `fallback`. The BE's own `message` is never shown; an error nothing matches is logged.
  */
 export function getApiErrorMessage(
   error: unknown,
@@ -26,9 +25,27 @@ export function getApiErrorMessage(
     if (coded) return coded;
     const status = error.response?.status;
     if (status !== undefined && byStatus?.[status]) return byStatus[status] as string;
-    return error.response?.data?.message ?? fallback;
+    if (status === 413) return RECIPE_STATUS_ERRORS[413] as string;
+    logUnmappedApiError(error);
   }
   return fallback;
+}
+
+const loggedErrors = new WeakSet<object>();
+
+/** Logs an error response that has no Vietnamese text yet, once per error (callers may run during render). */
+export function logUnmappedApiError(error: unknown): void {
+  if (!axios.isAxiosError<{ code?: string; message?: string }>(error) || !error.response) return;
+  if (loggedErrors.has(error)) return;
+  loggedErrors.add(error);
+  const { status, data } = error.response;
+  console.warn("[apiError] unmapped", {
+    method: error.config?.method,
+    url: error.config?.url,
+    status,
+    code: data?.code,
+    message: data?.message,
+  });
 }
 
 /**
@@ -44,6 +61,13 @@ export async function readBlobError(error: unknown): Promise<unknown> {
     }
   }
   return error;
+}
+
+/**
+ * The system expense category (REFUND, SHIPPING…) a support request or an order step needs is missing.
+ */
+export function isSystemExpenseCategoryMissing(error: unknown): boolean {
+  return getApiErrorCode(error) === "SYSTEM_EXPENSE_CATEGORY_MISSING";
 }
 
 export function getApiErrorStatus(error: unknown): number | undefined {
@@ -94,6 +118,17 @@ const NAME_ERRORS: Record<string, string> = {
 /** Plain code → Vietnamese message. */
 const STATIC_ERRORS: Record<string, string> = {
   ...NAME_ERRORS,
+
+  // Shared (BE `CommonErrorCode`)
+  VALIDATION_FAILED: "Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại các trường.",
+  MALFORMED_REQUEST: "Yêu cầu gửi lên không hợp lệ. Vui lòng tải lại trang và thử lại.",
+  ENDPOINT_NOT_FOUND: "Chức năng này không còn khả dụng. Vui lòng tải lại trang.",
+  METHOD_NOT_ALLOWED: "Chức năng này không còn khả dụng. Vui lòng tải lại trang.",
+  CONCURRENT_MODIFICATION: "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại rồi thử lại.",
+  DATA_CONFLICT: "Dữ liệu trùng với một bản ghi vừa được lưu. Vui lòng tải lại rồi thử lại.",
+  UPLOAD_TOO_LARGE: "Tệp tải lên quá lớn (tối đa 250 MB).",
+  INTERNAL_ERROR: "Có lỗi hệ thống, vui lòng thử lại.",
+
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
   RECIPE_NOT_PUBLISHED: "Công thức không tồn tại hoặc chưa được đăng.",
   RECIPE_PDF_EXPORT_FAILED: "Không tạo được file PDF, vui lòng thử lại.",
@@ -128,6 +163,7 @@ const STATIC_ERRORS: Record<string, string> = {
   PARENT_COMMENT_NOT_FOUND: "Bình luận gốc không còn tồn tại.",
   COMMENT_ACCESS_DENIED: "Bạn chỉ có thể sửa hoặc xóa bình luận của chính mình.",
   COMMENT_ALREADY_DELETED: "Bình luận này đã bị xóa.",
+  RATING_NOT_FOUND: "Không tìm thấy đánh giá.",
   PARENT_RECIPE_MISMATCH: "Bình luận gốc không thuộc công thức này.",
   // Vouchers — applying one to an order (BE `VoucherErrorCode`)
   VOUCHER_NOT_FOUND: "Mã voucher không tồn tại.",
@@ -148,6 +184,8 @@ const STATIC_ERRORS: Record<string, string> = {
   REQUEST_QUOTE_INVALID_STATUS_TRANSITION: "Trạng thái yêu cầu đã thay đổi, vui lòng tải lại.",
   REQUEST_QUOTE_NOT_HANDLER: "Chỉ người đã nhận xử lý hoặc Manager mới được thao tác trên yêu cầu đang xử lý.",
   REQUEST_QUOTE_ALREADY_HANDLED: "Yêu cầu đã được xử lý hoặc không còn khả dụng.",
+  REQUEST_QUOTE_ITEMS_MISMATCH: "Sản phẩm và số lượng phải khớp với yêu cầu đặt sỉ.",
+  REQUEST_QUOTE_MANUAL_DISCOUNT: "Đơn từ yêu cầu đặt sỉ dùng mức giảm đã tính, không nhập giảm giá tay được.",
   REQUEST_QUOTE_CANNOT_EDIT: "Chỉ sửa được yêu cầu đặt sỉ khi đang chờ nhận.",
   REQUEST_QUOTE_CANNOT_CANCEL: "Trạng thái hiện tại của yêu cầu không cho phép hủy.",
   DUPLICATE_ITEM: "Có sản phẩm bị lặp trong yêu cầu.",
@@ -164,14 +202,81 @@ const STATIC_ERRORS: Record<string, string> = {
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
   UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 
+  // Warehouse
+  EXPIRY_DISCOUNT_STOCK_CHANGED: "Số lượng hàng giảm giá sắp hết hạn đã thay đổi. Vui lòng kiểm tra giỏ hàng và đặt lại đơn.",
+  PRODUCT_DISCONTINUED: "Có sản phẩm trong đơn đã ngừng bán.",
+  ORDER_RESERVATION_NOT_ACTIVE: "Đơn không còn được giữ hàng nên không thể tiếp tục thanh toán hoặc xuất kho.",
+  LOT_LOCKED_BY_STOCKTAKE: "Lô hàng đang được kiểm kê. Hãy thử lại sau khi kiểm kê xong.",
+  STOCK_RESTORE_LOT_MISSING: "Lô hàng của đơn không còn nên không thể hoàn kho. Vui lòng liên hệ quản trị viên.",
+  STOCK_IN_NOT_PENDING: "Phiếu nhập đã hoàn tất hoặc đã hủy. Vui lòng tải lại phiếu.",
+  STOCK_IN_EXPIRY_DATE_REQUIRED: "Hãy nhập hạn sử dụng cho mọi sản phẩm trước khi hoàn tất phiếu nhập.",
+  STOCK_IN_EXPIRY_DATE_PAST: "Có sản phẩm đã quá hạn sử dụng nên không thể nhập kho.",
+  STOCK_IN_PAID_EXCEEDS_TOTAL: "Số tiền đã trả không được lớn hơn tổng tiền phiếu nhập.",
+  STOCK_IN_DATE_IN_FUTURE: "Ngày nhập không được ở tương lai.",
+  STOCK_IN_NOT_FOUND: "Không tìm thấy phiếu nhập.",
+  AMOUNT_OUT_OF_RANGE: "Số tiền vượt mức cho phép. Hãy kiểm tra số lượng và đơn giá.",
+  STOCK_OUT_ALREADY_APPROVED: "Phiếu xuất hủy đã được duyệt trước đó.",
+  STOCK_OUT_NOT_APPROVED: "Phiếu xuất hủy chưa được duyệt.",
+  STOCK_OUT_ALREADY_STARTED: "Phiếu này đã được bắt đầu xử lý.",
+  STOCK_OUT_NOT_STARTED: "Hãy bắt đầu xử lý trước khi hoàn tất phiếu.",
+  STOCK_OUT_NOT_PENDING: "Phiếu xuất đã kết thúc nên không thể thao tác.",
+  STOCK_OUT_INVALID_TYPE: "Thao tác này chỉ áp dụng cho phiếu xuất hủy.",
+  WAREHOUSE_NOTE_NOT_ASSIGNED: "Bạn không phải nhân viên được giao xử lý phiếu này.",
+  LOT_DISPOSAL_PENDING: "Lô hàng đã có phiếu xuất hủy đang chờ xử lý.",
+  STOCKTAKE_DISPOSAL_PENDING: "Phiếu kiểm kê đã có phiếu xuất hủy đang chờ xử lý.",
+  STOCKTAKE_NOTHING_TO_DISPOSE: "Phiếu kiểm kê không có hàng cần hủy.",
+  DISPOSAL_STOCK_CHANGED: "Dữ liệu kiểm kê hoặc tồn kho đã thay đổi. Vui lòng tải lại phiếu.",
+  LOT_EMPTY: "Lô hàng không còn số lượng để hủy.",
+  LOT_NOT_EXPIRED: "Lô hàng chưa hết hạn sử dụng.",
+  DISPOSAL_LOT_REQUIRED: "Hãy chọn lô hàng cần hủy.",
+  LOT_PRODUCT_MISMATCH: "Lô hàng không thuộc sản phẩm đã chọn.",
+  STOCK_OUT_REJECT_REASON_INVALID: "Nhập lý do từ chối, tối đa 1000 ký tự.",
+  STOCK_OUT_NOT_FOUND: "Không tìm thấy phiếu xuất.",
+  LOT_NOT_FOUND: "Không tìm thấy lô hàng.",
+  DISPOSAL_STOCKTAKE_MISMATCH: "Các dòng xuất hủy không khớp với kết quả kiểm kê.",
+  DISPOSAL_EMPTY: "Phiếu xuất hủy phải có ít nhất một dòng hàng.",
+  STOCKTAKE_INVALID_STATUS: "Trạng thái hiện tại của phiếu kiểm kê không cho phép thao tác này. Hãy tải lại phiếu.",
+  STOCKTAKE_LOT_CHANGED: "Tồn kho của lô đã thay đổi trong lúc kiểm kê. Cần hủy và tạo lại phiếu.",
+  STOCKTAKE_COUNT_INCOMPLETE: "Hãy nhập số lượng thực tế cho tất cả các lô.",
+  STOCKTAKE_DIFF_REASON_REQUIRED: "Hãy nhập lý do cho tất cả các lô có chênh lệch.",
+  STOCKTAKE_DAMAGE_REASON_REQUIRED: "Hãy nhập lý do cho lô có hàng hỏng.",
+  LOT_HAS_ACTIVE_RESERVATION: "Có lô đang được giữ hàng cho đơn đặt hàng. Hãy thử lại khi đơn đã được xử lý.",
+  LOT_HELD_FOR_DISPOSAL: "Có lô đang được giữ cho phiếu xuất hủy đã duyệt.",
+  STOCKTAKE_DISPOSAL_APPROVED: "Phiếu xuất hủy liên quan đã được duyệt. Không thể hủy phiếu kiểm kê.",
+  STOCKTAKE_PRODUCT_NO_LOTS: "Sản phẩm không có lô hàng để kiểm kê.",
+  STOCKTAKE_PRODUCT_DUPLICATE: "Có sản phẩm được chọn nhiều lần trong phiếu kiểm kê.",
+  STOCKTAKE_ASSIGNEE_INVALID: "Hãy chọn nhân viên đang hoạt động.",
+  STOCKTAKE_ACTUAL_QUANTITY_INVALID: "Số lượng thực tế phải lớn hơn hoặc bằng 0.",
+  STOCKTAKE_DAMAGED_QUANTITY_INVALID: "Số lượng hỏng phải từ 0 đến số lượng thực tế.",
+  STOCKTAKE_RETURN_REASON_INVALID: "Nhập lý do trả kết quả, tối đa 1000 ký tự.",
+  STOCKTAKE_NOT_FOUND: "Không tìm thấy phiếu kiểm kê.",
+  LOT_NOT_COUNTABLE: "Lô hàng không còn khả dụng để kiểm kê.",
+  STOCKTAKE_COUNT_DUPLICATE: "Có lô hàng được gửi kết quả đếm nhiều lần.",
+  STOCKTAKE_ITEM_MISMATCH: "Lô hàng không thuộc sản phẩm hoặc phiếu kiểm kê này.",
+  STOCKTAKE_LOT_MISSING: "Lô hàng trong phiếu kiểm kê không còn tồn tại.",
+  STOCKTAKE_EMPTY: "Phiếu kiểm kê phải có ít nhất một lô hàng.",
+  SUPPLIER_IN_USE: "Nhà cung cấp đã có phiếu nhập nên không thể xóa.",
+  SUPPLIER_PAYMENT_EXCEEDS_DEBT: "Số tiền phân bổ vượt quá công nợ còn lại.",
+  SUPPLIER_PAYMENT_TOTAL_MISMATCH: "Tổng số tiền phân bổ phải bằng số tiền thanh toán.",
+  SUPPLIER_PAYMENT_NOTE_DUPLICATE: "Mỗi phiếu nhập chỉ được phân bổ một lần trong lần thanh toán.",
+  SUPPLIER_PAYMENT_NOTE_INVALID: "Có phiếu nhập chưa hoàn tất hoặc không thuộc nhà cung cấp này.",
+  SUPPLIER_PAYMENT_NOT_FOUND: "Không tìm thấy lần thanh toán.",
+  SUPPLIER_NOT_FOUND: "Không tìm thấy nhà cung cấp.",
+  COMBO_NOT_STOCKABLE: "Combo không có tồn kho riêng. Hãy chọn sản phẩm thành phần.",
+  PRODUCT_UNIT_CONVERSION_INVALID: "Hệ số quy đổi của đơn vị sản phẩm không hợp lệ.",
+  KEYWORD_TOO_LONG: "Từ khóa tìm kiếm không được vượt quá 100 ký tự.",
+  QUANTITY_OUT_OF_RANGE: "Số lượng quy đổi ra đơn vị cơ sở quá lớn hoặc nhỏ hơn mức cho phép.",
+
   // Orders (BE `OrderErrorCode`)
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
   ORDER_INVALID_STATUS_TRANSITION: "Không thể chuyển đơn hàng sang trạng thái này từ trạng thái hiện tại.",
   ORDER_USE_CANCEL_ENDPOINT: "Hãy dùng chức năng Hủy đơn để hủy đơn hàng.",
   ORDER_CANNOT_CANCEL: "Không thể hủy đơn hàng ở trạng thái hiện tại.",
   ORDER_NOT_DELIVERED: "Đơn hàng chưa được giao.",
-  ORDER_PAYMENT_REQUIRED: "Đơn hàng chưa được thanh toán.",
-  INVALID_DATE_RANGE: "Khoảng thời gian không hợp lệ.",
+  ORDER_PAYMENT_REQUIRED: "Đơn đang chờ khách thanh toán nên chưa chuyển được bước tiếp theo.",
+  ORDER_NOT_AWAITING_PAYMENT: "Đơn hàng không còn ở trạng thái chờ thanh toán.",
+  INVALID_DATE_RANGE: "Ngày bắt đầu phải trước ngày kết thúc.",
+  DATE_RANGE_TOO_LONG: "Khoảng thời gian quá dài.",
   PRODUCT_WEIGHT_MISSING: "Có đơn vị sản phẩm chưa khai báo khối lượng nên chưa tính được phí vận chuyển.",
 
   // Shipping (BE `ShipmentErrorCode`)
@@ -182,12 +287,18 @@ const STATIC_ERRORS: Record<string, string> = {
 
   // Refunds and complaints (BE `SupportErrorCode`)
   SUPPORT_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu này.",
-  INVALID_REQUEST_STATE: "Yêu cầu đã đổi trạng thái, có thể Manager khác vừa xử lý.",
+  SUPPORT_REQUEST_NOT_PENDING: "Yêu cầu này đã có người nhận hoặc đã xử lý xong.",
+  SUPPORT_REQUEST_NOT_IN_PROGRESS: "Yêu cầu chưa được nhận hoặc đã kết thúc.",
+  SUPPORT_REQUEST_TYPE_MISMATCH: "Thao tác này không áp dụng cho loại yêu cầu này.",
+  VIDEO_RENDER_IN_PROGRESS: "Công thức này đang có video được tạo.",
+  VIDEO_RENDER_BUSY: "Đang có quá nhiều video chờ xử lý. Vui lòng thử lại sau ít phút.",
+  VIDEO_RENDER_ACCESS_DENIED: "Chỉ chủ công thức hoặc Admin mới tạo hoặc hủy được video này.",
+  VIDEO_RENDER_NOT_FOUND: "Không có video nào đang được tạo cho công thức này.",
   NOT_CLAIMED_BY_YOU: "Yêu cầu này do Manager khác phụ trách.",
   INVALID_FILE_URL: "Ảnh không hợp lệ. Hãy xóa và tải lại ảnh.",
   // Shared by the proof photo and the media uploads, so they must read right for a video too.
   FILE_REQUIRED: "Hãy chọn tệp.",
-  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 100 MB.",
+  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 250 MB.",
   TOO_MANY_FILES: "Chỉ tải được tối đa 10 ảnh mỗi lần.",
   TOTAL_SIZE_EXCEEDED: "Tổng dung lượng ảnh tối đa 25 MB mỗi lần tải.",
   FILE_READ_FAILED: "Không đọc được tệp. Hãy chọn tệp khác.",
@@ -206,6 +317,34 @@ const STATIC_ERRORS: Record<string, string> = {
 
   // Products
   DUPLICATE_SKU: "Mã SKU này đã được dùng.",
+  PRODUCT_UNIT_NAME_DUPLICATE: "Tên đơn vị trong cùng một sản phẩm không được trùng nhau.",
+  PRODUCT_BASE_UNIT_INVALID: "Sản phẩm phải có đúng một đơn vị cơ sở đang hoạt động.",
+  PRODUCT_UNIT_WEIGHT_REQUIRED: "Hãy nhập khối lượng lớn hơn 0 cho đơn vị bán.",
+  PRODUCT_UNIT_INACTIVE: "Đơn vị sản phẩm đã ngừng hoạt động. Hãy chọn lại đơn vị.",
+  PRODUCT_BASE_UNIT_FACTOR_INVALID: "Hệ số quy đổi của đơn vị cơ sở phải bằng 1.",
+  PRODUCT_UNIT_REQUIRED: "Sản phẩm phải có ít nhất một đơn vị.",
+  PRODUCT_UNIT_DUPLICATE: "Có đơn vị xuất hiện nhiều lần trong yêu cầu.",
+  PRODUCT_BASE_UNIT_MISSING: "Sản phẩm không có đơn vị cơ sở đang hoạt động.",
+  COMBO_REQUIREMENTS_INCOMPLETE: "Combo chưa đủ thông tin thành phần nên không thể bán.",
+  COMBO_EMPTY: "Combo phải có ít nhất một sản phẩm thành phần.",
+  COMBO_CYCLE: "Thành phần combo không được tạo vòng lặp.",
+  COMBO_ITEM_DUPLICATE: "Mỗi sản phẩm chỉ được xuất hiện một lần trong combo.",
+  COMBO_ITEM_NO_BASE_UNIT: "Sản phẩm thành phần chưa có đơn vị cơ sở đang hoạt động.",
+  COMBO_ITEM_NO_WEIGHT: "Đơn vị cơ sở của sản phẩm thành phần chưa có khối lượng hợp lệ.",
+  COMBO_WEIGHT_OUT_OF_RANGE: "Khối lượng của mỗi đơn vị combo phải từ 1 đến 1.000.000 gram.",
+  COMBO_EXPIRY_DISCOUNT_NOT_SUPPORTED: "Combo không hỗ trợ giảm giá hàng sắp hết hạn.",
+  PRODUCT_NOT_COMBO: "Sản phẩm này không phải combo.",
+  PRODUCT_STOCK_LIMIT_INVALID: "Tồn tối đa không được nhỏ hơn tồn tối thiểu.",
+  PRODUCT_EXPIRY_DISCOUNT_INVALID: "Số ngày gần hết hạn phải từ 0 đến 3650, phần trăm giảm phải lớn hơn 0 và nhỏ hơn 100.",
+  WHOLESALE_TIER_QUANTITY_INVALID: "Ngưỡng giảm giá đặt sỉ phải từ 0,01 đến 99.999.999,99 và có tối đa 2 chữ số thập phân.",
+  WHOLESALE_TIER_DUPLICATE: "Ngưỡng số lượng của các bậc giảm giá đặt sỉ không được trùng nhau.",
+  WHOLESALE_TIER_DISCOUNT_INVALID: "Mức giảm giá đặt sỉ phải từ 0,01% đến 99,99% và có tối đa 2 chữ số thập phân.",
+  STOCK_DATA_INCONSISTENT: "Tồn kho không khớp với số lượng trong các lô. Vui lòng liên hệ quản trị viên.",
+  STOCK_QUANTITY_OUT_OF_RANGE: "Tồn kho vượt mức tối đa hệ thống cho phép.",
+  PRODUCT_CATEGORY_IN_USE: "Danh mục đang có sản phẩm nên không thể xóa.",
+  PRODUCT_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục sản phẩm.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy một hoặc nhiều sản phẩm.",
+  PRODUCT_IMAGE_UNAVAILABLE: "Ảnh sản phẩm không còn khả dụng. Hãy tải lại ảnh.",
 
   // Expense / receipt vouchers and their categories
   EXPENSE_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu chi.",
@@ -214,6 +353,7 @@ const STATIC_ERRORS: Record<string, string> = {
   REQUIRE_MANAGER_ROLE: "Danh mục này chỉ Manager mới được dùng.",
   EXPENSE_CATEGORY_NOT_FOUND: "Không tìm thấy danh mục chi.",
   EXPENSE_CATEGORY_NAME_EXISTED: "Tên danh mục chi đã tồn tại.",
+  SYSTEM_EXPENSE_CATEGORY_MISSING: "Chưa có danh mục phiếu chi hệ thống cần dùng. Manager cần tạo danh mục ở trang Phiếu chi.",
   EXPENSE_CATEGORY_IN_USE: "Danh mục chi đang được dùng trong phiếu chi nên không thể xóa.",
   RECEIPT_VOUCHER_NOT_FOUND: "Không tìm thấy phiếu thu.",
   RECEIPT_CATEGORY_NOT_MANUAL: "Phiếu thu tạo tay chỉ được dùng danh mục Khác.",
@@ -241,12 +381,117 @@ const STATIC_ERRORS: Record<string, string> = {
   ALLERGEN_NAME_ALREADY_EXISTS: "Tên chất gây dị ứng này đã tồn tại.",
   INVALID_ALLERGEN_SELECTION: "Có chất gây dị ứng đã chọn không tồn tại hoặc đã ngừng sử dụng.",
   NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo.",
+
+  // AI video clip library (BE `VideoRenderErrorCode`)
+  VIDEO_CLIP_LIBRARY_DISABLED: "Tính năng clip AI đang tắt.",
+  VIDEO_CLIP_IN_PROGRESS: "Clip này đang được tạo. Vui lòng chờ xong rồi thử lại.",
+  VIDEO_CLIP_NOT_FOUND: "Không tìm thấy clip.",
+  VIDEO_CLIP_RETAKE_LIMIT_REACHED: "Clip này đã được tạo lại nhiều lần với cùng mô tả. Hãy nhập mô tả mới.",
 };
+
+/** Expense category types the BE uses for system vouchers (`SYSTEM_EXPENSE_CATEGORY_MISSING.data.type`). */
+export const EXPENSE_CATEGORY_TYPE_LABEL: Record<string, string> = {
+  SALARY: "Lương",
+  RENT: "Mặt bằng",
+  MARKETING: "Marketing",
+  SHIPPING: "Vận chuyển",
+  UTILITY: "Điện nước",
+  REFUND: "Hoàn tiền",
+  OTHER: "Khác",
+};
+
+const orderStatusLabel = (status: unknown): string | undefined =>
+  typeof status === "string" ? (ORDER_STATUS_LABEL as Record<string, string>)[status] ?? status : undefined;
+
+/** `minOrderValue` may come as a JSON number or, for a BigDecimal, a string. */
+const toAmount = (value: unknown): number | undefined => {
+  const n = typeof value === "string" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+};
+
+/** One code for many cases: the BE `message` says which one, `STATIC_ERRORS` only has a generic text. */
+const SHARED_CODES = new Set(["CONFLICT", "NOT_FOUND", "INVALID_REQUEST"]);
 
 const STEP_TYPE_LABEL: Record<string, string> = { PREPARATION: "sơ chế", COOKING: "nấu" };
 
 /** Codes whose message depends on `data` (ids, step number, quantities). */
 const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorContext) => string> = {
+  INSUFFICIENT_STOCK: (d) => {
+    const name = typeof d.productName === "string" ? `“${d.productName}”` : "Sản phẩm";
+    if (typeof d.available !== "number" || d.quantityUnit !== "BASE") return STATIC_ERRORS.INSUFFICIENT_STOCK;
+    const unit = typeof d.unitName === "string" ? d.unitName : "đơn vị cơ sở";
+    const subject = d.lotId ? `Lô hàng của ${name}` : name;
+    return d.available === 0
+      ? `${subject} hiện không còn hàng khả dụng.`
+      : `${subject} chỉ còn ${d.available.toLocaleString("vi-VN")} ${unit} khả dụng.`;
+  },
+  PRODUCT_NOT_AVAILABLE: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” hiện không còn bán.` : STATIC_ERRORS.PRODUCT_NOT_AVAILABLE,
+  PRODUCT_WEIGHT_MISSING: (d) =>
+    typeof d.productName === "string"
+      ? `“${d.productName}” chưa khai báo khối lượng nên chưa tính được phí vận chuyển.`
+      : STATIC_ERRORS.PRODUCT_WEIGHT_MISSING,
+  ORDER_INVALID_STATUS_TRANSITION: (d) => {
+    const current = orderStatusLabel(d.currentStatus);
+    const next = orderStatusLabel(d.nextStatus);
+    return current && next
+      ? `Không thể chuyển đơn từ “${current}” sang “${next}”. Vui lòng tải lại đơn hàng.`
+      : STATIC_ERRORS.ORDER_INVALID_STATUS_TRANSITION;
+  },
+  ORDER_NOT_AWAITING_PAYMENT: (d) => {
+    const current = orderStatusLabel(d.currentStatus);
+    return current ? `Đơn hàng đang ở trạng thái “${current}”, không còn chờ thanh toán.` : STATIC_ERRORS.ORDER_NOT_AWAITING_PAYMENT;
+  },
+  VOUCHER_MIN_ORDER_NOT_MET: (d) => {
+    const min = toAmount(d.minOrderValue);
+    return min !== undefined
+      ? `Đơn hàng phải đạt tối thiểu ${min.toLocaleString("vi-VN")} ₫ để dùng voucher này.`
+      : STATIC_ERRORS.VOUCHER_MIN_ORDER_NOT_MET;
+  },
+  // data has either maxDays (daily charts) or maxMonths (financial / cash-flow reports).
+  DATE_RANGE_TOO_LONG: (d) =>
+    typeof d.maxDays === "number"
+      ? `Chỉ xem được tối đa ${d.maxDays} ngày. Hãy chọn khoảng thời gian ngắn hơn.`
+      : typeof d.maxMonths === "number"
+        ? `Chỉ xem được tối đa ${d.maxMonths} tháng. Hãy chọn khoảng thời gian ngắn hơn.`
+        : STATIC_ERRORS.DATE_RANGE_TOO_LONG,
+  SYSTEM_EXPENSE_CATEGORY_MISSING: (d) => {
+    const type = typeof d.type === "string" ? EXPENSE_CATEGORY_TYPE_LABEL[d.type] ?? d.type : undefined;
+    return type
+      ? `Chưa có danh mục phiếu chi loại “${type}”. Manager cần tạo danh mục này ở trang Phiếu chi.`
+      : STATIC_ERRORS.SYSTEM_EXPENSE_CATEGORY_MISSING;
+  },
+  ADDRESS_LIMIT_REACHED: (d) =>
+    typeof d.max === "number" ? `Khách hàng đã lưu tối đa ${d.max} địa chỉ.` : STATIC_ERRORS.ADDRESS_LIMIT_REACHED,
+  PRODUCT_DISCONTINUED: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” đã ngừng bán.` : STATIC_ERRORS.PRODUCT_DISCONTINUED,
+  STOCKTAKE_PRODUCT_NO_LOTS: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” không có lô hàng để kiểm kê.` : STATIC_ERRORS.STOCKTAKE_PRODUCT_NO_LOTS,
+  LOT_LOCKED_BY_STOCKTAKE: (d) =>
+    typeof d.lotCode === "string" ? `Lô ${d.lotCode} đang được kiểm kê. Hãy thử lại sau khi kiểm kê xong.` : STATIC_ERRORS.LOT_LOCKED_BY_STOCKTAKE,
+  STOCKTAKE_LOT_CHANGED: (d) =>
+    typeof d.lotCode === "string" ? `Tồn kho lô ${d.lotCode} đã thay đổi trong lúc kiểm kê. Cần hủy và tạo lại phiếu.` : STATIC_ERRORS.STOCKTAKE_LOT_CHANGED,
+  LOT_DISPOSAL_PENDING: (d) =>
+    typeof d.lotCode === "string" ? `Lô ${d.lotCode} đã có phiếu xuất hủy đang chờ xử lý.` : STATIC_ERRORS.LOT_DISPOSAL_PENDING,
+  SUPPLIER_PAYMENT_EXCEEDS_DEBT: (d) =>
+    typeof d.noteCode === "string" ? `Số tiền phân bổ cho phiếu ${d.noteCode} vượt công nợ còn lại.` : STATIC_ERRORS.SUPPLIER_PAYMENT_EXCEEDS_DEBT,
+  KEYWORD_TOO_LONG: (d) => {
+    const maxLength = typeof d.maxLength === "number" ? d.maxLength : 100;
+    const field = d.field === "brand" ? "Thương hiệu cần lọc" : d.field === "name" ? "Tên sản phẩm" : "Từ khóa tìm kiếm";
+    return `${field} không được dài quá ${maxLength} ký tự.`;
+  },
+  PRODUCT_UNIT_NAME_DUPLICATE: (d) =>
+    typeof d.unitName === "string" ? `Tên đơn vị “${d.unitName}” bị trùng trong sản phẩm.` : STATIC_ERRORS.PRODUCT_UNIT_NAME_DUPLICATE,
+  PRODUCT_UNIT_WEIGHT_REQUIRED: (d) =>
+    typeof d.unitName === "string" ? `Hãy nhập khối lượng lớn hơn 0 cho đơn vị “${d.unitName}”.` : STATIC_ERRORS.PRODUCT_UNIT_WEIGHT_REQUIRED,
+  PRODUCT_UNIT_INACTIVE: (d) =>
+    typeof d.productName === "string" ? `Đơn vị đã chọn của “${d.productName}” đã ngừng hoạt động. Hãy chọn lại đơn vị.` : STATIC_ERRORS.PRODUCT_UNIT_INACTIVE,
+  COMBO_REQUIREMENTS_INCOMPLETE: (d) =>
+    typeof d.productName === "string" ? `Combo “${d.productName}” chưa đủ thông tin thành phần nên không thể bán.` : STATIC_ERRORS.COMBO_REQUIREMENTS_INCOMPLETE,
+  COMBO_ITEM_NO_BASE_UNIT: (d) =>
+    typeof d.productName === "string" ? `“${d.productName}” chưa có đơn vị cơ sở đang hoạt động.` : STATIC_ERRORS.COMBO_ITEM_NO_BASE_UNIT,
+  COMBO_ITEM_NO_WEIGHT: (d) =>
+    typeof d.productName === "string" ? `Đơn vị cơ sở của “${d.productName}” chưa có khối lượng hợp lệ.` : STATIC_ERRORS.COMBO_ITEM_NO_WEIGHT,
   STEP_INGREDIENT_DUPLICATE: (d, c) => `${errorSubject(d, c)}Nguyên liệu này đã có trong bước.`,
   STEP_TOOL_DUPLICATE: (d, c) => `${errorSubject(d, c)}Dụng cụ này đã có trong bước.`,
   DUPLICATE_ITEM_IDS: (d) =>
@@ -255,6 +500,10 @@ const DYNAMIC_ERRORS: Record<string, (data: ApiErrorData, context?: ApiErrorCont
     `${errorSubject(d, c)}Số lượng ở các bước (${d.total ?? d.quantity}) vượt số lượng của công thức (${d.recipeQuantity}).`,
   STEP_QUANTITY_MISMATCH: (d, c) =>
     `${errorSubject(d, c)}Tổng số lượng ở các bước (${d.total}) phải bằng đúng số lượng của công thức (${d.recipeQuantity}).`,
+  STEP_UNIT_NOT_CONVERTIBLE: (d, c) =>
+    `${errorSubject(d, c)}Đơn vị ở bước (${d.stepUnit ?? "chưa chọn"}) không quy đổi được sang đơn vị trong công thức (${d.recipeUnit ?? "chưa chọn"}).`,
+  STEP_QUANTITY_TOO_SMALL_FOR_UNIT: (d, c) =>
+    `${errorSubject(d, c)}Số lượng ${d.quantity} ${d.stepUnit} quá nhỏ so với đơn vị trong công thức (${d.recipeUnit}). Hãy dùng ${d.stepUnit} cho nguyên liệu này.`,
   STEP_ITEM_NOT_IN_RECIPE: (d, c) => `${errorSubject(d, c)}Mục này chưa có trong danh sách của công thức.`,
   RECIPE_ITEM_USED_BY_STEPS: (d, c) => `${errorSubject(d, c)}Mục này vẫn đang được dùng ở các bước, hãy gỡ khỏi bước trước.`,
   RECIPE_QUANTITY_BELOW_STEP_USAGE: (d, c) =>
@@ -274,6 +523,7 @@ function getCodedErrorMessage(error: unknown, context?: ApiErrorContext): string
   if (!code) return undefined;
   const dynamic = DYNAMIC_ERRORS[code];
   if (dynamic) return dynamic(getApiErrorData(error), context);
+  if (SHARED_CODES.has(code)) logUnmappedApiError(error);
   return STATIC_ERRORS[code];
 }
 
@@ -295,6 +545,7 @@ const RECIPE_STATUS_ERRORS: Partial<Record<number, string>> = {
 export function getRecipeErrorMessage(error: unknown, fallback: string, context?: ApiErrorContext): string {
   const coded = getCodedErrorMessage(error, context);
   if (coded) return coded;
+  logUnmappedApiError(error);
   const status = getApiErrorStatus(error);
   if (status === 409 && getApiErrorCode(error)) return fallback;
   return (status !== undefined && RECIPE_STATUS_ERRORS[status]) || fallback;

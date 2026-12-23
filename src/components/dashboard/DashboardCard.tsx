@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
+import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
 import type { UseQueryResult } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
@@ -35,20 +35,19 @@ export function DashboardCard<T>({
   function renderBody() {
     if (query.data !== undefined) {
       return isEmpty?.(query.data) ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <EmptyState compact title={emptyText} />
       ) : (
         children(query.data)
       )
     }
     if (query.isError) {
       return (
-        <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-          <p className="text-sm text-destructive">{getApiErrorMessage(query.error, "Không tải được dữ liệu.")}</p>
-          <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <RefreshCw className="size-4" aria-hidden="true" />
-            Thử lại
-          </Button>
-        </div>
+        <ErrorState
+          compact
+          message={getApiErrorMessage(query.error, "Không tải được dữ liệu.")}
+          onRetry={() => void query.refetch()}
+          isRetrying={query.isFetching}
+        />
       )
     }
     return (

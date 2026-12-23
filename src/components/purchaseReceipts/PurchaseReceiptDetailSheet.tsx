@@ -1,8 +1,9 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE, STOCK_IN_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiProduct, ApiStockInDetail } from "@/types";
@@ -44,7 +45,7 @@ export function PurchaseReceiptDetailSheet({
               <SheetTitle className="pr-8">{detail.note.code}</SheetTitle>
               <SheetDescription>
                 {supplierName ?? "Không rõ nhà cung cấp"}{" "}
-                · {formatDateTime(detail.note.receiptDate)}
+                · {formatVnDateTime(detail.note.receiptDate)}
               </SheetDescription>
               <Badge className={`w-fit ${STATUS_TONE_CLASS[NOTE_STATUS_TONE[detail.note.status]]}`}>
                 {STOCK_IN_STATUS_LABEL[detail.note.status]}

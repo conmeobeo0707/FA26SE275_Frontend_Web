@@ -7,6 +7,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { Banner } from "@/components/common/Banner";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { getRecipeErrorMessage } from "@/lib/apiError";
@@ -142,9 +144,7 @@ export default function CommentManagementPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Quản lý bình luận" description="Xem và phản hồi các bình luận trên công thức của bạn." />
       {error && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </p>
+        <Banner tone="danger">{error}</Banner>
       )}
       <div className="flex flex-col gap-4">
         {isLoading &&
@@ -162,10 +162,7 @@ export default function CommentManagementPage() {
           ))}
 
         {!isLoading && comments.length === 0 && !error && (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-            <MessageCircle className="h-8 w-8" />
-            <p className="text-sm">Chưa có bình luận nào.</p>
-          </div>
+          <EmptyState icon={MessageCircle} title="Chưa có bình luận nào." />
         )}
 
         {!isLoading &&

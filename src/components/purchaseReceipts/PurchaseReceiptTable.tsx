@@ -1,10 +1,13 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead";
+import { TableEmptyRow } from "@/components/common/EmptyState";
+import { PackagePlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { NOTE_STATUS_TONE, STOCK_IN_STATUS_LABEL } from "@/lib/stockNoteStatus";
 import type { ApiStockInNote } from "@/types";
@@ -74,14 +77,7 @@ export function PurchaseReceiptTable({ notes, isLoading, supplierNames, sortFiel
                 </TableCell>
               </TableRow>
             ) : notes.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={8}
-                  className="py-12 text-center text-muted-foreground"
-                >
-                  Chưa có phiếu nhập
-                </TableCell>
-              </TableRow>
+              <TableEmptyRow colSpan={8} icon={PackagePlus} title="Chưa có phiếu nhập" />
             ) : (
               notes.map((stockInNote) => (
                 <TableRow key={stockInNote.noteId}>
@@ -102,7 +98,7 @@ export function PurchaseReceiptTable({ notes, isLoading, supplierNames, sortFiel
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {formatDateTime(stockInNote.receiptDate)}
+                    {formatVnDateTime(stockInNote.receiptDate)}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react"
+import { ClipboardList } from "lucide-react"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -84,7 +86,7 @@ export function RequestQuoteTable({ rows, isLoading, statusTab, currentUserId, o
     <Card>
       <CardContent className="p-0">
         {!isLoading && sortedRows.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
+          <EmptyState icon={ClipboardList} title={EMPTY_MESSAGE[statusTab]} />
         ) : (
           <Table>
             <TableHeader>

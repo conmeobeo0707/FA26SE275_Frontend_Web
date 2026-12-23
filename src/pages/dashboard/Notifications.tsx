@@ -8,8 +8,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataPagination } from "@/components/common/DataPagination";
+import { EmptyState } from "@/components/common/EmptyState";
 import { IconCircle } from "@/components/common/IconCircle";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Banner } from "@/components/common/Banner";
 import { useAuth } from "@/hooks/useAuth";
 import { notificationIcon, useOpenNotification } from "@/hooks/useOpenNotification";
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
@@ -205,12 +207,16 @@ export default function Notifications() {
       </Tabs>
 
       {error && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-          <p className="text-sm text-destructive">{error}</p>
-          <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-            Thử lại
-          </Button>
-        </div>
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+              Thử lại
+            </Button>
+          }
+        >
+          {error}
+        </Banner>
       )}
 
       <Card className="overflow-hidden py-0">
@@ -218,13 +224,7 @@ export default function Notifications() {
           {isLoading && notifications.length === 0 ? (
             <NotificationListSkeleton />
           ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-              <IconCircle icon={empty.icon} size="lg" tone="mutedPrimary" />
-              <div className="space-y-1">
-                <p className="font-medium">{empty.title}</p>
-                <p className="text-sm text-muted-foreground">{empty.description}</p>
-              </div>
-            </div>
+            <EmptyState icon={empty.icon} iconTone="mutedPrimary" title={empty.title} description={empty.description} />
           ) : (
             <div className={cn("transition-opacity", isLoading && "pointer-events-none opacity-60")}>
               {groups.map((group) => (
@@ -264,7 +264,7 @@ export default function Notifications() {
                                   {notification.title}
                                 </p>
                                 {notification.refType && (
-                                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[11px] font-normal text-muted-foreground">
+                                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 font-normal text-muted-foreground">
                                     {TYPE_LABEL[notification.refType]}
                                   </Badge>
                                 )}

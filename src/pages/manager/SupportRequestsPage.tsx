@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { LifeBuoy } from "lucide-react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
+import { EmptyState } from "@/components/common/EmptyState"
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
+import { ErrorState } from "@/components/common/ErrorState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -16,7 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
 import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError"
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, isSystemExpenseCategoryMissing } from "@/lib/apiError"
 import { formatDateTime, formatRelativeTime, formatVND } from "@/lib/format"
 import { LIST_PAGE_SIZE } from "@/lib/pagination"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
@@ -65,7 +68,7 @@ const TEXT_ACTION = {
 } as const
 
 /** Codes meaning the request changed under us: toast, then reload to show the real state. */
-const STALE_CODES = new Set(["INVALID_REQUEST_STATE", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
+const STALE_CODES = new Set(["SUPPORT_REQUEST_NOT_PENDING", "SUPPORT_REQUEST_NOT_IN_PROGRESS", "NOT_CLAIMED_BY_YOU", "SUPPORT_REQUEST_NOT_FOUND"])
 
 /**
  * Refund requests and complaints customers send about an order (`/api/v1/support-requests`, MANAGER only).
@@ -227,7 +230,7 @@ export default function SupportRequestsPage() {
   function handleActionError(e: unknown, fallback: string): string | null {
     const code = getApiErrorCode(e)
     const message = getApiErrorMessage(e, fallback)
-    if (code === "EXPENSE_CATEGORY_NOT_FOUND") {
+    if (isSystemExpenseCategoryMissing(e)) {
       loadCategories()
       return "Chưa có danh mục phiếu chi loại “Hoàn tiền”. Hãy tạo danh mục ở trang Phiếu chi rồi bấm xác nhận lại."
     }
@@ -320,7 +323,7 @@ export default function SupportRequestsPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && rows.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">{EMPTY_MESSAGE[statusTab]}</div>
+            <EmptyState icon={LifeBuoy} title={EMPTY_MESSAGE[statusTab]} />
           ) : (
             <Table>
               <TableHeader>
@@ -409,14 +412,7 @@ export default function SupportRequestsPage() {
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
             {!selected &&
               (detailError ? (
-                <div className="flex flex-col items-start gap-3">
-                  <p role="alert" className="text-sm text-destructive">
-                    {detailError}
-                  </p>
-                  <Button variant="outline" size="sm" onClick={() => openId && void loadDetail(openId)}>
-                    Thử lại
-                  </Button>
-                </div>
+                <ErrorState compact message={detailError} onRetry={() => openId && void loadDetail(openId)} />
               ) : (
                 openId && <LinesSkeleton lines={6} />
               ))}

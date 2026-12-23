@@ -1,5 +1,10 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useState } from "react";
+import { Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Banner } from "@/components/common/Banner";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
+import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,7 +28,6 @@ import {
 } from "@/components/ui/table";
 import { productCategoryService } from "@/services/productCategoryService";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
-import { formatDateTime } from "@/lib/format";
 import type { ApiProductCategory, ProductCategoryRequest } from "@/types";
 
 export default function ProductCategoryManagementPage() {
@@ -34,6 +38,9 @@ export default function ProductCategoryManagementPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ApiProductCategory | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function loadCategories() {
     setLoading(true);
@@ -79,26 +86,39 @@ export default function ProductCategoryManagementPage() {
       else await productCategoryService.create(request);
       setDialogOpen(false);
       await loadCategories();
-    } catch {
-      setError("Không thể lưu danh mục. Kiểm tra tên và thử lại.");
+    } catch (error) {
+      setError(getApiErrorMessage(error, "Không thể lưu danh mục. Kiểm tra tên và thử lại."));
     } finally {
       setSaving(false);
     }
   }
 
-  async function deleteCategory(category: ApiProductCategory) {
-    if (!window.confirm(`Xóa danh mục ${category.categoryName}?`)) return;
+  function askDelete(category: ApiProductCategory) {
+    setDeleteError(null);
+    setDeleteTarget(category);
+  }
+
+  async function deleteCategory() {
+    if (!deleteTarget) return;
     setError(null);
-    try { await productCategoryService.remove(category.productCategoryId); await loadCategories(); }
-    catch (error) {
+    setDeleteError(null);
+    setIsDeleting(true);
+    try {
+      await productCategoryService.remove(deleteTarget.productCategoryId);
+      setDeleteTarget(null);
+      await loadCategories();
+    } catch (error) {
       if (getApiErrorStatus(error) === 404) {
+        setDeleteTarget(null);
         await loadCategories();
         setError("Danh mục đã được xóa.");
         return;
       }
-      setError(getApiErrorMessage(error, "Không thể xóa danh mục. Vui lòng thử lại.", {
+      setDeleteError(getApiErrorMessage(error, "Không thể xóa danh mục. Vui lòng thử lại.", {
         409: "Không thể xóa danh mục đang được sản phẩm sử dụng.",
       }));
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -109,11 +129,7 @@ export default function ProductCategoryManagementPage() {
         description="Quản lý danh mục độc lập với thông tin sản phẩm."
         actions={<Button onClick={openCreate}>Thêm danh mục</Button>}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <Banner tone="danger">{error}</Banner>}
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -132,21 +148,14 @@ export default function ProductCategoryManagementPage() {
                   </TableCell>
                 </TableRow>
               ) : categories.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={3}
-                    className="py-12 text-center text-muted-foreground"
-                  >
-                    Chưa có danh mục
-                  </TableCell>
-                </TableRow>
+                <TableEmptyRow colSpan={3} icon={Tags} title="Chưa có danh mục" />
               ) : (
                 categories.map((category) => (
                   <TableRow key={category.productCategoryId}>
                     <TableCell className="font-medium">
                       {category.categoryName}
                     </TableCell>
-                    <TableCell>{formatDateTime(category.createdAt)}</TableCell>
+                    <TableCell>{formatVnDateTime(category.createdAt)}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         size="sm"
@@ -158,7 +167,7 @@ export default function ProductCategoryManagementPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => void deleteCategory(category)}
+                        onClick={() => askDelete(category)}
                       >
                         Xóa
                       </Button>
@@ -198,6 +207,18 @@ export default function ProductCategoryManagementPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmationDialog
+        open={deleteTarget !== null}
+        title={`Xóa danh mục "${deleteTarget?.categoryName ?? ""}"?`}
+        description="Danh mục sẽ bị xóa. Không thể xóa danh mục đang được sản phẩm sử dụng."
+        confirmLabel="Xóa"
+        destructive
+        isLoading={isDeleting}
+        error={deleteError}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onConfirm={() => void deleteCategory()}
+      />
     </div>
   );
 }

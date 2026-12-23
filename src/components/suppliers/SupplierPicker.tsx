@@ -10,6 +10,7 @@ import { getApiErrorMessage } from "@/lib/apiError";
 import { supplierApiService } from "@/services/supplierApiService";
 import type { ApiSupplier } from "@/types";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
+import { ErrorState } from "@/components/common/ErrorState";
 
 interface SupplierPickerProps {
   id: string;
@@ -67,12 +68,12 @@ export function SupplierPicker({ id, value, selectedName, disabled, onSelect }: 
         {isLoading ? (
           <p role="status" className="px-2 py-3 text-sm text-muted-foreground">Đang tìm nhà cung cấp…</p>
         ) : suppliers.isError ? (
-          <div className="space-y-2 px-2 py-3">
-            <p role="alert" className="text-sm text-destructive">
-              {getApiErrorMessage(suppliers.error, "Không thể tải nhà cung cấp. Vui lòng thử lại.")}
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void suppliers.refetch()}>Thử lại</Button>
-          </div>
+          <ErrorState
+            inline
+            className="px-2 py-3"
+            message={getApiErrorMessage(suppliers.error, "Không thể tải nhà cung cấp. Vui lòng thử lại.")}
+            onRetry={() => void suppliers.refetch()}
+          />
         ) : suppliers.data?.content.length === 0 ? (
           <p className="px-2 py-3 text-sm text-muted-foreground">Không tìm thấy nhà cung cấp.</p>
         ) : (

@@ -14,7 +14,7 @@ const BASE = "/api/v1/support-requests";
 
 /**
  * Refunds and complaints, manager side (`StaffSupportRequestController`, MANAGER only — STAFF gets 403).
- * Every action but `claim` needs an IN_PROGRESS request claimed by the caller: 409 `INVALID_REQUEST_STATE` /
+ * Every action but `claim` needs an IN_PROGRESS request claimed by the caller: 409 `SUPPORT_REQUEST_NOT_PENDING` (claim) or `SUPPORT_REQUEST_NOT_IN_PROGRESS` /
  * 403 `NOT_CLAIMED_BY_YOU` otherwise. There is no endpoint to release a claim.
  */
 export const supportRequestService = {
@@ -64,7 +64,7 @@ export const supportRequestService = {
 
   /**
    * REFUND only. Records a transfer made by hand and creates the expense voucher; it moves no money.
-   * 404 `EXPENSE_CATEGORY_NOT_FOUND` while there is no REFUND expense category.
+   * 404 `SYSTEM_EXPENSE_CATEGORY_MISSING` while there is no REFUND expense category.
    */
   async completeRefund(id: string, proofImageUrl: string): Promise<ApiSupportRequest> {
     const res = await api.patch<ApiEnvelope<ApiSupportRequest>>(`${BASE}/${id}/complete`, { proofImageUrl });

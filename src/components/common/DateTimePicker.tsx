@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { CalendarIcon } from "lucide-react"
 import { format, isValid, parse } from "date-fns"
 import { vi } from "date-fns/locale"
+import { TZDate } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -14,9 +15,9 @@ const MINUTES = Array.from({ length: 60 }, (_, i) => i)
 const PERIODS = ["SA", "CH"] as const
 type Period = (typeof PERIODS)[number]
 
-function parseValue(value: string): Date | undefined {
+function parseValue(value: string, referenceDate: Date): Date | undefined {
   if (!value) return undefined
-  const parsed = parse(value, VALUE_FORMAT, new Date())
+  const parsed = parse(value, VALUE_FORMAT, referenceDate)
   return isValid(parsed) ? parsed : undefined
 }
 
@@ -84,6 +85,7 @@ interface DateTimePickerProps {
   minDate?: Date
   /** Latest selectable day (inclusive) — same time-of-day caveat as `minDate`. */
   maxDate?: Date
+  timeZone?: string
 }
 
 /**
@@ -93,9 +95,10 @@ interface DateTimePickerProps {
  * merged into one `Date` on every change, mirroring a native datetime-local widget without its
  * unthemed browser chrome.
  */
-export function DateTimePicker({ value, onChange, placeholder = "Chọn ngày giờ", className, disabled, id, minDate, maxDate }: DateTimePickerProps) {
-  const selected = parseValue(value)
-  const base = selected ?? new Date()
+export function DateTimePicker({ value, onChange, placeholder = "Chọn ngày giờ", className, disabled, id, minDate, maxDate, timeZone }: DateTimePickerProps) {
+  const now = timeZone ? new TZDate(Date.now(), timeZone) : new Date()
+  const selected = parseValue(value, now)
+  const base = selected ?? now
   const hour12 = toHour12(base.getHours())
   const minute = base.getMinutes()
   const period: Period = base.getHours() >= 12 ? "CH" : "SA"
@@ -105,7 +108,8 @@ export function DateTimePicker({ value, onChange, placeholder = "Chọn ngày gi
   ]
 
   function commit(patch: { date?: Date; hour12?: number; minute?: number; period?: Period }) {
-    const next = new Date(patch.date ?? base)
+    const chosenDate = patch.date ?? base
+    const next = timeZone ? new TZDate(chosenDate, timeZone) : new Date(chosenDate)
     next.setHours(to24Hour(patch.hour12 ?? hour12, patch.period ?? period), patch.minute ?? minute, 0, 0)
     onChange(format(next, VALUE_FORMAT))
   }
@@ -132,7 +136,8 @@ export function DateTimePicker({ value, onChange, placeholder = "Chọn ngày gi
             mode="single"
             locale={vi}
             selected={selected}
-            defaultMonth={selected}
+            defaultMonth={selected ?? (timeZone ? now : undefined)}
+            timeZone={timeZone}
             disabled={disabledMatchers.length > 0 ? disabledMatchers : undefined}
             onSelect={(day) => day && commit({ date: day })}
           />
@@ -146,7 +151,7 @@ export function DateTimePicker({ value, onChange, placeholder = "Chọn ngày gi
           <button type="button" className="text-sm text-primary hover:underline" onClick={() => onChange("")}>
             Xoá
           </button>
-          <button type="button" className="text-sm text-primary hover:underline" onClick={() => commit({ date: new Date() })}>
+          <button type="button" className="text-sm text-primary hover:underline" onClick={() => commit({ date: timeZone ? new TZDate(Date.now(), timeZone) : new Date() })}>
             Hôm nay
           </button>
         </div>

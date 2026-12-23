@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatVND } from "@/lib/format";
+import { VN_TIME_ZONE, parseVnDate } from "@/lib/vnTime";
 import { EMPTY_ROW, localDateToday, rowAmount, type DraftRow } from "@/lib/purchaseReceiptForm";
 import type { ApiProduct } from "@/types";
 
@@ -144,7 +145,8 @@ export function PurchaseReceiptItemsEditor({ rows, products, productById, onChan
                   onChange={(value) =>
                     updateRow(index, { expiryDate: value })
                   }
-                  minDate={new Date(localDateToday())}
+                  timeZone={VN_TIME_ZONE}
+                  minDate={parseVnDate(localDateToday())}
                 />
               </div>
               <div className="sm:col-span-4 flex items-center justify-between text-sm text-muted-foreground">

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 
 import { DataPagination } from "@/components/common/DataPagination";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -78,18 +79,16 @@ export default function VoucherManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Quản lý voucher</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tạo mã khuyến mãi, theo dõi lượt sử dụng và thời hạn áp dụng.
-          </p>
-        </div>
-        <Button onClick={() => openForm(null)}>
-          <Plus aria-hidden="true" />
-          Tạo voucher
-        </Button>
-      </div>
+      <PageHeader
+        title="Quản lý voucher"
+        description="Tạo mã khuyến mãi, theo dõi lượt sử dụng và thời hạn áp dụng."
+        actions={
+          <Button onClick={() => openForm(null)}>
+            <Plus aria-hidden="true" />
+            Tạo voucher
+          </Button>
+        }
+      />
 
       <VoucherSummaryCards />
 

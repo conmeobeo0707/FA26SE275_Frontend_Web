@@ -1,8 +1,10 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -11,7 +13,7 @@ import { ListItemCardSkeleton, LinesSkeleton, TableRowsSkeleton } from "@/compon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PageHeader } from "@/components/common/PageHeader"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime, formatVND } from "@/lib/format"
+import { formatVND } from "@/lib/format"
 import { stockInService } from "@/services/stockInService"
 import { supplierApiService } from "@/services/supplierApiService"
 import { supplierPaymentService } from "@/services/supplierPaymentService"
@@ -227,7 +229,7 @@ export default function SupplierDebtPage() {
                     <TableCell className={`text-right ${row.outstanding > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {formatVND(row.outstanding)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatDateTime(row.lastReceiptAt) : "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatVnDateTime(row.lastReceiptAt) : "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => openHistory(row.supplier)}>
                         Lịch sử
@@ -268,7 +270,7 @@ export default function SupplierDebtPage() {
                   {allocationEntries.map(({ note, value }) => (
                     <TableRow key={note.noteId}>
                       <TableCell className="font-medium">{note.code}</TableCell>
-                      <TableCell className="text-muted-foreground">{formatDateTime(note.receiptDate)}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatVnDateTime(note.receiptDate)}</TableCell>
                       <TableCell className="text-right">
                         {formatVND(note.debtAmount)}{" "}
                         {note.paymentStatus === "PARTIAL" && <Badge variant="outline">Một phần</Badge>}
@@ -325,14 +327,19 @@ export default function SupplierDebtPage() {
             {historyError && <p className="text-sm text-destructive">{historyError}</p>}
             {historyLoading && <ListItemCardSkeleton items={3} />}
             {!historyLoading && payments.length === 0 && !historyError && (
-              <p className="py-8 text-center text-sm text-muted-foreground">Chưa có phiếu thanh toán nào</p>
+              <EmptyState compact title="Chưa có phiếu thanh toán nào" />
             )}
             {payments.map((p) => (
               <div key={p.id} className="rounded-lg border p-3 text-sm">
-                <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => togglePayment(p.id)}>
+                <button
+                  type="button"
+                  aria-expanded={openPaymentId === p.id}
+                  className="flex w-full items-center justify-between rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  onClick={() => togglePayment(p.id)}
+                >
                   <div>
                     <p className="font-medium">{p.code}</p>
-                    <p className="text-xs text-muted-foreground">{formatDateTime(p.createdAt)}</p>
+                    <p className="text-xs text-muted-foreground">{formatVnDateTime(p.createdAt)}</p>
                   </div>
                   <span className="font-medium">{formatVND(p.amount)}</span>
                 </button>

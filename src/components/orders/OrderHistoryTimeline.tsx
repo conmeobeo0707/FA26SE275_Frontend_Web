@@ -1,8 +1,8 @@
-import { formatDateTime } from "@/lib/format"
 import { ORDER_STATUS_LABEL } from "@/lib/orderStatus"
 import { ApiOrderActorType, ApiOrderHistoryAction } from "@/types"
 import type { ApiOrder, ApiOrderHistory, ApiOrderStatus } from "@/types"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
+import { Timeline } from "@/components/common/Timeline"
 
 interface OrderHistoryTimelineProps {
   order: ApiOrder
@@ -58,25 +58,22 @@ export function OrderHistoryTimeline({ order, history, error }: OrderHistoryTime
       ) : history.length === 0 ? (
         <p className="text-muted-foreground">Chưa có lịch sử.</p>
       ) : (
-        <ol className="relative flex flex-col gap-3 border-l pl-4">
-          {[...history]
+        <Timeline
+          steps={[...history]
             .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-            .map((entry) => (
-              <li key={entry.id} className="relative">
-                <span
-                  aria-hidden
-                  className={`absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background ${
-                    entry.action === ApiOrderHistoryAction.Cancelled ? "bg-destructive" : "bg-primary"
-                  }`}
-                />
-                <p className="font-medium">{describe(entry)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDateTime(entry.createdAt)} · {actorName(entry, order)}
-                </p>
-                {entry.note && <p className="text-xs text-muted-foreground italic">{entry.note}</p>}
-              </li>
-            ))}
-        </ol>
+            .map((entry) => ({
+              key: entry.id,
+              tone: entry.action === ApiOrderHistoryAction.Cancelled ? "danger" : "primary",
+              title: describe(entry),
+              time: entry.createdAt,
+              body: (
+                <>
+                  <p className="text-xs text-muted-foreground">{actorName(entry, order)}</p>
+                  {entry.note && <p className="text-xs text-muted-foreground italic">{entry.note}</p>}
+                </>
+              ),
+            }))}
+        />
       )}
     </div>
   )

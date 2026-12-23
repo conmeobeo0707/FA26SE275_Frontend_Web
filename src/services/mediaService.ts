@@ -30,15 +30,15 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
-/** BE `MediaController.uploadVideo` limits: MP4/MOV/WebM, ≤ 100 MB. */
+/** BE `MediaController.uploadVideo` limits: MP4/MOV/WebM, ≤ 250 MB. */
 export const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm";
 const VIDEO_TYPES = new Set(VIDEO_ACCEPT.split(","));
-const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+const VIDEO_MAX_BYTES = 250 * 1024 * 1024;
 
 /** Video counterpart of `validateImageFile`. */
 export function validateVideoFile(file: File): string | null {
   if (!VIDEO_TYPES.has(file.type)) return "Video chỉ nhận định dạng MP4, MOV hoặc WebM.";
-  if (file.size > VIDEO_MAX_BYTES) return `Video quá lớn (${(file.size / 1024 / 1024).toFixed(0)} MB) — tối đa 100 MB.`;
+  if (file.size > VIDEO_MAX_BYTES) return `Video quá lớn (${(file.size / 1024 / 1024).toFixed(0)} MB) — tối đa 250 MB.`;
   return null;
 }
 

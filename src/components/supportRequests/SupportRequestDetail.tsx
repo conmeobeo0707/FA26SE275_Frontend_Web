@@ -4,6 +4,7 @@ import { Copy } from "lucide-react"
 
 import { Banner } from "@/components/common/Banner"
 import { Section } from "@/components/common/Section"
+import { Timeline, type TimelineStep } from "@/components/common/Timeline"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -14,7 +15,6 @@ import { formatDateTime, formatVND } from "@/lib/format"
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orderStatus"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { REPLACEMENT_CAUSE_LABEL } from "@/lib/supportRequestStatus"
-import { cn } from "@/lib/utils"
 import { ApiSupportRequestStatus } from "@/types"
 import type { ApiOrder, ApiSupportRequest } from "@/types"
 
@@ -153,19 +153,19 @@ export function SupportRequestDetail({ request, order, currentUserId, hasRefundC
 }
 
 function ProcessTimeline({ request, currentUserId }: { request: ApiSupportRequest; currentUserId?: string }) {
-  const steps: { key: string; dot: string; title: string; time?: string | null; body?: ReactNode }[] = [
-    { key: "sent", dot: "bg-muted-foreground/40", title: "Khách gửi yêu cầu", time: request.createdAt },
+  const steps: TimelineStep[] = [
+    { key: "sent", tone: "neutral", title: "Khách gửi yêu cầu", time: request.createdAt },
   ]
   if (request.claimedBy) {
     const name = request.claimedBy.id === currentUserId ? "Bạn" : (request.claimedBy.fullName ?? UNKNOWN_MANAGER)
-    steps.push({ key: "claimed", dot: "bg-primary", title: `${name} nhận xử lý`, time: request.claimedAt })
+    steps.push({ key: "claimed", tone: "primary", title: `${name} nhận xử lý`, time: request.claimedAt })
   }
   if (request.status === ApiSupportRequestStatus.Pending) {
-    steps.push({ key: "end", dot: "bg-warning", title: "Đang chờ tiếp nhận" })
+    steps.push({ key: "end", tone: "warning", title: "Đang chờ tiếp nhận" })
   } else if (request.status === ApiSupportRequestStatus.Rejected) {
     steps.push({
       key: "end",
-      dot: "bg-destructive",
+      tone: "danger",
       title: "Đã từ chối",
       time: request.resolvedAt,
       body: request.rejectReason && <p className="text-destructive">Lý do: {request.rejectReason}</p>,
@@ -173,7 +173,7 @@ function ProcessTimeline({ request, currentUserId }: { request: ApiSupportReques
   } else if (request.status === ApiSupportRequestStatus.Completed) {
     steps.push({
       key: "end",
-      dot: "bg-success",
+      tone: "success",
       title: request.type === "REFUND" ? "Đã hoàn tiền" : request.replacementOrderId ? "Đã tạo đơn giao bù" : "Đã phản hồi khách",
       time: request.resolvedAt,
       body: (
@@ -196,23 +196,7 @@ function ProcessTimeline({ request, currentUserId }: { request: ApiSupportReques
     })
   }
 
-  return (
-    <ol className="flex flex-col">
-      {steps.map((step, i) => (
-        <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
-          {i < steps.length - 1 && <span className="absolute top-3 left-[5px] h-full w-px bg-border" aria-hidden />}
-          <span className={cn("relative mt-1.5 size-[11px] shrink-0 rounded-full ring-2 ring-background", step.dot)} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <span className="font-medium">{step.title}</span>
-              {step.time && <span className="text-xs text-muted-foreground">{formatDateTime(step.time)}</span>}
-            </div>
-            {step.body}
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
+  return <Timeline steps={steps} />
 }
 
 function CopyRow({

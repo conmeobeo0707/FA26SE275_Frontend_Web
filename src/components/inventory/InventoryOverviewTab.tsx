@@ -1,13 +1,17 @@
+import { formatVnDate, formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useState } from "react"
-import { AlertTriangle, ClipboardList, Search, X } from "lucide-react"
+import { AlertTriangle, ClipboardList, Package, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 import { PageHeader } from "@/components/common/PageHeader"
+import { EmptyState } from "@/components/common/EmptyState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
+import { ErrorState } from "@/components/common/ErrorState"
+import { SearchInput } from "@/components/common/SearchInput"
+import { ProductThumbnail } from "@/components/common/ProductThumbnail"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import {
@@ -31,7 +35,6 @@ import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInven
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
 import { inventoryService } from "@/services/inventoryService"
 import { productApiService } from "@/services/productApiService"
-import { formatDate, formatDateTime } from "@/lib/format"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
 import { ApiProductStatus, type ApiStockLot } from "@/types"
@@ -159,7 +162,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
         )}
       />
 
-      {error && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={reload}>Thử lại</Button></div>}
+      {error && <ErrorState inline message={error} onRetry={reload} />}
       {canManage && alertMessage && <p role="status" className="text-sm text-muted-foreground">{alertMessage}</p>}
 
       {canManage && outCount > 0 && (
@@ -195,10 +198,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." className="pl-9" value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <SearchInput className="flex-1" aria-label="Tìm sản phẩm" placeholder="Tìm theo tên hoặc SKU..." value={search} maxLength={255} onChange={(e) => setSearch(e.target.value)} />
         <Select value={categoryFilter} onValueChange={(value) => { setCategoryFilter(value); setPage(0) }}>
           <SelectTrigger aria-label="Lọc theo danh mục" className="w-full sm:w-48"><SelectValue placeholder="Danh mục" /></SelectTrigger>
           <SelectContent>
@@ -273,7 +273,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                         <TableCell>{product?.productName ?? "Không rõ sản phẩm"}</TableCell>
                         <TableCell>{lot.lotCode}</TableCell>
                         <TableCell>{lot.currentQuantity} {product?.unit}</TableCell>
-                        <TableCell className="text-destructive">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell>
+                        <TableCell className="text-destructive">{lot.expiryDate ? formatVnDate(lot.expiryDate) : "—"}</TableCell>
                       </TableRow>
                     )
                   })}
@@ -287,15 +287,13 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
       {canManage && expiringError && <p role="alert" className="text-sm text-destructive">{expiringError}</p>}
       {canManage && expiringLots.length > 0 && <Card><CardContent className="p-0"><div className="border-b p-4 font-medium">Lô hàng sắp hết hạn trong 30 ngày</div><Table>
         <TableHeader><TableRow><TableHead>Sản phẩm</TableHead><TableHead>Mã lô</TableHead><TableHead>Số lượng còn</TableHead><TableHead>Hạn sử dụng</TableHead></TableRow></TableHeader>
-        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? "Không rõ sản phẩm"}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
+        <TableBody>{expiringLots.map((lot) => <TableRow key={lot.lotId}><TableCell>{items.find((item) => item.id === lot.productId)?.productName ?? "Không rõ sản phẩm"}</TableCell><TableCell>{lot.lotCode}</TableCell><TableCell>{lot.currentQuantity}</TableCell><TableCell className="text-warning">{lot.expiryDate ? formatVnDate(lot.expiryDate) : "—"}</TableCell></TableRow>)}</TableBody>
       </Table></CardContent></Card>}
 
       <Card>
         <CardContent className="p-0">
           {!isLoading && filteredItems.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-sm text-muted-foreground">Không tìm thấy sản phẩm nào phù hợp</p>
-            </div>
+            <EmptyState icon={Package} title="Không tìm thấy sản phẩm nào phù hợp" />
           ) : (
             <Table>
               <TableHeader>
@@ -323,7 +321,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                 ) : pageItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <img loading="lazy" src={item.productImage} alt={item.productName} className="size-8 rounded object-cover" />
+                      <ProductThumbnail src={item.productImage} alt={item.productName} className="size-8 rounded" />
                     </TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
                     <TableCell className="text-muted-foreground">{item.sku}</TableCell>
@@ -338,7 +336,7 @@ export function InventoryOverviewTab({ canManage }: InventoryOverviewTabProps) {
                     <TableCell>
                       <Badge className={STATUS_TONE_CLASS[PRODUCT_STATUS_TONE[item.productStatus]]}>{PRODUCT_STATUS_LABEL[item.productStatus]}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(item.lastUpdated)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(item.lastUpdated)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

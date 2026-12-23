@@ -1,17 +1,16 @@
-import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
+import { Timeline, type TimelineStep } from "@/components/common/Timeline"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { formatDateTime, initialsOf } from "@/lib/format"
+import { initialsOf } from "@/lib/format"
 import { handlerName } from "@/lib/requestQuoteStatus"
-import { cn } from "@/lib/utils"
 import type { ApiActorSummary, ApiRequestQuote } from "@/types"
 
 function ActorAvatar({ actor }: { actor: ApiActorSummary }) {
   return (
     <Avatar size="sm">
       {actor.avatarUrl && <AvatarImage src={actor.avatarUrl} alt={actor.fullName ?? ""} />}
-      <AvatarFallback className="text-[10px]">{actor.fullName ? initialsOf(actor.fullName) : "?"}</AvatarFallback>
+      <AvatarFallback>{actor.fullName ? initialsOf(actor.fullName) : "?"}</AvatarFallback>
     </Avatar>
   )
 }
@@ -29,15 +28,15 @@ export function RequestQuoteTimeline({
   currentUserId?: string
   ordersPath: string
 }) {
-  const steps: { key: string; dot: string; title: ReactNode; body?: ReactNode; time?: string }[] = [
-    { key: "sent", dot: "bg-muted-foreground/40", title: "Khách gửi yêu cầu", time: quote.createdAt },
+  const steps: TimelineStep[] = [
+    { key: "sent", tone: "neutral", title: "Khách gửi yêu cầu", time: quote.createdAt },
   ]
 
   if (quote.handledBy) {
     const isMe = quote.handledBy.id === currentUserId
     steps.push({
       key: "handled",
-      dot: "bg-primary",
+      tone: "primary",
       title: (
         <span className="flex items-center gap-2">
           <ActorAvatar actor={quote.handledBy} />
@@ -50,12 +49,12 @@ export function RequestQuoteTimeline({
 
   switch (quote.status) {
     case "PENDING":
-      steps.push({ key: "end", dot: "bg-warning", title: "Đang chờ nhân viên tiếp nhận" })
+      steps.push({ key: "end", tone: "warning", title: "Đang chờ nhân viên tiếp nhận" })
       break
     case "IN_PROGRESS":
       steps.push({
         key: "end",
-        dot: "bg-primary/40",
+        tone: "primarySoft",
         title: "Đang liên hệ khách để xác nhận đơn",
         body: quote.resultNote ? (
           <p className="text-muted-foreground italic">Ghi chú kết quả trước đó: {quote.resultNote}</p>
@@ -65,7 +64,7 @@ export function RequestQuoteTimeline({
     case "ORDERED":
       steps.push({
         key: "end",
-        dot: "bg-success",
+        tone: "success",
         title: "Đã tạo đơn",
         body: (
           <>
@@ -87,31 +86,15 @@ export function RequestQuoteTimeline({
     case "REJECTED":
       steps.push({
         key: "end",
-        dot: "bg-destructive",
+        tone: "danger",
         title: "Đã từ chối",
         body: quote.rejectReason ? <p className="text-destructive">Lý do: {quote.rejectReason}</p> : undefined,
       })
       break
     case "CANCELLED":
-      steps.push({ key: "end", dot: "bg-muted-foreground", title: "Khách đã hủy yêu cầu" })
+      steps.push({ key: "end", tone: "muted", title: "Khách đã hủy yêu cầu" })
       break
   }
 
-  return (
-    <ol className="flex flex-col">
-      {steps.map((step, i) => (
-        <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
-          {i < steps.length - 1 && <span className="absolute top-3 left-[5px] h-full w-px bg-border" aria-hidden />}
-          <span className={cn("relative mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-2 ring-background", step.dot)} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <span className="font-medium">{step.title}</span>
-              {step.time && <span className="text-xs text-muted-foreground">{formatDateTime(step.time)}</span>}
-            </div>
-            {step.body}
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
+  return <Timeline steps={steps} />
 }

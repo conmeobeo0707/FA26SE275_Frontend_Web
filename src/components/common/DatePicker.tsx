@@ -1,6 +1,7 @@
 import { CalendarIcon } from "lucide-react"
 import { format, isValid, parse } from "date-fns"
 import { vi } from "date-fns/locale"
+import { TZDate } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -22,6 +23,7 @@ interface DatePickerProps {
   minDate?: Date
   /** Latest selectable date (inclusive) — e.g. pass the paired "to" date on a "from" picker. */
   maxDate?: Date
+  timeZone?: string
 }
 
 /** Popover + Calendar date picker that reads/writes the same "yyyy-MM-dd" string a native date input would, so it drops into existing form state without changing it. */
@@ -34,8 +36,10 @@ export function DatePicker({
   id,
   minDate,
   maxDate,
+  timeZone,
 }: DatePickerProps) {
-  const parsed = value ? parse(value, VALUE_FORMAT, new Date()) : undefined
+  const now = timeZone ? new TZDate(Date.now(), timeZone) : new Date()
+  const parsed = value ? parse(value, VALUE_FORMAT, now) : undefined
   const selected = parsed && isValid(parsed) ? parsed : undefined
   const disabledMatchers = [
     ...(minDate ? [{ before: minDate }] : []),
@@ -65,7 +69,8 @@ export function DatePicker({
           mode="single"
           locale={vi}
           selected={selected}
-          defaultMonth={selected}
+          defaultMonth={selected ?? (timeZone ? now : undefined)}
+          timeZone={timeZone}
           disabled={disabledMatchers.length > 0 ? disabledMatchers : undefined}
           onSelect={(date) => onChange(date ? format(date, VALUE_FORMAT) : "")}
         />

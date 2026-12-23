@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/config/routes";
+import { IconCircle } from "@/components/common/IconCircle";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -51,9 +52,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 function ErrorFallback({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="flex size-16 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-        <TriangleAlert className="size-8" aria-hidden="true" />
-      </span>
+      <IconCircle icon={TriangleAlert} size="xl" tone="danger" />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Trang gặp sự cố</h1>
         <p className="mt-2 text-sm text-muted-foreground">

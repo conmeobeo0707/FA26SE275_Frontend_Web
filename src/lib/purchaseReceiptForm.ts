@@ -1,27 +1,14 @@
 import type { ApiStockInDetail, StockInItemRequest } from "@/types";
 
-// The stock-in API stores receipt dates in Vietnam wall-clock time.
-const receiptDateFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+import { vnDateTimeInput, vnToday } from "@/lib/vnTime";
 
-/** Now in Vietnam, as a `datetime-local` value. */
+/** Now in Vietnam, as a datetime-local value. */
 export function currentReceiptDateTime() {
-  const parts = Object.fromEntries(
-    receiptDateFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  return vnDateTimeInput();
 }
 
 export function localDateToday() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return vnToday();
 }
 
 export interface DraftRow {
@@ -56,7 +43,7 @@ export function emptyReceiptForm(): ReceiptForm {
 export function receiptFormFromDetail({ note, items }: ApiStockInDetail): ReceiptForm {
   return {
     supplierId: note.supplierId,
-    receiptDate: note.receiptDate ? note.receiptDate.slice(0, 16) : "",
+    receiptDate: note.receiptDate ? vnDateTimeInput(note.receiptDate) : "",
     paidAmount: String(note.paidAmount ?? 0),
     note: note.note ?? "",
     rows: items.map((item) => ({

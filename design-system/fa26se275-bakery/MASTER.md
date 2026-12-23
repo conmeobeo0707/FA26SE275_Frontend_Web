@@ -69,6 +69,24 @@ modes must be checked before shipping a new component.
   (pattern: `SuppliersView`, `OrdersView`, `DamagedGoodsView`, `InventoryView`) — when a Staff and Manager page
   render near-identical UI, extend the shared view with a prop instead of forking a second page.
 - Icons: Lucide (`lucide-react`) only, consistent stroke width — no emoji as a structural icon.
+- Empty lists/tables/sections: `EmptyState` (or `TableEmptyRow` inside a `TableBody`) from
+  `src/components/common/EmptyState.tsx` — icon in an `IconCircle`, a title (bold only when a `description`
+  follows), optional action button; `compact` inside cards, sheets and dialogs. Don't hand-write a
+  `py-16 text-center` message.
+- Coloured notes: `Banner` (`src/components/common/Banner.tsx`) with `tone="info" | "warning" | "danger"`;
+  `onDismiss` adds a close button. Use `tone="danger"` for a failed action/load instead of a hand-made
+  `border-destructive/30 bg-destructive/10` box.
+- Ratings: `StarRating` (`src/components/common/StarRating.tsx`), rounded to the nearest whole star.
+- Confirmations: `ConfirmationDialog`, never `window.confirm`.
+- Failed loads: `ErrorState` (or `TableErrorRow`) from `src/components/common/ErrorState.tsx` — red message +
+  outline "Thử lại" button with `RotateCw`; `inline` inside forms/dialogs, `compact` inside cards/sheets. A
+  page-level error above content that stays visible: `Banner tone="danger" action={…}`.
+- Step history (request, support, order): `Timeline` (`src/components/common/Timeline.tsx`) — map your data to
+  `{ key, tone, title, time, body }` steps; don't draw dots and lines by hand.
+- Recipe content (ingredients, tools, steps, a comment): `src/components/recipes/RecipeDetailSections.tsx` —
+  shared by the public recipe page and the baker staff's recipe detail.
+- Search boxes: `SearchInput` (`src/components/common/SearchInput.tsx`) — icon on the left, `onClear` adds ×;
+  `className` sizes the box.
 
 ## Style / Pattern
 

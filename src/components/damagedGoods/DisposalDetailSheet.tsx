@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import type { DisposalDetailState } from "@/hooks/useDisposalDetail";
 import { useLotCodes } from "@/hooks/useLotCodes";
 import { disposalDescription, disposalStatus } from "@/lib/disposal";
-import { formatDateTime, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import type { ApiProduct } from "@/types";
 
 interface DisposalDetailSheetProps {
@@ -37,14 +38,14 @@ export function DisposalDetailSheet({ disposal, productById }: DisposalDetailShe
             <div className="px-4">
               <dl className="mb-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="font-medium">Lý do xuất hủy</dt><dd>{disposalInfo?.reason || "—"}</dd></div>
-                <div><dt className="font-medium">Ngày lập</dt><dd>{formatDateTime(detail.note.createdAt)}</dd></div>
+                <div><dt className="font-medium">Ngày lập</dt><dd>{formatVnDateTime(detail.note.createdAt)}</dd></div>
                 <div className="sm:col-span-2"><dt className="font-medium">Ghi chú</dt><dd className="whitespace-pre-wrap break-words">{disposalInfo?.memo || "—"}</dd></div>
                 {detail.note.stocktakeNoteId && <div><dt>Phiếu kiểm kho</dt><dd>{detail.note.note}</dd></div>}
                 <div><dt>Người lập</dt><dd>{detail.createdByName ?? (detail.note.createdBy ? "Không rõ người lập" : "—")}</dd></div>
                 <div><dt>Người duyệt</dt><dd>{detail.approvedByName ?? (detail.note.approvedBy ? "Không rõ người duyệt" : "—")}</dd></div>
-                {detail.note.approvedAt && <div><dt>Thời điểm duyệt</dt><dd>{formatDateTime(detail.note.approvedAt)}</dd></div>}
-                {detail.note.startedAt && <div><dt>Bắt đầu hủy</dt><dd>{formatDateTime(detail.note.startedAt)}</dd></div>}
-                {detail.note.completedAt && <div><dt>Hoàn tất hủy</dt><dd>{formatDateTime(detail.note.completedAt)}</dd></div>}
+                {detail.note.approvedAt && <div><dt>Thời điểm duyệt</dt><dd>{formatVnDateTime(detail.note.approvedAt)}</dd></div>}
+                {detail.note.startedAt && <div><dt>Bắt đầu hủy</dt><dd>{formatVnDateTime(detail.note.startedAt)}</dd></div>}
+                {detail.note.completedAt && <div><dt>Hoàn tất hủy</dt><dd>{formatVnDateTime(detail.note.completedAt)}</dd></div>}
                 {detail.note.rejectionReason && <div><dt>Lý do từ chối</dt><dd>{detail.note.rejectionReason}</dd></div>}
               </dl>
               <Table>

@@ -20,6 +20,7 @@ import { formatNumber, formatVND } from "@/lib/format"
 import { requestQuoteService } from "@/services/requestQuoteService"
 import { staffCustomerAddressService } from "@/services/staffCustomerAddressService"
 import { readChangedQuotePrice, staffOrderService } from "@/services/staffOrderService"
+import { ErrorState } from "@/components/common/ErrorState"
 import type {
   ApiCustomerAddress,
   ApiOrder,
@@ -241,7 +242,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
         setError("Không thể tạo đơn vì có sản phẩm trong yêu cầu hiện không còn bán. Hãy liên hệ khách hoặc từ chối yêu cầu.")
         return
       }
-      if (code === "CONFLICT") {
+      if (code === "EXPIRY_DISCOUNT_STOCK_CHANGED") {
         // Stock (usually the near-expiry lots) moved while the order was being made: price it again, keep what was typed.
         setConfirmedPrice(null)
         invalidateRates()
@@ -307,10 +308,7 @@ export function CreateOrderDialog({ open, onOpenChange, onCreated, initialQuote 
             <p className="text-sm font-medium">Sản phẩm</p>
             {priceQuery.isFetching && !confirmedPrice && <p className="text-sm text-muted-foreground">Đang tính giá đặt sỉ…</p>}
             {priceQuery.isError && !confirmedPrice && (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
-                <p>{getApiErrorMessage(priceQuery.error, "Không tải được giá đặt sỉ.")}</p>
-                <Button type="button" size="sm" variant="outline" onClick={() => void priceQuery.refetch()}>Thử lại</Button>
-              </div>
+              <ErrorState inline message={getApiErrorMessage(priceQuery.error, "Không tải được giá đặt sỉ.")} onRetry={() => void priceQuery.refetch()} />
             )}
             {changedPrice && (
               <div role="alert" className="grid gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">

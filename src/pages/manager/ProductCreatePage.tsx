@@ -1,3 +1,4 @@
+import { formatVnDate } from "@/lib/vnTime";
 import { useEffect, useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -5,7 +6,7 @@ import { ArrowLeft, Plus } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { PRODUCT_STATUS_LABEL } from "@/lib/productStatus"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDate, formatNumber, formatVND } from "@/lib/format"
+import { formatNumber, formatVND } from "@/lib/format"
 import { mediaService } from "@/services/mediaService"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
@@ -13,10 +14,13 @@ import { ApiProductStatus } from "@/types"
 import type { ApiProduct, ApiProductCategory, ComboItemRequest, ProductUpsertRequest } from "@/types"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/common/PageHeader"
+import { Banner } from "@/components/common/Banner"
+import { ErrorState } from "@/components/common/ErrorState"
 import { Card, CardContent } from "@/components/ui/card"
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
@@ -194,8 +198,8 @@ function ProductForm({ productId }: { productId?: string }) {
           imgUrl: product.imgUrl ?? "",
         })
       })
-      .catch(() => {
-        if (isMounted) setProductLoadError("Không thể tải thông tin sản phẩm. Vui lòng thử lại.")
+      .catch((error) => {
+        if (isMounted) setProductLoadError(getApiErrorMessage(error, "Không thể tải thông tin sản phẩm. Vui lòng thử lại."))
       })
       .finally(() => {
         if (isMounted) setIsLoadingProduct(false)
@@ -456,7 +460,7 @@ function ProductForm({ productId }: { productId?: string }) {
       <form onSubmit={handleCreateProduct}>
         <Card>
           <CardContent className="grid gap-6 p-5 sm:p-6">
-            {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
+            {error && <Banner tone="danger">{error}</Banner>}
 
             <section className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
               <div className="flex flex-col gap-2">
@@ -619,7 +623,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     <p className="font-medium">Theo cấu hình đã lưu</p>
                     <p className="text-muted-foreground">
                       Hạn gần nhất của hàng còn bán được: {loadedProduct.nearestSaleableExpiryDate
-                        ? formatDate(loadedProduct.nearestSaleableExpiryDate) : "—"}
+                        ? formatVnDate(loadedProduct.nearestSaleableExpiryDate) : "—"}
                     </p>
                     {loadedProduct.units.filter((unit) => unit.status === ApiProductStatus.Active && unit.sale).map((unit) => (
                       <p key={unit.unitId}>
@@ -647,10 +651,11 @@ function ProductForm({ productId }: { productId?: string }) {
                 {isLoadingProducts && <Skeleton className="h-9 w-full" />}
                 {nestedWeights.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(nestedWeights.error, "Không thể tính khối lượng thành phần.")}</p>}
                 {comboProducts.isError && (
-                  <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
-                    Không thể tải danh sách sản phẩm để cấu hình combo.
-                    <Button type="button" variant="outline" size="sm" onClick={() => void comboProducts.refetch()}>Thử lại</Button>
-                  </div>
+                  <ErrorState
+                    inline
+                    message={getApiErrorMessage(comboProducts.error, "Không thể tải danh sách sản phẩm để cấu hình combo.")}
+                    onRetry={() => void comboProducts.refetch()}
+                  />
                 )}
                 {!comboProducts.isError && !isLoadingProducts && availableProducts.length === 0 && <p className="text-sm text-destructive">Chưa có sản phẩm phù hợp để chọn làm thành phần combo.</p>}
                 <div className="grid gap-3">
@@ -682,7 +687,7 @@ function ProductForm({ productId }: { productId?: string }) {
                         </div>
                         {component.productId && <p className="text-xs text-muted-foreground sm:col-span-3">
                           {componentBase
-                            ? `1 ${componentBase.unitName} · ${componentBase.weightGram ?? "Chưa có"} g · ${componentBase.sellingPrice.toLocaleString("vi-VN")} ₫`
+                            ? `1 ${componentBase.unitName} · ${componentBase.weightGram ?? "Chưa có"} g · ${formatVND(componentBase.sellingPrice)}`
                             : "Thành phần chưa có đơn vị cơ sở đang hoạt động."}
                         </p>}
                         <Button type="button" variant="ghost" disabled={form.comboComponents.length === 1} onClick={() => setForm((currentForm) => ({
@@ -713,7 +718,19 @@ function ProductForm({ productId }: { productId?: string }) {
                 }))}><Plus className="mr-2 size-4" />Thêm đơn vị</Button>
               </div>
 
-              <div className="grid gap-3">
+              {/* One radio group across the unit rows: exactly one unit is the base. */}
+              <RadioGroup
+                aria-label="Đơn vị cơ sở"
+                value={String(form.units.findIndex((unit) => unit.base))}
+                onValueChange={(value) => setForm((currentForm) => ({
+                  ...currentForm,
+                  units: currentForm.units.map((currentUnit, unitIndex) => ({
+                    ...currentUnit,
+                    base: unitIndex === Number(value),
+                    conversionFactor: unitIndex === Number(value) ? "1" : currentUnit.conversionFactor,
+                  })),
+                }))}
+              >
                 {form.units.map((unit, index) => (
                   <div key={`unit-${index}`} className="grid gap-3 rounded-md border p-4 sm:grid-cols-[1fr_120px_140px_150px_auto] sm:items-end">
                     <div className="grid gap-1.5">
@@ -745,14 +762,7 @@ function ProductForm({ productId }: { productId?: string }) {
                       }))} />
                     </div>}
                     <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                      <label className="flex items-center gap-2 text-sm"><input type="radio" name="create-product-base-unit" checked={unit.base} onChange={() => setForm((currentForm) => ({
-                        ...currentForm,
-                        units: currentForm.units.map((currentUnit, unitIndex) => ({
-                          ...currentUnit,
-                          base: unitIndex === index,
-                          conversionFactor: unitIndex === index ? "1" : currentUnit.conversionFactor,
-                        })),
-                      }))} /> Cơ sở</label>
+                      <label className="flex items-center gap-2 text-sm"><RadioGroupItem value={String(index)} /> Cơ sở</label>
                       <label className="flex items-center gap-2 text-sm"><Switch checked={unit.sale} onCheckedChange={(sale) => setForm((currentForm) => ({
                         ...currentForm,
                         units: currentForm.units.map((currentUnit, unitIndex) => unitIndex === index ? { ...currentUnit, sale } : currentUnit),
@@ -769,7 +779,7 @@ function ProductForm({ productId }: { productId?: string }) {
                     </div>
                   </div>
                 ))}
-              </div>
+              </RadioGroup>
             </section>
 
             <div className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">

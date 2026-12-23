@@ -7,9 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinesSkeleton, ListItemCardSkeleton, StatCardSkeleton } from "@/components/ui/skeleton-patterns";
-import { IconCircle } from "@/components/common/IconCircle";
+import { EmptyState } from "@/components/common/EmptyState";
+import { formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
+import { ErrorState } from "@/components/common/ErrorState";
 import { ROUTES } from "@/config/routes";
 import { cn } from "@/lib/utils";
 import { recommendationApiService } from "@/services/recommendationApiService";
@@ -37,10 +39,6 @@ const DIFFICULTIES = [
 
 function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
-}
-
-function formatNumber(value: number): string {
-  return value.toLocaleString("vi-VN");
 }
 
 function WeightsPanel({ knowledge }: { knowledge: KnowledgeResponse }) {
@@ -153,10 +151,7 @@ function LearnedHobbiesPanel({ knowledge }: { knowledge: KnowledgeResponse }) {
       </CardHeader>
       <CardContent>
         {hobbies.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <IconCircle icon={Sparkles} size="lg" />
-            <p className="text-sm text-muted-foreground">Chưa có sở thích nào đủ dữ liệu để học (cần ≥5 lượt thích).</p>
-          </div>
+          <EmptyState icon={Sparkles} title="Chưa có sở thích nào đủ dữ liệu để học (cần ≥5 lượt thích)." />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {hobbies.map((hobby) => (
@@ -292,12 +287,8 @@ export default function RecommendationKnowledgePage() {
 
       {!isLoading && error && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" onClick={reload}>
-              <RefreshCw className="h-4 w-4" />
-              Thử lại
-            </Button>
+          <CardContent>
+            <ErrorState message={error} onRetry={reload} />
           </CardContent>
         </Card>
       )}

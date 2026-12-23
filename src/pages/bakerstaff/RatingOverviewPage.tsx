@@ -3,7 +3,10 @@ import { Star, MessageSquareOff } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Banner } from "@/components/common/Banner";
+import { EmptyState } from "@/components/common/EmptyState";
 import { RecipeCoverImage } from "@/components/common/RecipeCoverImage";
+import { StarRating } from "@/components/common/StarRating";
 import { useAuth } from "@/hooks/useAuth";
 import { recipeApiService } from "@/services/recipeApiService";
 import { recipeRatingService } from "@/services/recipeRatingService";
@@ -20,19 +23,6 @@ interface RatingSummary {
 // `average`/`count` come straight from the recipe's server-computed `averageRating`/`ratingCount`
 // (source of truth). recipeRatingService only exposes raw per-user scores, so every rating is still
 // fetched (paginated in full, not just a sample) to draw the 1-5 star distribution breakdown.
-
-function StarRow({ value }: { value: number }) {
-  return (
-    <div className="flex items-center gap-0.5" aria-hidden>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Star
-          key={i}
-          className={`h-4 w-4 ${value >= i - 0.25 ? RATING_STAR_CLASS : "text-muted-foreground/30"}`}
-        />
-      ))}
-    </div>
-  );
-}
 
 export default function RatingOverviewPage() {
   const { user } = useAuth();
@@ -88,9 +78,7 @@ export default function RatingOverviewPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Tổng quan đánh giá" description="Xem điểm đánh giá trung bình và phân bố đánh giá theo từng công thức." />
       {error && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </p>
+        <Banner tone="danger">{error}</Banner>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         {isLoading &&
@@ -114,10 +102,7 @@ export default function RatingOverviewPage() {
           ))}
 
         {!isLoading && recipes.length === 0 && !error && (
-          <div className="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-            <Star className="h-8 w-8" />
-            <p className="text-sm">Bạn chưa có công thức nào để hiển thị đánh giá.</p>
-          </div>
+          <EmptyState className="col-span-full" icon={Star} title="Bạn chưa có công thức nào để hiển thị đánh giá." />
         )}
 
         {!isLoading &&
@@ -141,7 +126,7 @@ export default function RatingOverviewPage() {
                         <div className="flex items-center gap-3">
                           <span className="text-3xl font-bold leading-none">{rating.average.toFixed(1)}</span>
                           <div className="space-y-1">
-                            <StarRow value={rating.average} />
+                            <StarRating value={rating.average} size="md" />
                             <p className="text-xs text-muted-foreground">{rating.count} đánh giá</p>
                           </div>
                         </div>

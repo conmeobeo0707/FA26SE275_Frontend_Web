@@ -1,10 +1,13 @@
+import { formatVnDateTime, parseVnDate } from "@/lib/vnTime";
 import { useQuery } from "@tanstack/react-query"
+import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime, formatVND } from "@/lib/format"
+import { formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 
 interface ProductUnitPriceHistoryDialogProps {
@@ -22,7 +25,7 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
     enabled: !!unit,
   })
   const rows = [...(historyQuery.data ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    (a, b) => parseVnDate(b.createdAt).getTime() - parseVnDate(a.createdAt).getTime(),
   )
 
   return (
@@ -33,11 +36,14 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
           <DialogDescription>Các lần thay đổi giá bán của đơn vị này, mới nhất ở trên.</DialogDescription>
         </DialogHeader>
         {historyQuery.isError ? (
-          <p role="alert" className="py-8 text-center text-sm text-destructive">
-            {getApiErrorMessage(historyQuery.error, "Không tải được lịch sử giá.")}
-          </p>
+          <ErrorState
+            compact
+            message={getApiErrorMessage(historyQuery.error, "Không tải được lịch sử giá.")}
+            onRetry={() => void historyQuery.refetch()}
+            isRetrying={historyQuery.isFetching}
+          />
         ) : !historyQuery.isLoading && rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Chưa có lịch sử thay đổi giá</p>
+          <EmptyState compact title="Chưa có lịch sử thay đổi giá" />
         ) : (
           <div className="max-h-80 overflow-y-auto">
             <Table>
@@ -56,7 +62,7 @@ export function ProductUnitPriceHistoryDialog({ productId, unit, onOpenChange }:
                   </TableRow>
                 ) : rows.map((row) => (
                   <TableRow key={row.unitHistoryId}>
-                    <TableCell className="text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(row.createdAt)}</TableCell>
                     <TableCell className="text-right font-medium">{formatVND(row.sellingPrice)}</TableCell>
                   </TableRow>
                 ))}
