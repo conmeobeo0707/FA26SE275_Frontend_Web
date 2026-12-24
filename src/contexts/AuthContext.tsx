@@ -7,7 +7,6 @@ import { connectNotificationSocket, disconnectNotificationSocket } from "@/servi
 import type {
   AuthContextValue,
   LoginCredentials,
-  OnboardingPayload,
   RegisterPayload,
   UpdateProfilePayload,
   User,
@@ -71,12 +70,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyEmail = useCallback((code: string) => authService.verifyEmail(code), []);
 
-  const completeOnboarding = useCallback(async (payload: OnboardingPayload) => {
-    const updatedUser = await authService.completeOnboarding(payload);
-    setUser(updatedUser);
-    return updatedUser;
-  }, []);
-
   const logout = useCallback(() => {
     authService.logout();
     disconnectNotificationSocket();
@@ -117,7 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resendVerificationCode: authService.resendVerificationCode,
       cancelRegistration: authService.cancelRegistration,
       getPendingVerification: authService.getPendingVerification,
-      completeOnboarding,
       updateProfile,
       uploadAvatar,
       removeAvatar,
@@ -129,7 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       verifyEmail,
-      completeOnboarding,
       updateProfile,
       uploadAvatar,
       removeAvatar,

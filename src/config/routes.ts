@@ -10,7 +10,6 @@ export const ROUTES = {
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",
-  onboarding: "/onboarding",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   unauthorized: "/unauthorized",
@@ -117,7 +116,7 @@ export interface RedirectFrom {
   hash?: string;
 }
 
-/** Router state ProtectedRoute attaches when redirecting to /login or /onboarding. */
+/** Router state ProtectedRoute attaches when redirecting to /login. */
 export interface RedirectState {
   from?: RedirectFrom;
 }
@@ -139,7 +138,7 @@ const SHARED_AUTHENTICATED_PATHS: readonly string[] = [
 ];
 
 /**
- * Where to send a user after login (or onboarding): back to the page they
+ * Where to send a user after login: back to the page they
  * originally asked for, query and hash included, when their role may open it;
  * otherwise their role's dashboard. A page for another role (e.g. an /admin
  * link opened by a staff account) falls back to the dashboard instead of

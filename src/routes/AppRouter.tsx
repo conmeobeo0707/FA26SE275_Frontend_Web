@@ -37,7 +37,6 @@ const Register = lazy(() => import("@/pages/auth/Register"));
 const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
-const Onboarding = lazy(() => import("@/pages/auth/Onboarding"));
 const Unauthorized = lazy(() => import("@/pages/errors/Unauthorized"));
 const CustomerNotice = lazy(() => import("@/pages/errors/CustomerNotice"));
 const Settings = lazy(() => import("@/pages/dashboard/Settings"));
@@ -255,9 +254,6 @@ export function AppRouter() {
 
       {/* Authenticated */}
       <Route element={<ProtectedRoute />}>
-        <Route element={<AuthLayout />}>
-          <Route path={ROUTES.onboarding} element={<Onboarding />} />
-        </Route>
         <Route element={<DashboardLayout />}>
           {/* Legacy /dashboard bookmarks: send the user to their role's dashboard. */}
           <Route path={ROUTES.dashboard} element={<DashboardRedirect />} />
