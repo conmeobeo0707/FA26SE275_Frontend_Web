@@ -78,7 +78,7 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onView, onEd
 
                   return (
                     <TableRow key={voucher.id}>
-                      <TableCell className="min-w-48 max-w-72">
+                      <TableCell className="min-w-40">
                         <button
                           type="button"
                           className="font-mono font-semibold hover:underline"
@@ -87,7 +87,8 @@ export function VoucherTable({ vouchers, isLoading, error, onRetry, onView, onEd
                           {voucher.code}
                         </button>
                         {subtitle && (
-                          <p className="truncate text-sm text-muted-foreground" title={subtitle}>
+                          // Width on the inner block: auto-layout tables ignore max-width on <td>.
+                          <p className="max-w-56 truncate text-sm text-muted-foreground xl:max-w-72" title={subtitle}>
                             {subtitle}
                           </p>
                         )}

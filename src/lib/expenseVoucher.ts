@@ -21,6 +21,16 @@ export const EXPENSE_CATEGORY_TYPE_LABEL: Record<ExpenseCategoryType, string> = 
   OTHER: "Khác",
 }
 
+/**
+ * What staff should know about a category type, or `null`. SALARY is manager-only (see below);
+ * the BE creates SHIPPING vouchers for replacement orders and REFUND vouchers for completed refunds.
+ */
+export const EXPENSE_CATEGORY_TYPE_NOTE: Partial<Record<ExpenseCategoryType, string>> = {
+  SALARY: "Chỉ Quản lý được tạo phiếu",
+  SHIPPING: "Hệ thống tự tạo khi giao đơn bù",
+  REFUND: "Hệ thống tự tạo khi hoàn tiền khiếu nại",
+}
+
 // BE `ExpenseVoucherServiceImpl.create/update` rejects non-managers with `REQUIRE_MANAGER_ROLE`
 // when the category type is SALARY — there is no per-category flag in `ExpenseCategoryResponse`.
 const MANAGER_ONLY_CATEGORY_TYPES: ReadonlySet<ExpenseCategoryType> = new Set<ExpenseCategoryType>(["SALARY"])

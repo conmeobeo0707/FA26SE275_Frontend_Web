@@ -67,8 +67,9 @@ export function ReceiptVoucherTable({ vouchers, isLoading, error, onRetry, onVie
                     <TableCell className="whitespace-nowrap">
                       <Badge variant="outline">{v.receiptCategoryName}</Badge>
                     </TableCell>
-                    <TableCell className="max-w-80 text-muted-foreground">
-                      <p className="truncate" title={v.note ?? undefined}>
+                    <TableCell className="text-muted-foreground">
+                      {/* Width on the inner block: auto-layout tables ignore max-width on <td>. */}
+                      <p className="max-w-48 truncate xl:max-w-72" title={v.note ?? undefined}>
                         {v.note ?? "—"}
                       </p>
                     </TableCell>
