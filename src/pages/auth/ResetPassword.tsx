@@ -131,7 +131,7 @@ export default function ResetPassword() {
                 </FormItem>
               )}
             />
-            {error && <p className="text-center text-sm text-destructive">{error}</p>}
+            {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang đặt lại…" : "Đặt lại mật khẩu"}
             </Button>

@@ -141,7 +141,7 @@ export default function Register() {
                 </FormItem>
               )}
             />
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
             </Button>

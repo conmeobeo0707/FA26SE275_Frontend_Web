@@ -1,5 +1,6 @@
 import { BookOpen, UserCog, UserPlus, Users } from "lucide-react";
 
+import { ErrorState } from "@/components/common/ErrorState";
 import { StatCard } from "@/components/common/StatCard";
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns";
 import { formatNumber } from "@/lib/format";
@@ -13,7 +14,7 @@ const PENDING_DESCRIPTION = "Không tải được dữ liệu";
  * shows "—" instead of a number. Shares its query with `StaffRoleCard`.
  */
 export function AdminDashboardSummaryCards() {
-  const { data: summary, isLoading } = useAdminSummaryQuery();
+  const { data: summary, isLoading, isError, refetch, isFetching } = useAdminSummaryQuery();
 
   if (isLoading) {
     return (
@@ -23,6 +24,10 @@ export function AdminDashboardSummaryCards() {
         ))}
       </div>
     );
+  }
+
+  if (isError) {
+    return <ErrorState compact message="Không tải được số liệu tổng quan." onRetry={() => refetch()} isRetrying={isFetching} />;
   }
 
   const staff = summary?.staffAccounts;

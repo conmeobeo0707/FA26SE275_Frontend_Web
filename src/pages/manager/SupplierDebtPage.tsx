@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { PageHeader } from "@/components/common/PageHeader"
+import { TableErrorRow } from "@/components/common/ErrorState"
 import { SupplierDebtDetailSheet } from "@/components/suppliers/SupplierDebtDetailSheet"
 import { SupplierPaymentDialog } from "@/components/suppliers/SupplierPaymentDialog"
 import { Button } from "@/components/ui/button"
@@ -92,7 +93,6 @@ export default function SupplierDebtPage() {
         title="Công nợ nhà cung cấp"
         description="Số dư công nợ theo nhà cung cấp, dựa trên các phiếu nhập hoàn tất và phiếu thanh toán."
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
       {truncated && (
         <p className="text-sm text-warning">Chỉ hiển thị {MAX_PAGES * FETCH_SIZE} phiếu nhập gần nhất — số liệu có thể chưa đầy đủ.</p>
       )}
@@ -117,6 +117,8 @@ export default function SupplierDebtPage() {
                       <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
                     </TableCell>
                   </TableRow>
+                ) : error ? (
+                  <TableErrorRow colSpan={6} message={error} onRetry={() => void load()} isRetrying={isLoading} />
                 ) : rows.map((row) => (
                   <TableRow key={row.supplier.supplierId}>
                     <TableCell className="font-medium">{row.supplier.supplierName}</TableCell>

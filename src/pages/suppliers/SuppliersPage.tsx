@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 
 import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -212,8 +213,6 @@ export default function SuppliersPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Quản lý nhà cung cấp" />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchInput
           className="max-w-md flex-1"
@@ -237,7 +236,9 @@ export default function SuppliersPage() {
 
       <Card>
         <CardContent className="p-0">
-          {!isLoading && suppliers.length === 0 ? (
+          {error && !isLoading ? (
+            <ErrorState message={error} onRetry={() => void load()} isRetrying={isLoading} />
+          ) : !isLoading && suppliers.length === 0 ? (
             <EmptyState icon={Truck} title="Không tìm thấy nhà cung cấp nào" />
           ) : (
             <Table>

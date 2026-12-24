@@ -1,5 +1,6 @@
 import { BookOpen, Eye, MessageCircleQuestion, VideoOff } from "lucide-react"
 
+import { ErrorState } from "@/components/common/ErrorState"
 import { StatCard } from "@/components/common/StatCard"
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { useAuth } from "@/hooks/useAuth"
@@ -36,8 +37,26 @@ export function BakerstaffDashboardSummaryCards({ scope, range, previous }: Bake
   const todo = useDashboardQuery(["baker-todo", scope], () => roleDashboardService.bakerTodo(scope))
   const countOf = (key: BakerTodoKey) => todo.data?.items.find((item) => item.key === key)?.count ?? 0
 
+  const anyError = published.isError || engagement.isError || todo.isError
+  const isRetrying = published.isFetching || engagement.isFetching || todo.isFetching
+  const retryAll = () => {
+    void published.refetch()
+    void engagement.refetch()
+    void before.refetch()
+    void todo.refetch()
+  }
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-3">
+      {anyError && (
+        <ErrorState
+          inline
+          message="Một số số liệu tổng quan chưa tải được."
+          onRetry={retryAll}
+          isRetrying={isRetrying}
+        />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {published.isPending ? (
         <StatCardSkeleton />
       ) : (
@@ -80,6 +99,7 @@ export function BakerstaffDashboardSummaryCards({ scope, range, previous }: Bake
           />
         </>
       )}
+      </div>
     </div>
   )
 }
