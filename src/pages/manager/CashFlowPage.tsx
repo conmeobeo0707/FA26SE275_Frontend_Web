@@ -20,6 +20,7 @@ import { receiptVoucherService } from "@/services/receiptVoucherService"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import { fetchAllPages } from "@/services/pageParams"
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles"
+import { yearsUntilNow } from "@/lib/yearOptions"
 import type { CashFlowReport } from "@/types"
 
 interface Transaction {
@@ -31,7 +32,6 @@ interface Transaction {
   date: string
 }
 
-const YEARS = [2025, 2026, 2027]
 const RECEIPT_FETCH_SIZE = 100
 
 // BE-FALLBACK(#3): receipt vouchers can't be filtered by date. They come newest first, so pages
@@ -132,7 +132,7 @@ export default function CashFlowPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {YEARS.map((y) => (
+              {yearsUntilNow().map((y) => (
                 <SelectItem key={y} value={String(y)}>
                   {y}
                 </SelectItem>

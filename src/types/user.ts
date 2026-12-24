@@ -13,15 +13,6 @@ export const UserRole = {
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
-export const BakingExperience = {
-  Beginner: "beginner",
-  Intermediate: "intermediate",
-  Advanced: "advanced",
-  Professional: "professional",
-} as const;
-
-export type BakingExperience = (typeof BakingExperience)[keyof typeof BakingExperience];
-
 export const UserStatus = {
   Active: "active",
   Inactive: "inactive",
@@ -37,10 +28,6 @@ export interface User {
   avatar?: string;
   bio?: string;
   createdAt: string;
-  /** `false` until a new sign-up finishes onboarding; absent on seeded users. */
-  onboardingCompleted?: boolean;
-  experience?: BakingExperience;
-  interests?: string[];
   // Fields from GET /api/v1/users/me (backend-authoritative profile data).
   status?: UserStatus;
   phone?: string;
@@ -63,8 +50,6 @@ export interface UserUpdateDTO {
   avatar?: string;
   bio?: string;
   role?: UserRole;
-  experience?: BakingExperience;
-  interests?: string[];
 }
 
 export type UserListResponse = PaginatedResponse<User>;

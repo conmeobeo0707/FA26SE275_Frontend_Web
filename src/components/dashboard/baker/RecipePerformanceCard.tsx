@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ROUTES } from "@/config/routes"
@@ -10,8 +11,6 @@ import { formatNumber } from "@/lib/format"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import type { RecipeDashboardScope } from "@/types"
 
-const LIMIT = 10
-
 interface RecipePerformanceCardProps {
   scope: RecipeDashboardScope
   range: { from: string; to: string }
@@ -19,13 +18,14 @@ interface RecipePerformanceCardProps {
 
 export function RecipePerformanceCard({ scope, range }: RecipePerformanceCardProps) {
   const query = useDashboardQuery(["recipe-performance", scope, range], () =>
-    roleDashboardService.recipePerformance(scope, { ...range, limit: LIMIT }),
+    roleDashboardService.recipePerformance(scope, { ...range, limit: DASHBOARD_LIST_ROWS }),
   )
 
   return (
     <DashboardCard
       title="Hiệu quả từng công thức"
-      description={`${LIMIT} công thức nhiều khách xem nhất. Nhiều người xem mà ít người lưu thì nên xem lại nội dung, ảnh`}
+      description={`${DASHBOARD_LIST_ROWS} công thức nhiều khách xem nhất. Nhiều người xem mà ít người lưu thì nên xem lại nội dung, ảnh`}
+      reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}
       query={query}
       skeleton={<TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />}
       isEmpty={(data) => data.items.length === 0}

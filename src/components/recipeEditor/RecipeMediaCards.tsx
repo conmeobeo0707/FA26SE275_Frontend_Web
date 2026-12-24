@@ -91,7 +91,7 @@ export function RecipeVideoCard({ videoUrl, hasVideo, uploadPercent, onUpload, o
         <input ref={inputRef} type="file" accept={VIDEO_ACCEPT} className="hidden" onChange={(e) => pickFile(e, onUpload)} />
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-3">
-        <p className="text-xs text-muted-foreground">Video — MP4, MOV hoặc WebM, tối đa 250 MB.</p>
+        <p className="text-xs text-muted-foreground">Video — MP4, MOV hoặc WebM, tối đa 100 MB.</p>
         {hasVideo && (
           <div className="flex shrink-0 gap-1">
             <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()}>Thay</Button>

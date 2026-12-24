@@ -1,12 +1,9 @@
 import { WeekPicker } from "@/components/common/WeekPicker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { ExpensePeriodState, PeriodMode } from "@/hooks/useExpensePeriod"
+import { yearsUntilNow } from "@/lib/yearOptions"
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
-const FIRST_YEAR = 2025
-
-/** Newest last; grows by itself every January. */
-const yearsUntilNow = () => Array.from({ length: new Date().getFullYear() - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i)
 
 /** Picks year, month or week, then which one. */
 export function ExpensePeriodFilter({ period }: { period: ExpensePeriodState }) {

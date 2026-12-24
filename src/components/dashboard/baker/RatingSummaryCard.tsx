@@ -2,12 +2,17 @@ import { Link } from "react-router-dom"
 
 import { BarList } from "@/components/dashboard/BarList"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { ROUTES } from "@/config/routes"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatNumber } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import type { RecipeDashboardScope } from "@/types"
+
+/** Room for 5 rows of 44px with 8px gaps, so the card keeps its height when few recipes rate low. */
+const LOW_RATED_MIN_HEIGHT = "min-h-63"
 
 export function RatingSummaryCard({ scope }: { scope: RecipeDashboardScope }) {
   const query = useDashboardQuery(["rating-summary", scope], () => roleDashboardService.ratingSummary(scope))
@@ -36,10 +41,12 @@ export function RatingSummaryCard({ scope }: { scope: RecipeDashboardScope }) {
           <div>
             <h3 className="mb-2 text-sm font-medium">Công thức điểm thấp, nên sửa</h3>
             {data.lowRated.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Không có công thức nào điểm thấp.</p>
+              <p className={cn("flex items-center justify-center text-sm text-muted-foreground", LOW_RATED_MIN_HEIGHT)}>
+                Không có công thức nào điểm thấp.
+              </p>
             ) : (
-              <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-                {data.lowRated.map((recipe) => (
+              <ul className={cn("flex flex-col gap-2", LOW_RATED_MIN_HEIGHT)}>
+                {data.lowRated.slice(0, DASHBOARD_LIST_ROWS).map((recipe) => (
                   <li key={recipe.recipeId}>
                     <Link
                       to={ROUTES.BAKERSTAFF.recipeDetail(recipe.recipeId)}
