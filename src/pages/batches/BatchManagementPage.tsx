@@ -376,7 +376,16 @@ export default function BatchManagementPage({ showHeader = true }: BatchManageme
                   </TableCell>
                 </TableRow>
               ) : lots.length === 0 ? (
-                <TableEmptyRow colSpan={8} icon={Boxes} title="Không có lô phù hợp" />
+                selectedProductId || lotKeyword || expiryFilter !== "ALL" ? (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={Boxes}
+                    title="Không có lô khớp bộ lọc"
+                    description="Thử xóa từ khóa, đổi sản phẩm hoặc bộ lọc hạn dùng."
+                  />
+                ) : (
+                  <TableEmptyRow colSpan={8} icon={Boxes} title="Chưa có lô hàng nào" />
+                )
               ) : (
                 lots.map((lot) => {
                   const status = lotViewStatus(lot);

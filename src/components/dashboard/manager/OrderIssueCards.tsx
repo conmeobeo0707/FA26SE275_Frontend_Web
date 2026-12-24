@@ -67,7 +67,7 @@ export function OrderOutcomeCard({ range, previous, className }: OrderOutcomeCar
                 { key: "returned", label: "Hoàn", value: data.returned, color: "var(--color-chart-5)" },
                 {
                   key: "rest",
-                  label: "Còn lại",
+                  label: "Bình thường",
                   value: Math.max(0, data.createdOrders - data.cancelled - data.returned),
                   color: "var(--color-muted-foreground)",
                 },

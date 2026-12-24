@@ -203,7 +203,15 @@ export function InventoryOverviewTab({ onShowLots }: InventoryOverviewTabProps) 
       <Card>
         <CardContent className="p-0">
           {!isLoading && !error && filteredItems.length === 0 ? (
-            <EmptyState icon={Package} title="Không tìm thấy sản phẩm nào phù hợp" />
+            term || categoryFilter !== "all" || statusFilter !== "all" || productId ? (
+              <EmptyState
+                icon={Package}
+                title="Không có sản phẩm khớp bộ lọc"
+                description="Thử xóa từ khóa hoặc đổi bộ lọc danh mục / tồn kho."
+              />
+            ) : (
+              <EmptyState icon={Package} title="Chưa có sản phẩm nào trong kho" />
+            )
           ) : (
             <Table>
               <TableHeader>

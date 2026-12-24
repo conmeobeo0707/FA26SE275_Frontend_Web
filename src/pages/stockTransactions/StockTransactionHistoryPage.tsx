@@ -50,6 +50,8 @@ const EMPTY_FILTERS: FilterState = {
   to: "",
 };
 
+const EMPTY_FILTERS_KEY = JSON.stringify(EMPTY_FILTERS);
+
 const TYPE_OPTIONS: readonly string[] = ["ALL", ...STOCK_TRANSACTION_TYPES];
 const REF_TYPE_OPTIONS: readonly string[] = ["ALL", ...STOCK_TRANSACTION_REF_TYPES];
 /** `datetime-local` value (`YYYY-MM-DDTHH:mm`); anything else in the URL is ignored. */
@@ -225,7 +227,9 @@ export default function StockTransactionHistoryPage() {
         </TableRow></TableHeader>
         <TableBody>
           {isLoading ? <TableRow className="hover:bg-transparent"><TableCell colSpan={8} className="p-0"><TableRowsSkeleton columns={["text", "text", "text", "badge", "text", "text", "text", "text"]} /></TableCell></TableRow>
-            : transactions.length === 0 ? <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Không tìm thấy giao dịch phù hợp." />
+            : transactions.length === 0 ? (appliedKey !== EMPTY_FILTERS_KEY
+              ? <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Không có giao dịch khớp bộ lọc" description="Thử nới khoảng thời gian hoặc xóa bớt điều kiện lọc." />
+              : <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Chưa có giao dịch kho nào" />)
               : transactions.map((transaction) => <TableRow key={transaction.id}>
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
                 <TableCell className="min-w-40 font-medium">{transaction.productName ?? "Không rõ sản phẩm"}</TableCell>
