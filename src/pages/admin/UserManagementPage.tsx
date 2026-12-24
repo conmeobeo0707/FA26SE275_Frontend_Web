@@ -242,7 +242,15 @@ export default function UserManagementPage() {
           {!isLoading && isError ? (
             <ErrorState message="Không thể tải dữ liệu tài khoản." onRetry={() => void loadCustomers()} />
           ) : !isLoading && customers.length === 0 ? (
-            <EmptyState icon={UserX} title="Không tìm thấy tài khoản nào phù hợp" />
+            search.trim() || statusFilter !== "all" ? (
+              <EmptyState
+                icon={UserX}
+                title="Không có tài khoản khớp bộ lọc"
+                description="Thử xóa từ khóa hoặc đổi bộ lọc trạng thái."
+              />
+            ) : (
+              <EmptyState icon={UserX} title="Chưa có tài khoản khách hàng nào" />
+            )
           ) : (
             <Table>
               <TableHeader>

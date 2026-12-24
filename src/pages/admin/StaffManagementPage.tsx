@@ -271,7 +271,15 @@ export default function StaffManagementPage() {
           {error && !isLoading ? (
             <ErrorState message={error} onRetry={() => void loadStaff()} isRetrying={isLoading} />
           ) : !isLoading && staff.length === 0 ? (
-            <EmptyState icon={Users} title="Chưa có nhân viên nào" />
+            search.trim() || statusFilter !== "all" ? (
+              <EmptyState
+                icon={Users}
+                title="Không có nhân viên khớp bộ lọc"
+                description="Thử xóa từ khóa hoặc đổi bộ lọc trạng thái."
+              />
+            ) : (
+              <EmptyState icon={Users} title="Chưa có nhân viên nào" />
+            )
           ) : (
             <Table>
               <TableHeader>

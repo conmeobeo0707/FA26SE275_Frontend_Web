@@ -249,7 +249,15 @@ export default function ProductManagementPage() {
           onRetry={() => { void productQuery.refetch(); void categoryQuery.refetch() }}
         />
       ) : products.length === 0 ? (
-        <EmptyState icon={Package} title="Không tìm thấy sản phẩm" />
+        keyword || categoryFilter !== "all" || statusFilter !== "all" ? (
+          <EmptyState
+            icon={Package}
+            title="Không có sản phẩm khớp bộ lọc"
+            description="Thử xóa từ khóa hoặc đổi bộ lọc danh mục / trạng thái."
+          />
+        ) : (
+          <EmptyState icon={Package} title="Chưa có sản phẩm nào" />
+        )
       ) : view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (

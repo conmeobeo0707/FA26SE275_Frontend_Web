@@ -213,7 +213,15 @@ export default function SuppliersPage() {
           {error && !isLoading ? (
             <ErrorState message={error} onRetry={() => void load()} isRetrying={isLoading} />
           ) : !isLoading && suppliers.length === 0 ? (
-            <EmptyState icon={Truck} title="Không tìm thấy nhà cung cấp nào" />
+            keyword ? (
+              <EmptyState
+                icon={Truck}
+                title="Không có nhà cung cấp khớp tìm kiếm"
+                description="Thử từ khóa khác hoặc xóa ô tìm kiếm."
+              />
+            ) : (
+              <EmptyState icon={Truck} title="Chưa có nhà cung cấp nào" />
+            )
           ) : (
             <Table>
               <TableHeader>
