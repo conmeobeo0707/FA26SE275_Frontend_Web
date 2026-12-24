@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { useAuth } from "@/hooks/useAuth";
+import { USER_ROLE_LABEL } from "@/types/user";
 
 export default function Settings() {
   const { user, logout } = useAuth();
@@ -43,7 +44,7 @@ export default function Settings() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="settings-role">Vai trò</Label>
-                <Input id="settings-role" defaultValue={user.role} disabled className="capitalize" />
+                <Input id="settings-role" defaultValue={USER_ROLE_LABEL[user.role]} disabled />
               </div>
             </CardContent>
           </Card>

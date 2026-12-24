@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
+import { USER_ROLE_LABEL } from "@/types/user";
 
 function getInitials(name: string) {
   return name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
@@ -38,8 +39,8 @@ export default function Profile() {
           <div>
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <h2 className="text-xl font-semibold">{user.name}</h2>
-              <Badge variant="outline" className="capitalize">
-                {user.role}
+              <Badge variant="outline">
+                {USER_ROLE_LABEL[user.role]}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">{user.email}</p>

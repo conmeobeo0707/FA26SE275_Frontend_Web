@@ -129,7 +129,7 @@ export default function Register() {
                     <FormControl>
                       <input
                         type="checkbox"
-                        className="size-4 accent-primary"
+                        className="size-5 accent-primary"
                         checked={field.value}
                         onChange={(event) => field.onChange(event.target.checked)}
                         onBlur={field.onBlur}
