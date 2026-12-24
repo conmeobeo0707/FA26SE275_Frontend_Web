@@ -6,6 +6,8 @@ export interface BarListItem {
   display: string
   /** Second line with supporting numbers. */
   hint?: string
+  /** Overrides the list color for this row, e.g. grey for "unknown". */
+  color?: string
 }
 
 /**
@@ -27,7 +29,7 @@ export function BarList({ items, color = "var(--color-series-1)" }: { items: Bar
           <div className="h-2" aria-hidden="true">
             <div
               className="h-full rounded-r-sm"
-              style={{ width: `${max > 0 ? (item.value / max) * 100 : 0}%`, backgroundColor: color }}
+              style={{ width: `${max > 0 ? (item.value / max) * 100 : 0}%`, backgroundColor: item.color ?? color }}
             />
           </div>
           {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}

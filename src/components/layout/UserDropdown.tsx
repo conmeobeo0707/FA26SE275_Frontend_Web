@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { LogOut, Settings, User as UserIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/config/routes";
 
@@ -24,6 +26,7 @@ function getInitials(name: string) {
 export function UserDropdown() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (!user) return null;
 
@@ -33,6 +36,7 @@ export function UserDropdown() {
   };
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className="flex items-center gap-2 rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring">
@@ -59,11 +63,22 @@ export function UserDropdown() {
           Cài đặt
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={handleLogout}>
+        <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
           <LogOut className="h-4 w-4" />
           Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <ConfirmationDialog
+      open={confirmOpen}
+      onOpenChange={setConfirmOpen}
+      title="Đăng xuất"
+      description="Bạn có chắc muốn đăng xuất khỏi tài khoản?"
+      confirmLabel="Đăng xuất"
+      cancelLabel="Hủy"
+      destructive
+      onConfirm={handleLogout}
+    />
+    </>
   );
 }

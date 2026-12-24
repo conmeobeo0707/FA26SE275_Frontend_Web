@@ -1,22 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { Banner } from "@/components/common/Banner";
 import { DataPagination } from "@/components/common/DataPagination";
+import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SearchInput } from "@/components/common/SearchInput";
 import { CreateStocktakeDialog } from "@/components/inventoryChecks/CreateStocktakeDialog";
 import { StocktakeActionDialog } from "@/components/inventoryChecks/StocktakeActionDialog";
 import { StocktakeDetailSheet } from "@/components/inventoryChecks/StocktakeDetailSheet";
 import { StocktakeTable } from "@/components/inventoryChecks/StocktakeTable";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
+import { inventoryProductsQuery } from "@/hooks/useInventoryProducts";
 import { useStocktakeDetail } from "@/hooks/useStocktakeDetail";
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { STOCKTAKE_STATUS_LABEL } from "@/lib/stockNoteStatus";
-import { productApiService } from "@/services/productApiService";
-import { stocktakeService, type StocktakeAssignee } from "@/services/stocktakeService";
-import type { ApiProduct, ApiStocktakeDetail, ApiStocktakeNote, ApiStocktakeStatus } from "@/types";
+import { stocktakeService } from "@/services/stocktakeService";
+import type { ApiStocktakeDetail, ApiStocktakeStatus } from "@/types";
+
+/** Prefix of the stocktake list and assignee queries: invalidate it after any stocktake change. */
+const STOCKTAKES_KEY = ["stocktakes"] as const;
 
 const STATUS_TAB_VALUES = [
   "ALL",
@@ -32,62 +41,60 @@ const STATUS_TAB_VALUES = [
 export default function InventoryCheckPage() {
   const { user } = useAuth();
   const isManager = user?.role === "MANAGER";
-  const [assignees, setAssignees] = useState<StocktakeAssignee[]>([]);
-  const [notes, setNotes] = useState<ApiStocktakeNote[]>([]);
-  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const queryClient = useQueryClient();
   const [status, setStatus] = useUrlState<(typeof STATUS_TAB_VALUES)[number]>("status", "ALL", STATUS_TAB_VALUES);
-  const [keyword, setKeyword] = useState("");
-  const latestNotesRequest = useRef(0);
+  // Status, page and the debounced search keyword live in the URL; the box keeps the typed text.
+  const [keyword, setKeyword] = useUrlState("q", "");
+  const [search, setSearch] = useState(keyword);
   const [page, setPage] = useUrlPage();
-  const [totalPages, setTotalPages] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  /** Opening a stocktake failed (shown on the page: the sheet closes again). */
+  const [openError, setOpenError] = useState<string | null>(null);
   /** `key` changes on every open so the dialog starts empty. */
   const [createDialog, setCreateDialog] = useState({ open: false, key: 0 });
+
+  const notesQuery = useQuery({
+    queryKey: [...STOCKTAKES_KEY, "list", status, keyword, page],
+    queryFn: () => stocktakeService.list({
+      status: status === "ALL" ? undefined : status,
+      keyword: keyword || undefined,
+      page,
+      size: LIST_PAGE_SIZE,
+      sort: "createdAt,desc",
+    }),
+  });
+  // Shared cache with the "Kho hàng" page: names and units of the counted products, and the create dialog.
+  const productsQuery = useQuery(inventoryProductsQuery);
+  const assigneesQuery = useQuery({
+    queryKey: [...STOCKTAKES_KEY, "assignees"],
+    queryFn: stocktakeService.assignees,
+    enabled: isManager,
+  });
+  const assignees = useMemo(() => assigneesQuery.data ?? [], [assigneesQuery.data]);
   const productsById = useMemo(
-    () => new Map(products.map((product) => [product.productId, product])),
-    [products],
+    () => new Map((productsQuery.data ?? []).map((product) => [product.productId, product])),
+    [productsQuery.data],
   );
 
-  const loadNotes = useCallback(async () => {
-    const requestId = ++latestNotesRequest.current;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await stocktakeService.list({
-        status: status === "ALL" ? undefined : status,
-        keyword: keyword.trim() || undefined,
-        page,
-        size: LIST_PAGE_SIZE,
-        sort: "createdAt,desc",
-      });
-      if (requestId !== latestNotesRequest.current) return;
-      setNotes(result.content);
-      setTotalPages(result.totalPages);
-    } catch {
-      if (requestId === latestNotesRequest.current) setError("Không thể tải danh sách phiếu kiểm kê.");
-    } finally {
-      if (requestId === latestNotesRequest.current) setIsLoading(false);
-    }
-  }, [keyword, page, status]);
+  // After an action the list (and each staff's open count) reloads in the background: rows stay
+  // on screen instead of flashing back to a skeleton behind the sheet.
+  // Not awaited, so a confirm dialog closes as soon as its action is done.
+  const reloadNotes = useCallback(async () => {
+    void queryClient.invalidateQueries({ queryKey: STOCKTAKES_KEY });
+  }, [queryClient]);
 
-  useEffect(() => {
-    void loadNotes();
-  }, [loadNotes]);
-  useEffect(() => {
-    productApiService
-      .listAll({ sort: "name,asc" })
-      .then((result) => setProducts(result))
-      .catch(() => setError("Không thể tải danh sách sản phẩm."));
-  }, []);
+  useDebouncedEffect(() => {
+    const next = search.trim();
+    if (next === keyword) return;
+    setKeyword(next);
+    setPage(0);
+  }, [search, keyword], 250);
 
-  useEffect(() => {
-    if (!isManager) return;
-    stocktakeService.assignees().then(setAssignees)
-      .catch(() => setError("Không thể tải danh sách nhân viên."));
-  }, [isManager]);
-
-  const stocktake = useStocktakeDetail({ reloadNotes: loadNotes, onError: setError });
+  // Page-level errors only; the sheet keeps its own.
+  const stocktake = useStocktakeDetail({ reloadNotes, onLoadError: setOpenError });
+  const failedSideLoads = [
+    { failed: productsQuery.isError, label: "danh sách sản phẩm", retry: () => void productsQuery.refetch() },
+    { failed: assigneesQuery.isError, label: "danh sách nhân viên", retry: () => void assigneesQuery.refetch() },
+  ].filter(({ failed }) => failed);
 
   function setCreateOpen(open: boolean) {
     setCreateDialog((current) => ({ open, key: open ? current.key + 1 : current.key }));
@@ -95,15 +102,16 @@ export default function InventoryCheckPage() {
 
   async function handleCreated(created: ApiStocktakeDetail) {
     setCreateOpen(false);
-    await loadNotes();
+    void reloadNotes();
     stocktake.show(created);
   }
 
-  function staffName(userId: string) {
-    return (
-      assignees.find((staff) => staff.userId === userId)?.fullName ??
-      (user?.id === userId ? user.name : "Không rõ nhân viên")
-    );
+  /** BE name first, then the staff list (active staff only), then the signed-in user. */
+  function personName(userId: string | null, name: string | null) {
+    if (!userId) return "—";
+    return name
+      ?? assignees.find((staff) => staff.userId === userId)?.fullName
+      ?? (user?.id === userId ? user.name : "Không rõ");
   }
 
   return (
@@ -112,10 +120,25 @@ export default function InventoryCheckPage() {
         title="Kiểm kê kho"
         actions={isManager && <Button onClick={() => setCreateOpen(true)}>Tạo phiếu kiểm kê</Button>}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+      {failedSideLoads.length > 0 && (
+        <Banner
+          tone="danger"
+          action={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-current hover:bg-current/10 hover:text-current"
+              onClick={() => failedSideLoads.forEach(({ retry }) => retry())}
+            >
+              Thử lại
+            </Button>
+          }
+        >
+          Không thể tải: {failedSideLoads.map(({ label }) => label).join(", ")}.
+        </Banner>
+      )}
+      {openError && (
+        <Banner tone="danger" onDismiss={() => setOpenError(null)}>{openError}</Banner>
       )}
 
       <Tabs
@@ -134,37 +157,49 @@ export default function InventoryCheckPage() {
         </TabsList>
       </Tabs>
 
-      <Input
-        type="search"
+      <SearchInput
         aria-label="Tìm theo mã phiếu kiểm kê"
         placeholder="Tìm theo mã phiếu..."
         maxLength={100}
         className="sm:max-w-sm"
-        value={keyword}
-        onChange={(event) => {
-          setKeyword(event.target.value);
-          setPage(0);
-        }}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        onClear={() => setSearch("")}
       />
 
-      <StocktakeTable
-        notes={notes}
-        isLoading={isLoading}
-        emptyMessage={keyword.trim() ? "Không tìm thấy phiếu kiểm kê phù hợp." : "Chưa có phiếu kiểm kê"}
-        staffName={staffName}
-        onView={stocktake.open}
-      />
-
-      <DataPagination
-        page={page + 1}
-        totalPages={totalPages}
-        onPageChange={(p) => setPage(p - 1)}
-      />
+      {notesQuery.isError ? (
+        <Card>
+          <ErrorState
+            compact
+            message={getApiErrorMessage(notesQuery.error, "Không thể tải danh sách phiếu kiểm kê.")}
+            onRetry={() => void notesQuery.refetch()}
+            isRetrying={notesQuery.isFetching}
+          />
+        </Card>
+      ) : (
+        <>
+          <StocktakeTable
+            notes={notesQuery.data?.content ?? []}
+            isLoading={notesQuery.isPending}
+            emptyMessage={keyword ? "Không tìm thấy phiếu kiểm kê phù hợp." : "Chưa có phiếu kiểm kê"}
+            personName={personName}
+            onView={stocktake.open}
+          />
+          <DataPagination
+            page={page + 1}
+            totalPages={notesQuery.data?.totalPages ?? 0}
+            onPageChange={(p) => setPage(p - 1)}
+          />
+        </>
+      )}
 
       <CreateStocktakeDialog
         key={createDialog.key}
         open={createDialog.open}
-        products={products}
+        products={productsQuery.data ?? []}
+        productsLoading={productsQuery.isPending}
+        productsError={productsQuery.isError ? "Không thể tải danh sách sản phẩm." : null}
+        onRetryProducts={() => void productsQuery.refetch()}
         onOpenChange={setCreateOpen}
         onCreated={handleCreated}
       />
@@ -173,9 +208,9 @@ export default function InventoryCheckPage() {
         isManager={isManager}
         productsById={productsById}
         assignees={assignees}
-        error={error}
+        assigneesLoading={isManager && assigneesQuery.isPending}
       />
-      <StocktakeActionDialog stocktake={stocktake} />
+      <StocktakeActionDialog stocktake={stocktake} assignees={assignees} />
     </div>
   );
 }

@@ -256,39 +256,46 @@ export function BakerstaffDashboardLoading() {
   return (
     <Page label="Đang tải bảng điều khiển">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <FilterSkeleton className="w-44" />
-          <FilterSkeleton />
-        </div>
+        <FilterSkeleton className="w-44" />
         <Skeleton className="h-9 w-36 rounded-md" />
       </div>
-      <StatCardsSkeleton />
-      {/* TodoCard */}
-      <CardShell>
-        <LinesSkeleton lines={4} className="h-11 w-full" />
-      </CardShell>
-      {/* EngagementCharts */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardShell>
-          <BarChartSkeleton height={220} />
-        </CardShell>
-        <CardShell>
-          <BarChartSkeleton height={220} />
-        </CardShell>
-      </div>
-      {/* RecipePerformanceCard */}
-      <CardShell reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
-        <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
-      </CardShell>
-      {/* RatingSummaryCard + ContentGapCard */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <CardShell>
-          <LinesSkeleton lines={5} className="h-8 w-full" />
-        </CardShell>
-        <CardShell>
-          <LinesSkeleton lines={6} className="h-8 w-full" />
-        </CardShell>
-      </div>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionTitleSkeleton />
+          <FilterSkeleton />
+        </div>
+        <StatCardsSkeleton />
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionTitleSkeleton />
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* ViewsChartCard + TodoCard */}
+          <CardShell className="lg:col-span-8">
+            <BarChartSkeleton height={280} />
+          </CardShell>
+          <CardShell className="lg:col-span-4">
+            <LinesSkeleton lines={4} className="h-11 w-full" />
+          </CardShell>
+          {/* RatingSummaryCard + BookmarksChartCard */}
+          <CardShell className="lg:col-span-4">
+            <LinesSkeleton lines={5} className="h-8 w-full" />
+          </CardShell>
+          <CardShell className="lg:col-span-8">
+            <BarChartSkeleton height={240} />
+          </CardShell>
+          {/* RecipePerformanceCard + LowRatedCard */}
+          <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
+          </CardShell>
+          <CardShell className="lg:col-span-4" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
+            <LinesSkeleton lines={5} className="h-11 w-full" />
+          </CardShell>
+          {/* ContentGapCard */}
+          <CardShell className="lg:col-span-12">
+            <LinesSkeleton lines={6} className="h-8 w-full" />
+          </CardShell>
+        </div>
+      </section>
     </Page>
   )
 }

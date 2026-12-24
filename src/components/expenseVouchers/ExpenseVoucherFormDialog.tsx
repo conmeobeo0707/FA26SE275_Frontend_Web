@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { MoneyInput } from "@/components/common/MoneyInput"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -83,7 +83,7 @@ export function ExpenseVoucherFormDialog({
           </div>
           <div className="grid gap-2">
             <Label htmlFor="v-amount">Số tiền* (VND)</Label>
-            <Input id="v-amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
+            <MoneyInput id="v-amount" value={form.amount} onChange={(raw) => setForm((f) => ({ ...f, amount: raw }))} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="v-desc">Mô tả*</Label>

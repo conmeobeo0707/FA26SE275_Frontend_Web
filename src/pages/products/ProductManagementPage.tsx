@@ -97,6 +97,13 @@ function stockClass(qty: number) {
   return "text-success"
 }
 
+/** Text so stock status does not rely on color alone (WCAG 1.4.1). `null` = in stock. */
+function stockLabel(qty: number): string | null {
+  if (qty === 0) return "Hết hàng"
+  if (qty < 10) return "Sắp hết"
+  return null
+}
+
 function ProductExpiryDiscount({ product }: { product: Product }) {
   if (product.expiryDiscountQuantity <= 0 || product.expiryDiscountUnitPrice == null) return null
   return (
@@ -243,7 +250,15 @@ export default function ProductManagementPage() {
           onRetry={() => { void productQuery.refetch(); void categoryQuery.refetch() }}
         />
       ) : products.length === 0 ? (
-        <EmptyState icon={Package} title="Không tìm thấy sản phẩm" />
+        keyword || categoryFilter !== "all" || statusFilter !== "all" ? (
+          <EmptyState
+            icon={Package}
+            title="Không có sản phẩm khớp bộ lọc"
+            description="Thử xóa từ khóa hoặc đổi bộ lọc danh mục / trạng thái."
+          />
+        ) : (
+          <EmptyState icon={Package} title="Chưa có sản phẩm nào" />
+        )
       ) : view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((product) => (
@@ -264,6 +279,7 @@ export default function ProductManagementPage() {
                 </div>
                 <p className={`text-sm font-medium ${stockClass(product.stockQty)}`}>
                   Tồn kho: {product.stockQty} {product.unit}
+                  {stockLabel(product.stockQty) && <span> · {stockLabel(product.stockQty)}</span>}
                 </p>
                 <p className="text-sm text-muted-foreground">Có thể bán: {product.saleableQuantity ?? "—"} {product.unit}</p>
               </CardContent>
@@ -317,7 +333,12 @@ export default function ProductManagementPage() {
                       {formatVND(product.price)}
                       <ProductExpiryDiscount product={product} />
                     </TableCell>
-                    <TableCell className={stockClass(product.stockQty)}>{product.stockQty}</TableCell>
+                    <TableCell className={stockClass(product.stockQty)}>
+                      {product.stockQty}
+                      {stockLabel(product.stockQty) && (
+                        <span className="block text-xs font-medium">{stockLabel(product.stockQty)}</span>
+                      )}
+                    </TableCell>
                     <TableCell>{product.saleableQuantity ?? "—"}</TableCell>
                     <TableCell>{product.unit}</TableCell>
                     <TableCell>

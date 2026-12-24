@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,10 +7,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { useAuth } from "@/hooks/useAuth";
+import { USER_ROLE_LABEL } from "@/types/user";
 
 export default function Settings() {
   const { user, logout } = useAuth();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   if (!user) return null;
 
   return (
@@ -40,7 +44,7 @@ export default function Settings() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="settings-role">Vai trò</Label>
-                <Input id="settings-role" defaultValue={user.role} disabled className="capitalize" />
+                <Input id="settings-role" defaultValue={USER_ROLE_LABEL[user.role]} disabled />
               </div>
             </CardContent>
           </Card>
@@ -67,7 +71,7 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">Quản lý mật khẩu sẽ khả dụng khi xác thực thực tế được kết nối.</p>
               <Separator />
-              <Button variant="destructive" onClick={logout}>
+              <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
                 <LogOut className="h-4 w-4" />
                 Đăng xuất khỏi thiết bị này
               </Button>
@@ -75,6 +79,17 @@ export default function Settings() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ConfirmationDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Đăng xuất"
+        description="Bạn có chắc muốn đăng xuất khỏi thiết bị này?"
+        confirmLabel="Đăng xuất"
+        cancelLabel="Hủy"
+        destructive
+        onConfirm={logout}
+      />
     </div>
   );
 }

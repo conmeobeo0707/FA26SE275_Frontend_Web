@@ -23,6 +23,21 @@ export interface SupplierPaymentAllocationRequest {
   amount: number;
 }
 
+/**
+ * `GET /api/suppliers/debt-summary` — totals over every supplier, from COMPLETED stock-in notes.
+ * Same rule as the supplier-debt card of `GET /api/v1/staff/reports/cash-flow`, so `debtAmount` = `totalSupplierDebt`.
+ */
+export interface ApiSupplierDebtSummary {
+  /** Suppliers counted (all suppliers, including those with no debt). */
+  supplierCount: number;
+  /** Sum of `totalAmount` of COMPLETED stock-in notes. */
+  totalAmount: number;
+  /** Sum of `paidAmount` of those notes. */
+  paidAmount: number;
+  /** Sum of `debtAmount` of those notes (= totalAmount - paidAmount). */
+  debtAmount: number;
+}
+
 export interface SupplierPaymentCreateRequest {
   amount: number;
   details: SupplierPaymentAllocationRequest[];

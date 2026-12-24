@@ -49,6 +49,11 @@ export const managerVoucherService = {
     return response.data.data;
   },
 
+  async getById(id: string): Promise<ApiVoucher> {
+    const response = await api.get<ApiEnvelope<ApiVoucher>>(`/api/v1/manager/vouchers/${id}`);
+    return response.data.data;
+  },
+
   async getUsages(id: string, page: number, size: number): Promise<VoucherUsagePage> {
     const response = await api.get<ApiEnvelope<VoucherUsagePage>>(
       `/api/v1/manager/vouchers/${id}/usages`,

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -89,7 +90,16 @@ export function VoucherFormDialog({ open, editing, onOpenChange, onSaved }: Vouc
           {editing && (
             <div className="grid gap-2">
               <Label htmlFor="voucher-code-readonly">Mã voucher</Label>
-              <Input id="voucher-code-readonly" value={form.code} readOnly />
+              {/* BE's update request has no `code`: it is set once, when the voucher is created. */}
+              <Input
+                id="voucher-code-readonly"
+                value={form.code}
+                disabled
+                aria-describedby="voucher-code-locked-hint"
+              />
+              <p id="voucher-code-locked-hint" className="text-xs text-muted-foreground">
+                Mã voucher không thể thay đổi sau khi tạo.
+              </p>
             </div>
           )}
           <div className="grid gap-2">
@@ -132,41 +142,44 @@ export function VoucherFormDialog({ open, editing, onOpenChange, onSaved }: Vouc
               {form.discountType === "PERCENT" ? "Phần trăm giảm (%)" : "Số tiền giảm (₫)"}{" "}
               <span aria-hidden="true">*</span>
             </Label>
-            <Input
-              id="voucher-discount-value"
-              required
-              type="number"
-              min="0.01"
-              step="any"
-              disabled={isUsed}
-              value={form.discountValue}
-              onChange={(event) => updateForm("discountValue", event.target.value)}
-            />
-          </div>
-          {form.discountType === "PERCENT" && (
-            <div className="grid gap-2">
-              <Label htmlFor="voucher-max-discount">Mức giảm tối đa (₫)</Label>
+            {form.discountType === "FIXED_AMOUNT" ? (
+              <MoneyInput
+                id="voucher-discount-value"
+                disabled={isUsed}
+                value={form.discountValue}
+                onChange={(raw) => updateForm("discountValue", raw)}
+              />
+            ) : (
               <Input
-                id="voucher-max-discount"
+                id="voucher-discount-value"
+                required
                 type="number"
                 min="0.01"
                 step="any"
                 disabled={isUsed}
+                value={form.discountValue}
+                onChange={(event) => updateForm("discountValue", event.target.value)}
+              />
+            )}
+          </div>
+          {form.discountType === "PERCENT" && (
+            <div className="grid gap-2">
+              <Label htmlFor="voucher-max-discount">Mức giảm tối đa (₫)</Label>
+              <MoneyInput
+                id="voucher-max-discount"
+                disabled={isUsed}
                 value={form.maxDiscountAmount}
-                onChange={(event) => updateForm("maxDiscountAmount", event.target.value)}
+                onChange={(raw) => updateForm("maxDiscountAmount", raw)}
               />
             </div>
           )}
           <div className="grid gap-2">
             <Label htmlFor="voucher-min-order">Giá trị đơn tối thiểu (₫)</Label>
-            <Input
+            <MoneyInput
               id="voucher-min-order"
-              type="number"
-              min="0"
-              step="any"
               disabled={isUsed}
               value={form.minOrderValue}
-              onChange={(event) => updateForm("minOrderValue", event.target.value)}
+              onChange={(raw) => updateForm("minOrderValue", raw)}
             />
           </div>
           <div className="grid gap-2">

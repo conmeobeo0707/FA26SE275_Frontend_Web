@@ -1,10 +1,10 @@
-import { formatVnDateTime, parseVnDate } from "@/lib/vnTime";
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { formatVnDateTime } from "@/lib/vnTime"
+import { useCallback, useEffect, useState } from "react"
 import { Plus, Truck } from "lucide-react"
 import { Link } from "react-router-dom"
 
-import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
 import { PageHeader } from "@/components/common/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -41,12 +41,6 @@ interface FormState {
 
 const EMPTY_FORM: FormState = { supplierName: "", phoneNumber: "", email: "", address: "" }
 
-type SortField = "createdAt"
-
-const SORT_ACCESSOR: Record<SortField, (s: ApiSupplier) => number> = {
-  createdAt: (s) => parseVnDate(s.createdAt).getTime(),
-}
-
 /**
  * Supplier list + create/edit/delete, backed by `/api/suppliers`. Manager and Staff share it; only Manager gets
  * delete (the BE answers 409 once a stock-in note references the supplier) and the link to the supplier-debt page.
@@ -72,18 +66,6 @@ export default function SuppliersPage() {
   const [deleteTarget, setDeleteTarget] = useState<ApiSupplier | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-
-  const [sortField, setSortField] = useState<SortField | null>(null)
-  const [sortDir, setSortDir] = useState<SortDir>("asc")
-
-  function handleSort(field: SortField) {
-    if (sortField !== field) {
-      setSortField(field)
-      setSortDir("asc")
-    } else {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    }
-  }
 
   // Debounce the server-side keyword search.
   useDebouncedEffect(() => {
@@ -113,13 +95,6 @@ export default function SuppliersPage() {
   useEffect(() => {
     load()
   }, [load])
-
-  const sortedSuppliers = useMemo(() => {
-    if (!sortField) return suppliers
-    const accessor = SORT_ACCESSOR[sortField]
-    const sorted = [...suppliers].sort((a, b) => accessor(a) - accessor(b))
-    return sortDir === "asc" ? sorted : sorted.reverse()
-  }, [suppliers, sortField, sortDir])
 
   function openCreate() {
     setEditing(null)
@@ -212,8 +187,6 @@ export default function SuppliersPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Quản lý nhà cung cấp" />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchInput
           className="max-w-md flex-1"
@@ -237,8 +210,18 @@ export default function SuppliersPage() {
 
       <Card>
         <CardContent className="p-0">
-          {!isLoading && suppliers.length === 0 ? (
-            <EmptyState icon={Truck} title="Không tìm thấy nhà cung cấp nào" />
+          {error && !isLoading ? (
+            <ErrorState message={error} onRetry={() => void load()} isRetrying={isLoading} />
+          ) : !isLoading && suppliers.length === 0 ? (
+            keyword ? (
+              <EmptyState
+                icon={Truck}
+                title="Không có nhà cung cấp khớp tìm kiếm"
+                description="Thử từ khóa khác hoặc xóa ô tìm kiếm."
+              />
+            ) : (
+              <EmptyState icon={Truck} title="Chưa có nhà cung cấp nào" />
+            )
           ) : (
             <Table>
               <TableHeader>
@@ -247,7 +230,7 @@ export default function SuppliersPage() {
                   <TableHead>Điện thoại</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Địa chỉ</TableHead>
-                  <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <TableHead>Ngày tạo</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
@@ -258,7 +241,7 @@ export default function SuppliersPage() {
                       <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
                     </TableCell>
                   </TableRow>
-                ) : sortedSuppliers.map((s) => (
+                ) : suppliers.map((s) => (
                   <TableRow key={s.supplierId}>
                     <TableCell className="font-medium">{s.supplierName}</TableCell>
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>

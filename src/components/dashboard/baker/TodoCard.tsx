@@ -1,5 +1,6 @@
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { WorkList } from "@/components/dashboard/WorkList"
+import { Badge } from "@/components/ui/badge"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { ROUTES } from "@/config/routes"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
@@ -29,18 +30,21 @@ function itemsOf(todo: BakerTodo, ofRecipes: boolean, scope: RecipeDashboardScop
   }))
 }
 
-export function TodoCard({ scope }: { scope: RecipeDashboardScope }) {
+export function TodoCard({ scope, className }: { scope: RecipeDashboardScope; className?: string }) {
   // Same key as the summary cards, so it is only fetched once.
   const query = useDashboardQuery(["baker-todo", scope], () => roleDashboardService.bakerTodo(scope))
 
   return (
     <DashboardCard
+      className={className}
+      contentClassName="@container"
       title="Việc cần làm"
+      action={<Badge variant="outline">Hiện tại</Badge>}
       query={query}
       skeleton={<LinesSkeleton lines={4} className="h-11 w-full" />}
     >
       {(todo) => (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 @2xl:grid-cols-2">
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-medium text-muted-foreground">
               {scope === "MINE" ? "Công thức của tôi" : "Công thức của mọi nhân viên"}

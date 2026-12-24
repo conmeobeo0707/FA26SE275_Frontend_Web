@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
+import { Plus } from "lucide-react"
 
 import { DataPagination } from "@/components/common/DataPagination"
 import { PageHeader } from "@/components/common/PageHeader"
-import type { SortDir } from "@/components/common/SortableTableHead"
 import { CreateReceiptVoucherDialog } from "@/components/receiptVouchers/CreateReceiptVoucherDialog"
 import { ReceiptCategoriesTab } from "@/components/receiptVouchers/ReceiptCategoriesTab"
+import { ReceiptCategoryDialog } from "@/components/receiptVouchers/ReceiptCategoryDialog"
 import { ReceiptVoucherDetailSheet } from "@/components/receiptVouchers/ReceiptVoucherDetailSheet"
-import { ReceiptVoucherTable, type ReceiptSortField } from "@/components/receiptVouchers/ReceiptVoucherTable"
+import { ReceiptVoucherTable } from "@/components/receiptVouchers/ReceiptVoucherTable"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -21,11 +22,6 @@ import { ReceiptVoucherSummaryCards } from "./ReceiptVoucherSummaryCards"
 
 const SECTION_VALUES = ["vouchers", "categories"] as const
 
-const SORT_ACCESSOR: Record<ReceiptSortField, (v: ApiReceiptVoucher) => number> = {
-  createdAt: (v) => new Date(v.createdAt).getTime(),
-  amount: (v) => v.amount,
-}
-
 /**
  * Receipt (money-in) vouchers + categories (`/api/v1/receipt-vouchers`, `/api/v1/receipt-categories`).
  * Shared by Manager and Staff; creating/editing/deleting categories is MANAGER-only on the backend,
@@ -36,7 +32,14 @@ export default function ReceiptVoucherPage() {
   const isManager = user?.role === "MANAGER"
 
   const [categories, setCategories] = useState<ApiReceiptCategory[]>([])
+  const [categoriesLoading, setCategoriesLoading] = useState(true)
   const [categoriesError, setCategoriesError] = useState<string | null>(null)
+  /** `key` changes on every open; `editing` is null when creating. */
+  const [categoryDialog, setCategoryDialog] = useState<{ open: boolean; key: number; editing: ApiReceiptCategory | null }>({
+    open: false,
+    key: 0,
+    editing: null,
+  })
 
   // Section tab, category filter and page live in the URL (survive reload/Back, shareable).
   const [section, setSection] = useUrlState<(typeof SECTION_VALUES)[number]>("tab", "vouchers", SECTION_VALUES)
@@ -53,17 +56,33 @@ export default function ReceiptVoucherPage() {
   const [createDialog, setCreateDialog] = useState({ open: false, key: 0 })
   const [viewTarget, setViewTarget] = useState<ApiReceiptVoucher | null>(null)
 
-  const [sortField, setSortField] = useState<ReceiptSortField | null>(null)
-  const [sortDir, setSortDir] = useState<SortDir>("asc")
-
   const loadCategories = useCallback(async () => {
     try {
       setCategories(await receiptCategoryService.list())
       setCategoriesError(null)
     } catch (e) {
       setCategoriesError(getApiErrorMessage(e, "Không tải được danh mục thu."))
+    } finally {
+      setCategoriesLoading(false)
     }
   }, [])
+
+  function openCategoryDialog(editing: ApiReceiptCategory | null) {
+    setCategoryDialog((current) => ({ open: true, key: current.key + 1, editing }))
+  }
+  function setCategoryDialogOpen(open: boolean) {
+    setCategoryDialog((current) => ({ ...current, open }))
+  }
+  async function handleCategorySaved() {
+    setCategoryDialogOpen(false)
+    await loadCategories()
+  }
+
+  function viewCategoryVouchers(category: ApiReceiptCategory) {
+    setCategoryFilter(category.id)
+    setPage(0)
+    setSection("vouchers")
+  }
 
   const loadVouchers = useCallback(async () => {
     setIsLoading(true)
@@ -91,22 +110,6 @@ export default function ReceiptVoucherPage() {
     loadVouchers()
   }, [loadVouchers])
 
-  const sortedVouchers = useMemo(() => {
-    if (!sortField) return vouchers
-    const accessor = SORT_ACCESSOR[sortField]
-    const sorted = [...vouchers].sort((a, b) => accessor(a) - accessor(b))
-    return sortDir === "asc" ? sorted : sorted.reverse()
-  }, [vouchers, sortField, sortDir])
-
-  function handleSort(field: ReceiptSortField) {
-    if (sortField !== field) {
-      setSortField(field)
-      setSortDir("asc")
-    } else {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    }
-  }
-
   function setCreateOpen(open: boolean) {
     setCreateDialog((current) => ({ open, key: open ? current.key + 1 : current.key }))
   }
@@ -120,19 +123,35 @@ export default function ReceiptVoucherPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Phiếu thu" />
+      <PageHeader
+        title="Phiếu thu"
+        actions={
+          section === "vouchers" ? (
+            <Button onClick={() => setCreateOpen(true)} disabled={categories.length === 0}>
+              <Plus aria-hidden="true" />
+              Tạo phiếu thu
+            </Button>
+          ) : (
+            isManager && (
+              <Button onClick={() => openCategoryDialog(null)}>
+                <Plus aria-hidden="true" />
+                Thêm danh mục
+              </Button>
+            )
+          )
+        }
+      />
 
       <ReceiptVoucherSummaryCards refreshKey={summaryKey} />
 
       <Tabs value={section} onValueChange={(v) => setSection(v as (typeof SECTION_VALUES)[number])}>
-        <TabsList>
-          <TabsTrigger value="vouchers">Phiếu thu</TabsTrigger>
-          <TabsTrigger value="categories">Danh mục thu</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="vouchers" className="mt-4 flex flex-col gap-4">
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* The category filter sits on the tab row; it only applies to the receipt list. */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList>
+            <TabsTrigger value="vouchers">Phiếu thu</TabsTrigger>
+            <TabsTrigger value="categories">Danh mục thu</TabsTrigger>
+          </TabsList>
+          {section === "vouchers" && (
             <Select
               value={categoryFilter}
               onValueChange={(v) => {
@@ -152,17 +171,15 @@ export default function ReceiptVoucherPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={() => setCreateOpen(true)} disabled={categories.length === 0}>
-              Tạo phiếu thu
-            </Button>
-          </div>
+          )}
+        </div>
 
+        <TabsContent value="vouchers" className="mt-4 flex flex-col gap-4">
           <ReceiptVoucherTable
-            vouchers={sortedVouchers}
+            vouchers={vouchers}
             isLoading={isLoading}
-            sortField={sortField}
-            sortDir={sortDir}
-            onSort={handleSort}
+            error={error}
+            onRetry={() => void loadVouchers()}
             onView={setViewTarget}
           />
 
@@ -176,9 +193,12 @@ export default function ReceiptVoucherPage() {
         <TabsContent value="categories" className="mt-4 flex flex-col gap-4">
           <ReceiptCategoriesTab
             categories={categories}
-            error={categoriesError}
+            isLoading={categoriesLoading}
+            loadError={categoriesError}
+            onRetry={() => void loadCategories()}
             isManager={isManager}
-            onError={setCategoriesError}
+            onEdit={openCategoryDialog}
+            onViewVouchers={viewCategoryVouchers}
             onDeleted={(id) => {
               if (categoryFilter === id) setCategoryFilter("all")
             }}
@@ -193,6 +213,13 @@ export default function ReceiptVoucherPage() {
         categories={categories}
         onOpenChange={setCreateOpen}
         onCreated={handleCreated}
+      />
+      <ReceiptCategoryDialog
+        key={categoryDialog.key}
+        open={categoryDialog.open}
+        editing={categoryDialog.editing}
+        onOpenChange={setCategoryDialogOpen}
+        onSaved={handleCategorySaved}
       />
       <ReceiptVoucherDetailSheet voucher={viewTarget} onClose={() => setViewTarget(null)} />
     </div>

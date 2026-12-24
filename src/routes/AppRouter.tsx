@@ -165,7 +165,7 @@ const FALLBACK = {
   ),
   supplierDebt: <ListPageSkeleton columns={["text", "text", "text", "text", "text", "actions"]} pagination={false} />,
   inventoryCheck: (
-    <ListPageSkeleton actions={1} tabs={4} filters={["search"]} columns={["text", "text", "text", "badge", "actions"]} />
+    <ListPageSkeleton actions={1} tabs={7} filters={["search"]} columns={["text", "text", "text", "text", "badge", "actions"]} />
   ),
   stockTransactions: (
     <ListPageSkeleton filterCardFields={7} columns={["text", "text", "text", "text", "text", "text", "text", "text"]} />
@@ -173,18 +173,20 @@ const FALLBACK = {
   batches: (
     <ListPageSkeleton
       actions={1}
+      description
       leadTable={["text", "text", "text", "text", "actions"]}
       filters={["select", "search", "select"]}
-      columns={["text", "text", "text", "text", "text", "badge", "actions"]}
+      columns={["text", "text", "text", "text", "text", "text", "badge", "actions"]}
     />
   ),
   inventory: (
     <ListPageSkeleton
-      topTabs={2}
       actions={1}
-      leadTable={["text", "text", "text", "text", "actions"]}
+      description
+      topTabs={2}
+      leadTable={["text", "text", "text", "text"]}
       filters={["select", "search", "select"]}
-      columns={["text", "text", "text", "text", "text", "badge", "actions"]}
+      columns={["text", "text", "text", "text", "text", "text", "badge", "actions"]}
     />
   ),
   supportRequests: (

@@ -141,9 +141,9 @@ export function AvatarUpload({
               event.stopPropagation();
               onRemove();
             }}
-            className="absolute right-0 bottom-0 z-10 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground ring-2 ring-background transition-colors hover:text-destructive"
+            className="absolute right-0 bottom-0 z-10 flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground ring-2 ring-background transition-colors hover:text-destructive"
           >
-            <X className="size-3" />
+            <X className="size-3.5" />
           </button>
         )}
       </div>

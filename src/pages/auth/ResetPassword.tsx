@@ -6,7 +6,7 @@ import axios from "axios";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { IconCircle } from "@/components/common/IconCircle";
@@ -112,7 +112,7 @@ export default function ResetPassword() {
                 <FormItem>
                   <FormLabel>Mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" autoComplete="new-password" {...field} />
+                    <PasswordInput placeholder="••••••••" autoComplete="new-password" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -125,13 +125,13 @@ export default function ResetPassword() {
                 <FormItem>
                   <FormLabel>Xác nhận mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" autoComplete="new-password" {...field} />
+                    <PasswordInput placeholder="••••••••" autoComplete="new-password" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            {error && <p className="text-center text-sm text-destructive">{error}</p>}
+            {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang đặt lại…" : "Đặt lại mật khẩu"}
             </Button>

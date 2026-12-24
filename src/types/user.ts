@@ -13,6 +13,15 @@ export const UserRole = {
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
+/** Vietnamese labels for display; never show the raw enum ("BAKER_STAFF") in the UI. */
+export const USER_ROLE_LABEL: Record<UserRole, string> = {
+  ADMIN: "Quản trị viên",
+  MANAGER: "Quản lý",
+  STAFF: "Nhân viên",
+  BAKER_STAFF: "Nhân viên làm bánh",
+  CUSTOMER: "Khách hàng",
+};
+
 export const UserStatus = {
   Active: "active",
   Inactive: "inactive",

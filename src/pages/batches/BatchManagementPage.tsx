@@ -1,18 +1,22 @@
-import { formatVnDate, vnToday } from "@/lib/vnTime";
-import { Input } from "@/components/ui/input";
-import { useAuth } from "@/hooks/useAuth";
-import { useEffect, useMemo, useState } from "react";
+import { formatVnDate } from "@/lib/vnTime";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+
+import { LotDetailSheet } from "@/components/batches/LotDetailSheet";
+import { LotProductFilter } from "@/components/batches/LotProductFilter";
+import { Banner } from "@/components/common/Banner";
+import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
 import { DataPagination } from "@/components/common/DataPagination";
 import { TableEmptyRow } from "@/components/common/EmptyState";
+import { ErrorState } from "@/components/common/ErrorState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SearchInput } from "@/components/common/SearchInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmationDialog } from "@/components/common/ConfirmationDialog";
-import { Banner } from "@/components/common/Banner";
 import {
   Select,
   SelectContent,
@@ -20,13 +24,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import {
   Table,
@@ -37,68 +34,94 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ROUTES } from "@/config/routes";
-import { inventoryService } from "@/services/inventoryService";
-import { productApiService } from "@/services/productApiService";
-import { productCategoryService } from "@/services/productCategoryService";
+import { useAuth } from "@/hooks/useAuth";
+import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
+import { inventoryProductsQuery, productCategoriesQuery } from "@/hooks/useInventoryProducts";
+import {
+  EXPIRING_WITHIN_DAYS,
+  expiredLotsQuery,
+  expiringLotsQuery,
+  INVENTORY_LOTS_KEY,
+  LOT_EXPIRY_FILTERS,
+  LOT_URL_KEYS,
+  type LotExpiryFilter,
+} from "@/hooks/useInventoryLots";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
-import { stockOutService } from "@/services/stockOutService";
 import { formatVND } from "@/lib/format";
-import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
-import type { ApiProduct, ApiStockLot } from "@/types";
+import { LOT_STATUS_CLASS, LOT_STATUS_LABEL, lotViewStatus } from "@/lib/lotStatus";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
+import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
+import { inventoryService } from "@/services/inventoryService";
+import { stockOutService } from "@/services/stockOutService";
+import type { ApiStockLot } from "@/types";
 
 const PENDING_DISPOSALS_QUERY_KEY = ["pending-expired-lot-disposals"] as const;
 
-type LotViewStatus = "STORAGE" | "EXPIRED" | "EMPTY" | "CANCELED";
-const STATUS_LABEL: Record<LotViewStatus, string> = {
-  STORAGE: "Đang lưu kho",
-  EXPIRED: "Đã hết hạn",
-  EMPTY: "Đã hết hàng",
-  CANCELED: "Đã hủy",
-};
-const STATUS_CLASS: Record<LotViewStatus, string> = {
-  STORAGE: STATUS_TONE_CLASS.success,
-  EXPIRED: STATUS_TONE_CLASS.danger,
-  EMPTY: STATUS_TONE_CLASS.neutral,
-  CANCELED: STATUS_TONE_CLASS.neutral,
-};
 const dateLabel = (value: string | null) =>
   value ? formatVnDate(value) : "Không có hạn";
 
-export default function BatchManagementPage() {
+interface BatchManagementPageProps {
+  /** False when the parent page (manager "Kho hàng") already shows the page header and its button. */
+  showHeader?: boolean;
+}
+
+export default function BatchManagementPage({ showHeader = true }: BatchManagementPageProps) {
   const { user } = useAuth();
   const canDispose = user?.role === "STAFF";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [categoryNames, setCategoryNames] = useState<Map<string, string>>(
-    new Map(),
-  );
-  const [selectedProductId, setSelectedProductId] = useState("");
-  const [lotPage, setLotPage] = useState(0);
-  const [lotPages, setLotPages] = useState(0);
-  const [lotKeyword, setLotKeyword] = useState("");
-  const [expiryFilter, setExpiryFilter] = useState("ALL");
-  const [lots, setLots] = useState<ApiStockLot[]>([]);
-  const [lotRefresh, setLotRefresh] = useState(0);
-  const [expiringLots, setExpiringLots] = useState<ApiStockLot[]>([]);
-  const [expiredLots, setExpiredLots] = useState<ApiStockLot[]>([]);
+
+  // Filters and page live in the URL (survive reload/Back, shareable; links can set `?expiry=`).
+  // The box keeps the typed text; only the debounced keyword goes to the URL and the request.
+  const [selectedProductId, setSelectedProductId] = useUrlState(LOT_URL_KEYS.product, "");
+  const [lotKeyword, setLotKeyword] = useUrlState(LOT_URL_KEYS.keyword, "");
+  const [expiryFilter, setExpiryFilter] = useUrlState<LotExpiryFilter>(LOT_URL_KEYS.expiry, "ALL", LOT_EXPIRY_FILTERS);
+  const [lotPage, setLotPage] = useUrlPage(LOT_URL_KEYS.page);
+  const [lotSearch, setLotSearch] = useState(lotKeyword);
   const [selectedLot, setSelectedLot] = useState<ApiStockLot | null>(null);
-  const [pendingDisposalLot, setPendingDisposalLot] =
-    useState<ApiStockLot | null>(null);
+  const [pendingDisposalLot, setPendingDisposalLot] = useState<ApiStockLot | null>(null);
   const [isDisposing, setIsDisposing] = useState(false);
   const [disposalError, setDisposalError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  // First load of expired/expiring lots (separate from `loading`, which also flips on every lot filter change).
-  const [warningsReady, setWarningsReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
 
+  // Cached and shared with the manager overview tab, so switching tabs does not reload them.
+  const productsQuery = useQuery(inventoryProductsQuery);
+  const categoriesQuery = useQuery(productCategoriesQuery);
+  const expiredQuery = useQuery(expiredLotsQuery);
+  const expiringQuery = useQuery(expiringLotsQuery);
+  const lotsQuery = useQuery({
+    queryKey: [...INVENTORY_LOTS_KEY, "search", selectedProductId, lotKeyword, expiryFilter, lotPage],
+    queryFn: () => inventoryService.searchLots({
+      productId: selectedProductId || undefined,
+      keyword: lotKeyword,
+      expiry: expiryFilter,
+      page: lotPage,
+      size: LIST_PAGE_SIZE,
+    }),
+  });
+
+  const products = useMemo(
+    () => (productsQuery.data ?? []).filter((product) => !product.combo),
+    [productsQuery.data],
+  );
   const productMap = useMemo(
     () => new Map(products.map((product) => [product.productId, product])),
     [products],
   );
+  const stockedProducts = useMemo(
+    () => products.filter((product) => product.stockQuantity > 0),
+    [products],
+  );
+  const categoryNames = useMemo(
+    () => new Map((categoriesQuery.data ?? []).map((category) => [category.productCategoryId, category.categoryName])),
+    [categoriesQuery.data],
+  );
   const selectedProduct = productMap.get(selectedProductId);
+  const expiredLots = expiredQuery.data ?? [];
+  const expiringCount = expiringQuery.data?.length ?? 0;
+  const lots = lotsQuery.data?.content ?? [];
+
   const pendingDisposals = useQuery({
     queryKey: PENDING_DISPOSALS_QUERY_KEY,
     queryFn: stockOutService.pendingExpiredLotDisposals,
@@ -109,107 +132,32 @@ export default function BatchManagementPage() {
     pendingDisposals.data?.map(({ lotId, code }) => [lotId, code]),
   );
 
-  useEffect(() => {
-    Promise.allSettled([
-      productApiService.listAll({ sort: "name,asc" }),
-      productCategoryService.list(),
-      inventoryService.expiringLots(30),
-      inventoryService.expiredLots(),
-    ])
-      .then(
-        ([productsResult, categoriesResult, expiringResult, expiredResult]) => {
-          const failedLabels: string[] = [];
+  // Failed side loads are listed in one banner with one retry; the lot list shows its own error.
+  const sideQueries = [
+    { query: productsQuery, label: "danh sách sản phẩm" },
+    { query: categoriesQuery, label: "danh mục sản phẩm" },
+    { query: expiredQuery, label: "lô đã hết hạn" },
+    { query: expiringQuery, label: "cảnh báo sắp hết hạn" },
+  ];
+  const failedSideQueries = sideQueries.filter(({ query }) => query.isError);
 
-          if (productsResult.status === "fulfilled") {
-            const inventoryProducts = productsResult.value.filter(
-              (product) => !product.combo,
-            );
-            setProducts(inventoryProducts);
-            const firstStockedProduct = inventoryProducts.find(
-              (product) => product.stockQuantity > 0,
-            );
-            if (firstStockedProduct)
-              setSelectedProductId(firstStockedProduct.productId);
-          } else {
-            console.error("Failed to load products", productsResult.reason);
-            failedLabels.push("danh sách sản phẩm");
-          }
+  /** Joined by the BE on every lot API; null only when the product row no longer exists. */
+  function lotProductName(lot: ApiStockLot) {
+    return lot.productName ?? "Không rõ sản phẩm";
+  }
 
-          if (categoriesResult.status === "fulfilled") {
-            setCategoryNames(
-              new Map(
-                categoriesResult.value.map((category) => [
-                  category.productCategoryId,
-                  category.categoryName,
-                ]),
-              ),
-            );
-          } else {
-            console.error(
-              "Failed to load product categories",
-              categoriesResult.reason,
-            );
-            failedLabels.push("danh mục sản phẩm");
-          }
+  useDebouncedEffect(() => {
+    const next = lotSearch.trim();
+    if (next === lotKeyword) return;
+    setLotKeyword(next);
+    setLotPage(0);
+  }, [lotSearch, lotKeyword], 250);
 
-          if (expiringResult.status === "fulfilled") {
-            setExpiringLots(expiringResult.value);
-          } else {
-            console.error(
-              "Failed to load expiring lots",
-              expiringResult.reason,
-            );
-            failedLabels.push("cảnh báo sắp hết hạn");
-          }
-
-          if (expiredResult.status === "fulfilled") {
-            setExpiredLots(expiredResult.value);
-          } else {
-            console.error("Failed to load expired lots", expiredResult.reason);
-            failedLabels.push("cảnh báo đã hết hạn");
-          }
-
-          if (failedLabels.length > 0)
-            setError(`Không thể tải: ${failedLabels.join(", ")}.`);
-        },
-      )
-      .finally(() => {
-        setLoading(false);
-        setWarningsReady(true);
-      });
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setLots([]);
-    setLoading(true);
-    setError(null);
-    inventoryService
-      .searchLots({ productId: selectedProductId || undefined, keyword: lotKeyword, expiry: expiryFilter, page: lotPage, size: LIST_PAGE_SIZE })
-      .then((result) => { if (active) { setLots(result.content); setLotPages(result.totalPages); } })
-      .catch((err) => {
-        if (!active) return;
-        console.error(
-          "Failed to load lots for product",
-          selectedProductId,
-          err,
-        );
-        setError("Không thể tải lô của sản phẩm.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [selectedProductId, lotRefresh, lotPage, lotKeyword, expiryFilter]);
-
-  function lotStatus(lot: ApiStockLot): LotViewStatus {
-    if (lot.status === "CANCELED") return "CANCELED";
-    if (lot.currentQuantity <= 0 || lot.status === "EMPTY") return "EMPTY";
-    const today = vnToday();
-    if (
-      lot.status === "EXPIRED" ||
-      (lot.expiryDate && lot.expiryDate < today)
-    )
-      return "EXPIRED";
-    return "STORAGE";
+  /** From a banner: filter the lot list by expiry and scroll to it. */
+  function showLotsByExpiry(value: LotExpiryFilter) {
+    setExpiryFilter(value);
+    setLotPage(0);
+    filtersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function disposeExpiredLot() {
@@ -230,23 +178,9 @@ export default function BatchManagementPage() {
         { lotId: lot.lotId, code: stockOutNote.code },
       ]);
       void queryClient.invalidateQueries({ queryKey: PENDING_DISPOSALS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: INVENTORY_LOTS_KEY });
       setPendingDisposalLot(null);
-      setSuccessMessage(
-        `Đã gửi quản lý duyệt phiếu hủy ${stockOutNote.code} cho lô ${lot.lotCode}.`,
-      );
-      try {
-        const [updatedExpiredLots, updatedExpiringLots] = await Promise.all([
-          inventoryService.expiredLots(),
-          inventoryService.expiringLots(30),
-        ]);
-        setExpiredLots(updatedExpiredLots);
-        setExpiringLots(updatedExpiringLots);
-        setLotRefresh((version) => version + 1);
-      } catch {
-        setError(
-          "Đã gửi phiếu hủy nhưng không thể tải lại danh sách lô. Hãy làm mới trang.",
-        );
-      }
+      toast.success(`Đã gửi quản lý duyệt phiếu hủy ${stockOutNote.code} cho lô ${lot.lotCode}.`);
     } catch (error) {
       if (getApiErrorStatus(error) === 409) void pendingDisposals.refetch();
       setDisposalError(getApiErrorMessage(
@@ -258,42 +192,69 @@ export default function BatchManagementPage() {
     }
   }
 
-  const expiringCount = lots.filter(
-    (lot) =>
-      lotStatus(lot) === "STORAGE" &&
-      lot.expiryDate &&
-      lot.expiryDate <= vnToday(30),
-  ).length;
+  // Manager cannot dispose: the column only exists to show lots already waiting for approval.
+  const showExpiredActions =
+    canDispose || expiredLots.some((lot) => pendingCodesByLot.has(lot.lotId));
+  const expiredColumns = showExpiredActions ? 5 : 4;
+  const expiredLoading = expiredQuery.isPending;
+  const lotsLoading = lotsQuery.isPending;
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Quản lý lô hàng"
-        description="Chọn sản phẩm để xem các lô tồn kho."
-        actions={
-          <Button
-            variant="outline"
-            onClick={() => navigate(canDispose ? ROUTES.STAFF.damagedGoods : ROUTES.MANAGER.damagedGoods)}
-          >
-            {canDispose ? "Tạo phiếu xuất hủy" : "Xem phiếu xuất hủy"}
-          </Button>
-        }
-      />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+      {showHeader && (
+        <PageHeader
+          title="Quản lý lô hàng"
+          description="Theo dõi các lô tồn kho và hạn sử dụng."
+          actions={
+            <Button
+              variant="outline"
+              onClick={() => navigate(canDispose ? ROUTES.STAFF.damagedGoods : ROUTES.MANAGER.damagedGoods)}
+            >
+              {canDispose ? "Tạo phiếu xuất hủy" : "Xem phiếu xuất hủy"}
+            </Button>
+          }
+        />
       )}
-      {successMessage && (
-        <p role="status" className="text-sm text-success">
-          {successMessage}
-        </p>
+      {failedSideQueries.length > 0 && (
+        <Banner
+          tone="danger"
+          action={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-current hover:bg-current/10 hover:text-current"
+              onClick={() => failedSideQueries.forEach(({ query }) => void query.refetch())}
+            >
+              Thử lại
+            </Button>
+          }
+        >
+          Không thể tải: {failedSideQueries.map(({ label }) => label).join(", ")}.
+        </Banner>
       )}
       {expiredLots.length > 0 && (
-        <Banner tone="danger">{expiredLots.length} lô hàng đã hết hạn</Banner>
+        <Banner
+          tone="danger"
+          action={
+            <Button size="sm" variant="ghost" className="text-current hover:bg-current/10 hover:text-current" onClick={() => showLotsByExpiry("EXPIRED")}>
+              Lọc danh sách lô
+            </Button>
+          }
+        >
+          {expiredLots.length} lô hàng đã hết hạn
+        </Banner>
       )}
-      {expiringLots.length > 0 && (
-        <Banner tone="warning">{expiringLots.length} lô hàng sắp hết hạn trong 30 ngày</Banner>
+      {expiringCount > 0 && (
+        <Banner
+          tone="warning"
+          action={
+            <Button size="sm" variant="ghost" className="text-current hover:bg-current/10 hover:text-current" onClick={() => showLotsByExpiry("EXPIRING")}>
+              Lọc danh sách lô
+            </Button>
+          }
+        >
+          {expiringCount} lô hàng sắp hết hạn trong {EXPIRING_WITHIN_DAYS} ngày
+        </Banner>
       )}
       <Card>
         <CardContent className="p-0">
@@ -305,44 +266,48 @@ export default function BatchManagementPage() {
                 <TableHead>Mã lô</TableHead>
                 <TableHead className="text-right">Còn lại</TableHead>
                 <TableHead>Hạn sử dụng</TableHead>
-                <TableHead className="text-right">Thao tác</TableHead>
+                {showExpiredActions && (
+                  <TableHead className="text-right">{canDispose ? "Thao tác" : "Phiếu hủy"}</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {!warningsReady ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="p-0">
-                    <TableRowsSkeleton columns={["text", "text", "text", "text", "actions"]} />
+              {expiredLoading ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={expiredColumns} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "text", "text", ...(showExpiredActions ? ["actions" as const] : [])]} />
                   </TableCell>
                 </TableRow>
+              ) : expiredQuery.isError ? (
+                <TableEmptyRow colSpan={expiredColumns} compact title="Chưa tải được danh sách lô đã hết hạn." />
               ) : expiredLots.length === 0 ? (
-                <TableEmptyRow colSpan={5} compact title="Không có lô hàng đã hết hạn còn tồn." />
+                <TableEmptyRow colSpan={expiredColumns} compact title="Không có lô hàng đã hết hạn còn tồn." />
               ) : (
                 expiredLots.map((lot) => (
                   <TableRow key={lot.lotId}>
-                    <TableCell>
-                      {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
-                    </TableCell>
+                    <TableCell>{lotProductName(lot)}</TableCell>
                     <TableCell>{lot.lotCode}</TableCell>
                     <TableCell className="text-right">{lot.currentQuantity}</TableCell>
                     <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
-                    <TableCell className="text-right">
-                      {pendingCodesByLot.has(lot.lotId) ? (
-                        <Badge className={STATUS_TONE_CLASS.warning}>Đang chờ duyệt · {pendingCodesByLot.get(lot.lotId)}</Badge>
-                      ) : canDispose ? (
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={pendingDisposals.isPending}
-                          onClick={() => {
-                            setDisposalError(null);
-                            setPendingDisposalLot(lot);
-                          }}
-                        >
-                          Hủy toàn bộ lô
-                        </Button>
-                      ) : "—"}
-                    </TableCell>
+                    {showExpiredActions && (
+                      <TableCell className="text-right">
+                        {pendingCodesByLot.has(lot.lotId) ? (
+                          <Badge className={STATUS_TONE_CLASS.warning}>Đang chờ duyệt · {pendingCodesByLot.get(lot.lotId)}</Badge>
+                        ) : canDispose ? (
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={pendingDisposals.isPending}
+                            onClick={() => {
+                              setDisposalError(null);
+                              setPendingDisposalLot(lot);
+                            }}
+                          >
+                            Hủy toàn bộ lô
+                          </Button>
+                        ) : "—"}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}
@@ -350,69 +315,22 @@ export default function BatchManagementPage() {
           </Table>
         </CardContent>
       </Card>
-      {expiringLots.length > 0 && (
-        <Card>
-          <CardContent className="p-0">
-            <div className="border-b p-4 font-medium">
-              Lô hàng sắp hết hạn trong 30 ngày
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Sản phẩm</TableHead>
-                  <TableHead>Mã lô</TableHead>
-                  <TableHead className="text-right">Còn lại</TableHead>
-                  <TableHead>Hạn sử dụng</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {expiringLots.map((lot) => (
-                  <TableRow key={lot.lotId}>
-                    <TableCell>
-                      {productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm"}
-                    </TableCell>
-                    <TableCell>{lot.lotCode}</TableCell>
-                    <TableCell className="text-right">{lot.currentQuantity}</TableCell>
-                    <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <Select value={selectedProductId || "ALL"} onValueChange={(value) => { setSelectedProductId(value === "ALL" ? "" : value); setLotPage(0); }}>
-          <SelectTrigger aria-label="Lọc theo sản phẩm" className="w-full">
-            <SelectValue placeholder="Chọn sản phẩm" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Tất cả sản phẩm</SelectItem>
-            {products
-              .filter((product) => product.stockQuantity > 0)
-              .map((product) => (
-                <SelectItem key={product.productId} value={product.productId}>
-                  {product.name} · {product.sku}
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-        <div className="flex items-center gap-3 text-sm">
-          <span className={TREND_TONE_CLASS.down}>
-            {expiredLots.length} lô hết hạn
-          </span>
-          <span className="text-warning">{expiringCount} sắp hết hạn</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <Input aria-label="Tìm mã lô" placeholder="Tìm theo mã lô..." maxLength={100} className="sm:max-w-sm"
-          value={lotKeyword} onChange={(event) => { setLotKeyword(event.target.value); setLotPage(0); }} />
-        <Select value={expiryFilter} onValueChange={(value) => { setExpiryFilter(value); setLotPage(0); }}>
-          <SelectTrigger aria-label="Lọc theo hạn sử dụng" className="sm:w-52"><SelectValue /></SelectTrigger>
+      <div ref={filtersRef} className="flex scroll-mt-4 flex-col gap-3 sm:flex-row">
+        <LotProductFilter
+          products={stockedProducts}
+          value={selectedProductId}
+          onChange={(productId) => { setSelectedProductId(productId); setLotPage(0); }}
+          disabled={productsQuery.isPending}
+          className="w-full sm:w-72"
+        />
+        <SearchInput aria-label="Tìm mã lô" placeholder="Tìm theo mã lô..." maxLength={100} className="flex-1"
+          value={lotSearch} onChange={(event) => setLotSearch(event.target.value)} />
+        <Select value={expiryFilter} onValueChange={(value) => { setExpiryFilter(value as LotExpiryFilter); setLotPage(0); }}>
+          <SelectTrigger aria-label="Lọc theo hạn sử dụng" className="w-full sm:w-52"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Tất cả hạn sử dụng</SelectItem>
             <SelectItem value="EXPIRED">Đã hết hạn</SelectItem>
-            <SelectItem value="EXPIRING">Hết hạn trong 30 ngày</SelectItem>
+            <SelectItem value="EXPIRING">Hết hạn trong {EXPIRING_WITHIN_DAYS} ngày</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -427,96 +345,85 @@ export default function BatchManagementPage() {
       )}
       <Card>
         <CardContent className="p-0">
-          {(
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Sản phẩm</TableHead>
-                  <TableHead>Mã lô</TableHead>
-                  <TableHead className="text-right">Số lượng ban đầu</TableHead>
-                  <TableHead className="text-right">Còn lại</TableHead>
-                  <TableHead className="text-right">Giá vốn/đv</TableHead>
-                  <TableHead>Hạn sử dụng</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Chi tiết</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Sản phẩm</TableHead>
+                <TableHead>Mã lô</TableHead>
+                <TableHead className="text-right">Số lượng ban đầu</TableHead>
+                <TableHead className="text-right">Còn lại</TableHead>
+                <TableHead className="text-right">Giá vốn/đv</TableHead>
+                <TableHead>Hạn sử dụng</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead className="text-right">Chi tiết</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lotsLoading ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={8} className="p-0">
+                    <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "text", "badge", "actions"]} />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={8} className="p-0">
-                      <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "badge", "actions"]} />
-                    </TableCell>
-                  </TableRow>
-                ) : lots.length === 0 ? (
-                  <TableEmptyRow colSpan={8} icon={Boxes} title="Không có lô phù hợp" />
+              ) : lotsQuery.isError ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={8}>
+                    <ErrorState
+                      compact
+                      message={getApiErrorMessage(lotsQuery.error, "Không thể tải danh sách lô.")}
+                      onRetry={() => void lotsQuery.refetch()}
+                      isRetrying={lotsQuery.isFetching}
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : lots.length === 0 ? (
+                selectedProductId || lotKeyword || expiryFilter !== "ALL" ? (
+                  <TableEmptyRow
+                    colSpan={8}
+                    icon={Boxes}
+                    title="Không có lô khớp bộ lọc"
+                    description="Thử xóa từ khóa, đổi sản phẩm hoặc bộ lọc hạn dùng."
+                  />
                 ) : (
-                  lots.map((lot) => {
-                    const status = lotStatus(lot);
-                    return (
-                      <TableRow key={lot.lotId}>
-                        <TableCell>{productMap.get(lot.productId)?.name ?? "—"}</TableCell>
-                        <TableCell className="font-medium">
-                          {lot.lotCode}
-                        </TableCell>
-                        <TableCell className="text-right">{lot.initialQuantity}</TableCell>
-                        <TableCell className="text-right">{lot.currentQuantity}</TableCell>
-                        <TableCell className="text-right">
-                          {formatVND(lot.unitCost)}
-                        </TableCell>
-                        <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
-                        <TableCell>
-                          <Badge className={STATUS_CLASS[status]}>
-                            {STATUS_LABEL[status]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedLot(lot)}
-                          >
-                            Xem
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          )}
+                  <TableEmptyRow colSpan={8} icon={Boxes} title="Chưa có lô hàng nào" />
+                )
+              ) : (
+                lots.map((lot) => {
+                  const status = lotViewStatus(lot);
+                  return (
+                    <TableRow key={lot.lotId}>
+                      <TableCell>{lotProductName(lot)}</TableCell>
+                      <TableCell className="font-medium">{lot.lotCode}</TableCell>
+                      <TableCell className="text-right">{lot.initialQuantity}</TableCell>
+                      <TableCell className="text-right">{lot.currentQuantity}</TableCell>
+                      <TableCell className="text-right">{formatVND(lot.unitCost)}</TableCell>
+                      <TableCell>{dateLabel(lot.expiryDate)}</TableCell>
+                      <TableCell>
+                        <Badge className={LOT_STATUS_CLASS[status]}>{LOT_STATUS_LABEL[status]}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedLot(lot)}>
+                          Xem
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
-      <DataPagination page={lotPage + 1} totalPages={lotPages} onPageChange={(p) => setLotPage(p - 1)} />
-      <Sheet
-        open={!!selectedLot}
-        onOpenChange={(open) => !open && setSelectedLot(null)}
-      >
-        <SheetContent>
-      {selectedLot && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{selectedLot.lotCode}</SheetTitle>
-                <SheetDescription>
-                  {selectedProduct?.name ?? "Không rõ sản phẩm"}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="grid gap-2 px-4 text-sm">
-                <p>Mã lô: {selectedLot.lotCode}</p>
-                <p>Phiếu nhập: {selectedLot.stockInNoteId}</p>
-                <p>Số lượng ban đầu: {selectedLot.initialQuantity}</p>
-                <p>Số lượng còn lại: {selectedLot.currentQuantity}</p>
-                <p>
-                  Giá vốn đơn vị: {formatVND(selectedLot.unitCost)}
-                </p>
-                <p>Hạn sử dụng: {dateLabel(selectedLot.expiryDate)}</p>
-                <p>Ngày tạo lô: {dateLabel(selectedLot.createdAt)}</p>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      {!lotsQuery.isError && (
+        <DataPagination page={lotPage + 1} totalPages={lotsQuery.data?.totalPages ?? 0} onPageChange={(p) => setLotPage(p - 1)} />
+      )}
+      <LotDetailSheet
+        lot={selectedLot}
+        productName={selectedLot ? lotProductName(selectedLot) : ""}
+        product={selectedLot ? productMap.get(selectedLot.productId) : undefined}
+        purchaseReceiptsPath={canDispose ? ROUTES.STAFF.purchaseReceipts : ROUTES.MANAGER.purchaseReceipts}
+        onClose={() => setSelectedLot(null)}
+      />
       <ConfirmationDialog
         open={!!pendingDisposalLot}
         title="Hủy toàn bộ lô hàng đã hết hạn?"
