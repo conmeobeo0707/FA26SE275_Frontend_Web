@@ -14,12 +14,12 @@ interface StocktakeTableProps {
   notes: ApiStocktakeNote[];
   isLoading: boolean;
   emptyMessage: string;
-  /** Name of the assigned staff member. */
-  staffName: (userId: string) => string;
+  /** Display name of a user id (assigned staff, creator), using the BE name when sent. */
+  personName: (userId: string | null, name: string | null) => string;
   onView: (note: ApiStocktakeNote) => void;
 }
 
-export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onView }: StocktakeTableProps) {
+export function StocktakeTable({ notes, isLoading, emptyMessage, personName, onView }: StocktakeTableProps) {
   return (
     <Card>
       <CardContent className="p-0">
@@ -29,6 +29,7 @@ export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onVi
               <TableHead>Mã phiếu</TableHead>
               <TableHead>Ngày tạo</TableHead>
               <TableHead>Nhân viên phụ trách</TableHead>
+              <TableHead>Người tạo</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right">Chi tiết</TableHead>
             </TableRow>
@@ -36,12 +37,12 @@ export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onVi
           <TableBody>
             {isLoading ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="p-0">
-                  <TableRowsSkeleton columns={["text", "text", "text", "badge", "actions"]} />
+                <TableCell colSpan={6} className="p-0">
+                  <TableRowsSkeleton columns={["text", "text", "text", "text", "badge", "actions"]} />
                 </TableCell>
               </TableRow>
             ) : notes.length === 0 ? (
-              <TableEmptyRow colSpan={5} icon={ClipboardCheck} title={emptyMessage} />
+              <TableEmptyRow colSpan={6} icon={ClipboardCheck} title={emptyMessage} />
             ) : (
               notes.map((stocktakeNote) => (
                 <TableRow key={stocktakeNote.noteId}>
@@ -52,8 +53,11 @@ export function StocktakeTable({ notes, isLoading, emptyMessage, staffName, onVi
                     {formatDateTime(stocktakeNote.stocktakeDate)}
                   </TableCell>
                   <TableCell>
-                    {stocktakeNote.handleBy ? staffName(stocktakeNote.handleBy) : "—"}
+                    {stocktakeNote.handleBy
+                      ? personName(stocktakeNote.handleBy, stocktakeNote.handleByName)
+                      : <span className="text-muted-foreground">Chưa phân công</span>}
                   </TableCell>
+                  <TableCell>{personName(stocktakeNote.createdBy, stocktakeNote.createdByName)}</TableCell>
                   <TableCell>
                     <Badge className={STATUS_TONE_CLASS[STOCKTAKE_STATUS_TONE[stocktakeNote.status]]}>
                       {STOCKTAKE_STATUS_LABEL[stocktakeNote.status]}

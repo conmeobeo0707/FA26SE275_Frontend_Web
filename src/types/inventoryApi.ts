@@ -63,6 +63,9 @@ export interface ApiStockTransaction {
   refId: string;
   createdBy: string | null;
   createdAt: string;
+  /** Joined by the BE for the whole page; null when the product / lot row no longer exists. */
+  productName: string | null;
+  lotCode: string | null;
 }
 
 export const ApiStocktakeStatus = {
@@ -87,10 +90,7 @@ export interface ApiStockLot {
   expiryDate: string | null;
   status: ApiLotStatus;
   createdAt: string;
-  /**
-   * From `lots/search`, `expired-lots` and `expiring-lots` (BE StockLotResponse); null when the
-   * product row no longer exists. Missing (undefined) only on a BE older than that change.
-   */
+  /** From `lots/search`, `expired-lots` and `expiring-lots` (BE StockLotResponse); null when the product row no longer exists. */
   productName?: string | null;
 }
 
@@ -242,6 +242,10 @@ export interface ApiStocktakeNote {
   reviewReturnReason: string | null;
   updatedAt: string;
   createdAt: string;
+  /** Full names of `handleBy` / `createdBy` / `reviewedBy` (BE StocktakeNoteResponse); null when not set or the user is gone. */
+  handleByName: string | null;
+  createdByName: string | null;
+  reviewedByName: string | null;
 }
 
 export interface ApiStocktakeItem {
@@ -260,6 +264,9 @@ export interface ApiStocktakeItem {
   reason: string | null;
   note: string | null;
   createdAt: string;
+  /** From BE StocktakeItemResponse; null when the lot / product row no longer exists. */
+  lotCode: string | null;
+  productName: string | null;
 }
 
 export interface ApiStocktakeProductLots {

@@ -165,7 +165,7 @@ const FALLBACK = {
   ),
   supplierDebt: <ListPageSkeleton columns={["text", "text", "text", "text", "text", "actions"]} pagination={false} />,
   inventoryCheck: (
-    <ListPageSkeleton actions={1} tabs={4} filters={["search"]} columns={["text", "text", "text", "badge", "actions"]} />
+    <ListPageSkeleton actions={1} tabs={7} filters={["search"]} columns={["text", "text", "text", "text", "badge", "actions"]} />
   ),
   stockTransactions: (
     <ListPageSkeleton filterCardFields={7} columns={["text", "text", "text", "text", "text", "text", "text", "text"]} />

@@ -140,9 +140,9 @@ export default function BatchManagementPage({ showHeader = true }: BatchManageme
   ];
   const failedSideQueries = sideQueries.filter(({ query }) => query.isError);
 
-  /** BE sends `productName` on every lot; the product list only covers a BE that does not yet. */
+  /** Joined by the BE on every lot API; null only when the product row no longer exists. */
   function lotProductName(lot: ApiStockLot) {
-    return lot.productName ?? productMap.get(lot.productId)?.name ?? "Không rõ sản phẩm";
+    return lot.productName ?? "Không rõ sản phẩm";
   }
 
   useDebouncedEffect(() => {
@@ -195,12 +195,8 @@ export default function BatchManagementPage({ showHeader = true }: BatchManageme
   const showExpiredActions =
     canDispose || expiredLots.some((lot) => pendingCodesByLot.has(lot.lotId));
   const expiredColumns = showExpiredActions ? 5 : 4;
-  // Wait for the product list only when a lot came without `productName` (older BE), so names
-  // never flash as "Không rõ sản phẩm"; with the current BE the tables show as soon as lots arrive.
-  const needsProductNames = (rows: ApiStockLot[]) =>
-    productsQuery.isPending && rows.some((lot) => lot.productName === undefined);
-  const expiredLoading = expiredQuery.isPending || needsProductNames(expiredLots);
-  const lotsLoading = lotsQuery.isPending || needsProductNames(lots);
+  const expiredLoading = expiredQuery.isPending;
+  const lotsLoading = lotsQuery.isPending;
 
   return (
     <div className="flex flex-col gap-6">

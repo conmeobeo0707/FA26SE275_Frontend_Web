@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
+import { Banner } from "@/components/common/Banner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { TableEmptyRow } from "@/components/common/EmptyState";
 import { Badge } from "@/components/ui/badge";
@@ -11,18 +13,22 @@ import { Label } from "@/components/ui/label";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useLotCodes } from "@/hooks/useLotCodes";
+import { inventoryProductsQuery } from "@/hooks/useInventoryProducts";
+import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import { STOCK_TRANSACTION_REF_LABEL, STOCK_TRANSACTION_REF_TYPES, STOCK_TRANSACTION_TYPES, STOCK_TRANSACTION_TYPE_LABEL, STOCK_TRANSACTION_TYPE_TONE } from "@/lib/stockTransactionType";
 import { inventoryService } from "@/services/inventoryService";
-import { productApiService } from "@/services/productApiService";
 import { stockTransactionService, type ListStockTransactionsParams } from "@/services/stockTransactionService";
-import type { ApiProduct, ApiStockLot, ApiStockTransaction, ApiStockTransactionRefType, ApiStockTransactionType, SpringPage } from "@/types";
+import { ApiProductStatus, type ApiProduct, type ApiStockLot, type ApiStockTransaction, type ApiStockTransactionRefType, type ApiStockTransactionType, type SpringPage } from "@/types";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
 
 const EMPTY_TRANSACTIONS: ApiStockTransaction[] = [];
+const EMPTY_PRODUCTS: ApiProduct[] = [];
 const formatQuantity = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
+/** `datetime-local` has no seconds: make the upper bound cover the whole chosen minute. */
+const endOfMinute = (value: string) => (value.length === 16 ? `${value}:59.999999` : value);
 
 interface FilterState {
   productId: string;
@@ -44,43 +50,65 @@ const EMPTY_FILTERS: FilterState = {
   to: "",
 };
 
+const TYPE_OPTIONS: readonly string[] = ["ALL", ...STOCK_TRANSACTION_TYPES];
+const REF_TYPE_OPTIONS: readonly string[] = ["ALL", ...STOCK_TRANSACTION_REF_TYPES];
+/** `datetime-local` value (`YYYY-MM-DDTHH:mm`); anything else in the URL is ignored. */
+const isDateTimeLocal = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
+
 export default function StockTransactionHistoryPage() {
-  const [products, setProducts] = useState<ApiProduct[]>([]);
+  // Same cache as the inventory overview and lots pages: switching between them does not reload it.
+  const productQuery = useQuery(inventoryProductsQuery);
+  const products = productQuery.data ?? EMPTY_PRODUCTS;
   const [lots, setLots] = useState<ApiStockLot[]>([]);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
+  // Applied filters and page live in the URL (survive reload, Back/Forward, shared links);
+  // the form edits a draft copy that is written to the URL on "Tìm giao dịch".
+  const [urlProductId, setUrlProductId] = useUrlState("product", "ALL");
+  const [urlLotId, setUrlLotId] = useUrlState("lot", "ALL");
+  const [urlType, setUrlType] = useUrlState("type", "ALL", TYPE_OPTIONS);
+  const [urlRefType, setUrlRefType] = useUrlState("refType", "ALL", REF_TYPE_OPTIONS);
+  const [urlRefCode, setUrlRefCode] = useUrlState("refCode", "");
+  const [urlFrom, setUrlFrom] = useUrlState("from", "");
+  const [urlTo, setUrlTo] = useUrlState("to", "");
+  const [page, setPage] = useUrlPage();
+  const appliedFilters = useMemo<FilterState>(() => ({
+    productId: urlProductId,
+    // A lot only makes sense inside its product.
+    stockLotId: urlProductId === "ALL" ? "ALL" : urlLotId,
+    transactionType: urlType,
+    refType: urlRefType,
+    refCode: urlRefCode.trim(),
+    from: isDateTimeLocal(urlFrom) ? urlFrom : "",
+    to: isDateTimeLocal(urlTo) ? urlTo : "",
+  }), [urlProductId, urlLotId, urlType, urlRefType, urlRefCode, urlFrom, urlTo]);
+  const [filters, setFilters] = useState<FilterState>(appliedFilters);
+  // Back/Forward or a pasted link changes the URL: reset the draft form to match it.
+  const appliedKey = JSON.stringify(appliedFilters);
+  const [syncedKey, setSyncedKey] = useState(appliedKey);
+  if (syncedKey !== appliedKey) {
+    setSyncedKey(appliedKey);
+    setFilters(appliedFilters);
+  }
   const [transactionsPage, setTransactionsPage] = useState<SpringPage<ApiStockTransaction> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [isLoadingLots, setIsLoadingLots] = useState(false);
-  const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const productNames = useMemo(() => new Map(products.map((product) => [product.productId, product.name])), [products]);
+  // Combos have no lots, so they never have stock transactions.
+  const filterProducts = useMemo(() => products.filter((product) => !product.combo), [products]);
   const transactions = transactionsPage?.content ?? EMPTY_TRANSACTIONS;
-  const transactionProductIds = useMemo(() => [...new Set(transactions.map((transaction) => transaction.productId))], [transactions]);
-  const lotCodes = useLotCodes(transactionProductIds);
-
-  useEffect(() => {
-    let isMounted = true;
-    productApiService.listAll({ sort: "name,asc" })
-      .then((result) => { if (isMounted) setProducts(result); })
-      .catch(() => { if (isMounted) setError("Không thể tải danh sách sản phẩm cho bộ lọc."); })
-      .finally(() => { if (isMounted) setIsLoadingProducts(false); });
-    return () => { isMounted = false; };
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
     if (filters.productId === "ALL") {
       setLots([]);
+      setIsLoadingLots(false);
       setFilters((current) => current.stockLotId === "ALL" ? current : { ...current, stockLotId: "ALL" });
       return;
     }
     setIsLoadingLots(true);
     inventoryService.lots(filters.productId, true)
       .then((result) => { if (isMounted) setLots(result); })
-      .catch(() => { if (isMounted) setError("Không thể tải danh sách lô của sản phẩm đã chọn."); })
+      .catch((err) => { if (isMounted) setError(getApiErrorMessage(err, "Không thể tải danh sách lô của sản phẩm đã chọn.")); })
       .finally(() => { if (isMounted) setIsLoadingLots(false); });
     return () => { isMounted = false; };
   }, [filters.productId]);
@@ -96,14 +124,14 @@ export default function StockTransactionHistoryPage() {
       refType: appliedFilters.refType === "ALL" ? undefined : appliedFilters.refType as ApiStockTransactionRefType,
       refCode: appliedFilters.refCode.trim() || undefined,
       from: appliedFilters.from || undefined,
-      to: appliedFilters.to || undefined,
+      to: appliedFilters.to ? endOfMinute(appliedFilters.to) : undefined,
       page,
       size: LIST_PAGE_SIZE,
       sort: "createdAt,desc",
     };
     stockTransactionService.list(params)
       .then((result) => { if (isMounted) setTransactionsPage(result); })
-      .catch(() => { if (isMounted) setError("Không thể tải lịch sử giao dịch kho."); })
+      .catch((err) => { if (isMounted) setError(getApiErrorMessage(err, "Không thể tải lịch sử giao dịch kho.")); })
       .finally(() => { if (isMounted) setIsLoading(false); });
     return () => { isMounted = false; };
   }, [appliedFilters, page]);
@@ -119,14 +147,23 @@ export default function StockTransactionHistoryPage() {
       return;
     }
     setError(null);
+    writeFilters({ ...filters, refCode: filters.refCode.trim() });
+  }
+
+  function writeFilters(next: FilterState) {
+    setUrlProductId(next.productId);
+    setUrlLotId(next.productId === "ALL" ? "ALL" : next.stockLotId);
+    setUrlType(next.transactionType);
+    setUrlRefType(next.refType);
+    setUrlRefCode(next.refCode);
+    setUrlFrom(next.from);
+    setUrlTo(next.to);
     setPage(0);
-    setAppliedFilters({ ...filters, refCode: filters.refCode.trim() });
   }
 
   function clearFilters() {
     setFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
-    setPage(0);
+    writeFilters(EMPTY_FILTERS);
     setError(null);
   }
 
@@ -136,14 +173,22 @@ export default function StockTransactionHistoryPage() {
       description="Tra cứu các lần nhập, xuất và điều chỉnh tồn theo từng lô."
     />
 
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {productQuery.isError && (
+      <Banner
+        tone="danger"
+        action={<Button size="sm" variant="outline" onClick={() => void productQuery.refetch()} disabled={productQuery.isFetching}>{productQuery.isFetching ? "Đang thử lại…" : "Thử lại"}</Button>}
+      >
+        Không thể tải danh sách sản phẩm nên chưa hiện được tên sản phẩm và bộ lọc theo sản phẩm.
+      </Banner>
+    )}
+    {error && <Banner tone="danger">{error}</Banner>}
 
     <Card><CardContent className="p-4">
       <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" onSubmit={applyFilters}>
         <div className="grid gap-2"><Label htmlFor="stx-product">Sản phẩm</Label>
-          <Select value={filters.productId} onValueChange={(value) => { updateFilter("productId", value); updateFilter("stockLotId", "ALL"); }} disabled={isLoadingProducts}>
-            <SelectTrigger id="stx-product" className="w-full"><SelectValue placeholder={isLoadingProducts ? "Đang tải sản phẩm…" : "Tất cả sản phẩm"} /></SelectTrigger>
-            <SelectContent><SelectItem value="ALL">Tất cả sản phẩm</SelectItem>{products.map((product) => <SelectItem key={product.productId} value={product.productId}>{product.name} · {product.sku}</SelectItem>)}</SelectContent>
+          <Select value={filters.productId} onValueChange={(value) => { updateFilter("productId", value); updateFilter("stockLotId", "ALL"); }} disabled={productQuery.isPending}>
+            <SelectTrigger id="stx-product" className="w-full">{productQuery.isPending ? <span className="text-muted-foreground">Đang tải sản phẩm…</span> : <SelectValue placeholder="Tất cả sản phẩm" />}</SelectTrigger>
+            <SelectContent><SelectItem value="ALL">Tất cả sản phẩm</SelectItem>{filterProducts.map((product) => <SelectItem key={product.productId} value={product.productId}>{product.name} · {product.sku}{product.status === ApiProductStatus.Discontinue ? " (Ngưng bán)" : ""}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="grid gap-2"><Label htmlFor="stx-lot">Lô hàng</Label>
@@ -183,13 +228,13 @@ export default function StockTransactionHistoryPage() {
             : transactions.length === 0 ? <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Không tìm thấy giao dịch phù hợp." />
               : transactions.map((transaction) => <TableRow key={transaction.id}>
                 <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
-                <TableCell className="min-w-40 font-medium">{productNames.get(transaction.productId) ?? "Không rõ sản phẩm"}</TableCell>
-                <TableCell className="font-mono text-xs">{lotCodes.get(transaction.stockLotId) ?? "—"}</TableCell>
+                <TableCell className="min-w-40 font-medium">{transaction.productName ?? "Không rõ sản phẩm"}</TableCell>
+                <TableCell className="font-mono text-xs">{transaction.lotCode ?? "—"}</TableCell>
                 <TableCell><Badge variant="outline" className={STATUS_TONE_CLASS[STOCK_TRANSACTION_TYPE_TONE[transaction.transactionType]]}>{STOCK_TRANSACTION_TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>
                 <TableCell className={transaction.quantityChange > 0 ? `font-medium ${TREND_TONE_CLASS.up}` : transaction.quantityChange < 0 ? `font-medium ${TREND_TONE_CLASS.down}` : ""}>{formatQuantity(transaction.quantityChange)}</TableCell>
                 <TableCell>{formatNumber(transaction.balanceAfter)}</TableCell>
                 <TableCell><div>{STOCK_TRANSACTION_REF_LABEL[transaction.refType]}</div><div className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={transaction.refCode ?? ""}>{transaction.refCode ?? "—"}</div></TableCell>
-                <TableCell className="max-w-40 truncate font-mono text-xs" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
+                <TableCell className="max-w-40 truncate" title={transaction.createdByName ?? ""}>{transaction.createdByName ?? (transaction.createdBy ? "Không rõ người thực hiện" : "Hệ thống")}</TableCell>
               </TableRow>)}
         </TableBody>
       </Table>

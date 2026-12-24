@@ -18,12 +18,19 @@ export interface ListStocktakesParams {
   sort?: string;
 }
 
-// Note: backend route has no `/v1` segment (`/api/warehouse/stocktakes`), like the product module.
+/** An ACTIVE staff member the manager can assign a stocktake to (`GET /stocktakes/assignees`). */
 export interface StocktakeAssignee {
   userId: string;
   fullName: string;
+  /** Tells apart staff with the same name. */
+  email: string | null;
+  phoneNumber: string | null;
+  /** Stocktakes this person still has to work on (ASSIGNED + PENDING_DISPOSAL). */
+  openStocktakeCount: number;
 }
 
+
+// Note: backend route has no `/v1` segment (`/api/warehouse/stocktakes`), like the product module.
 export const stocktakeService = {
   async assignees(): Promise<StocktakeAssignee[]> {
     const res = await api.get<ApiEnvelope<StocktakeAssignee[]>>("/api/warehouse/stocktakes/assignees");
