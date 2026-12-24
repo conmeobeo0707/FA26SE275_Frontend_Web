@@ -13,7 +13,7 @@ const SIZE = 160
 const ROLE_CONFIG = {
   MANAGER: { label: "Quản lý", color: "var(--color-series-1)" },
   STAFF: { label: "Nhân viên", color: "var(--color-series-2)" },
-  BAKER_STAFF: { label: "Thợ làm bánh", color: "var(--color-series-3)" },
+  BAKER_STAFF: { label: "Nhân viên làm bánh", color: "var(--color-series-3)" },
 } satisfies ChartConfig
 
 type Role = keyof typeof ROLE_CONFIG

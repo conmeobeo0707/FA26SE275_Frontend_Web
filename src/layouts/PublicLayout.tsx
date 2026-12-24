@@ -53,7 +53,7 @@ export function PublicLayout() {
       </main>
       <footer className="border-t py-6">
         <div className="mx-auto max-w-6xl px-4 text-center text-sm text-muted-foreground sm:px-6">
-          © {new Date().getFullYear()} BakeAI. Chợ công thức và nguyên liệu làm bánh ứng dụng AI dành cho thợ làm bánh.
+          © {new Date().getFullYear()} BakeAI. Chợ công thức và nguyên liệu làm bánh ứng dụng AI dành cho người yêu làm bánh.
         </div>
       </footer>
     </div>
