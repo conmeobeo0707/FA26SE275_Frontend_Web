@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Plus, Truck } from "lucide-react"
 import { Link } from "react-router-dom"
 
-import { SortableTableHead, type SortDir } from "@/components/common/SortableTableHead"
 import { EmptyState } from "@/components/common/EmptyState"
 import { ErrorState } from "@/components/common/ErrorState"
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
@@ -42,12 +41,6 @@ interface FormState {
 
 const EMPTY_FORM: FormState = { supplierName: "", phoneNumber: "", email: "", address: "" }
 
-type SortField = "createdAt"
-
-const SORT_ACCESSOR: Record<SortField, (s: ApiSupplier) => number> = {
-  createdAt: (s) => new Date(s.createdAt).getTime(),
-}
-
 /**
  * Supplier list + create/edit/delete, backed by `/api/suppliers`. Manager and Staff share it; only Manager gets
  * delete (the BE answers 409 once a stock-in note references the supplier) and the link to the supplier-debt page.
@@ -73,18 +66,6 @@ export default function SuppliersPage() {
   const [deleteTarget, setDeleteTarget] = useState<ApiSupplier | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-
-  const [sortField, setSortField] = useState<SortField | null>(null)
-  const [sortDir, setSortDir] = useState<SortDir>("asc")
-
-  function handleSort(field: SortField) {
-    if (sortField !== field) {
-      setSortField(field)
-      setSortDir("asc")
-    } else {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    }
-  }
 
   // Debounce the server-side keyword search.
   useDebouncedEffect(() => {
@@ -114,13 +95,6 @@ export default function SuppliersPage() {
   useEffect(() => {
     load()
   }, [load])
-
-  const sortedSuppliers = useMemo(() => {
-    if (!sortField) return suppliers
-    const accessor = SORT_ACCESSOR[sortField]
-    const sorted = [...suppliers].sort((a, b) => accessor(a) - accessor(b))
-    return sortDir === "asc" ? sorted : sorted.reverse()
-  }, [suppliers, sortField, sortDir])
 
   function openCreate() {
     setEditing(null)
@@ -248,7 +222,7 @@ export default function SuppliersPage() {
                   <TableHead>Điện thoại</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Địa chỉ</TableHead>
-                  <SortableTableHead label="Ngày tạo" field="createdAt" sortField={sortField} sortDir={sortDir} onSort={handleSort} />
+                  <TableHead>Ngày tạo</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
@@ -259,7 +233,7 @@ export default function SuppliersPage() {
                       <TableRowsSkeleton columns={["text", "text", "text", "text", "text", "actions"]} />
                     </TableCell>
                   </TableRow>
-                ) : sortedSuppliers.map((s) => (
+                ) : suppliers.map((s) => (
                   <TableRow key={s.supplierId}>
                     <TableCell className="font-medium">{s.supplierName}</TableCell>
                     <TableCell>{s.phoneNumber ?? "—"}</TableCell>
