@@ -145,7 +145,6 @@ export default function VoucherManagementPage() {
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <p className="text-xs text-muted-foreground">Sắp xếp: voucher mới tạo ở trên cùng</p>
       </div>
 
       <VoucherTable
