@@ -1,3 +1,4 @@
+import { formatVnDate } from "@/lib/vnTime";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes } from "lucide-react";
@@ -47,7 +48,7 @@ import {
 } from "@/hooks/useInventoryLots";
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/apiError";
-import { formatDate, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { LOT_STATUS_CLASS, LOT_STATUS_LABEL, lotViewStatus } from "@/lib/lotStatus";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
@@ -58,7 +59,7 @@ import type { ApiStockLot } from "@/types";
 const PENDING_DISPOSALS_QUERY_KEY = ["pending-expired-lot-disposals"] as const;
 
 const dateLabel = (value: string | null) =>
-  value ? formatDate(value) : "Không có hạn";
+  value ? formatVnDate(value) : "Không có hạn";
 
 interface BatchManagementPageProps {
   /** False when the parent page (manager "Kho hàng") already shows the page header and its button. */

@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns";
 import { useAuth } from "@/hooks/useAuth";
 import type { StocktakeDetailState } from "@/hooks/useStocktakeDetail";
-import { formatDateTime } from "@/lib/format";
+import { formatVnDateTime } from "@/lib/vnTime";
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles";
 import { assigneeContact } from "@/lib/stocktakeAssignee";
 import { STOCKTAKE_STATUS_LABEL, STOCKTAKE_STATUS_TONE } from "@/lib/stockNoteStatus";
@@ -54,7 +54,7 @@ export function StocktakeDetailSheet({ stocktake, isManager, productsById, assig
                     {STOCKTAKE_STATUS_LABEL[loadingNote.status]}
                   </Badge>
                 </div>
-                <SheetDescription>Tạo lúc {formatDateTime(loadingNote.stocktakeDate)}</SheetDescription>
+                <SheetDescription>Tạo lúc {formatVnDateTime(loadingNote.stocktakeDate)}</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-6 px-4" role="status" aria-label="Đang tải chi tiết phiếu kiểm kê">
                 <Skeleton className="h-20 w-full rounded-lg" />
@@ -88,7 +88,7 @@ export function StocktakeDetailSheet({ stocktake, isManager, productsById, assig
             <SheetTitle className="text-xl">{note.code}</SheetTitle>
             <Badge className={STATUS_TONE_CLASS[STOCKTAKE_STATUS_TONE[note.status]]}>{STOCKTAKE_STATUS_LABEL[note.status]}</Badge>
           </div>
-          <SheetDescription>Tạo lúc {formatDateTime(note.stocktakeDate)}</SheetDescription>
+          <SheetDescription>Tạo lúc {formatVnDateTime(note.stocktakeDate)}</SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4">
@@ -100,12 +100,12 @@ export function StocktakeDetailSheet({ stocktake, isManager, productsById, assig
               )}
             </Field>
             <Field label="Người tạo">{personName(note.createdBy, note.createdByName, "—")}</Field>
-            <Field label="Gửi kết quả">{note.countsSubmittedAt ? formatDateTime(note.countsSubmittedAt) : "Chưa gửi"}</Field>
+            <Field label="Gửi kết quả">{note.countsSubmittedAt ? formatVnDateTime(note.countsSubmittedAt) : "Chưa gửi"}</Field>
             <Field label="Người duyệt">
               {note.reviewedAt ? (
                 <>
                   {personName(note.reviewedBy, note.reviewedByName, "—")}
-                  <span className="block text-xs font-normal text-muted-foreground">{formatDateTime(note.reviewedAt)}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">{formatVnDateTime(note.reviewedAt)}</span>
                 </>
               ) : "Chưa duyệt"}
             </Field>

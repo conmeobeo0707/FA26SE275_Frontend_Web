@@ -1,6 +1,7 @@
 import { BarList } from "@/components/dashboard/BarList"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
+import { Badge } from "@/components/ui/badge"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatNumber } from "@/lib/format"
@@ -22,20 +23,23 @@ const DIFFICULTY_LABEL: Record<ContentGap["recipesByDifficulty"][number]["key"],
 }
 
 /** Always about every staff recipe: the BE takes no scope or period here. */
-export function ContentGapCard() {
+export function ContentGapCard({ className }: { className?: string }) {
   const query = useDashboardQuery(["content-gap"], roleDashboardService.contentGap)
 
   return (
     <DashboardCard
+      className={className}
+      contentClassName="@container"
       title="Nên viết gì tiếp theo"
-      description="Tính trên công thức của mọi nhân viên. Loại được xem nhiều mà ít công thức là loại nên viết thêm"
+      info="Tính trên công thức của mọi nhân viên, không theo bộ lọc. Loại được xem nhiều mà ít công thức là loại nên viết thêm."
+      action={<Badge variant="outline">Hiện tại</Badge>}
       query={query}
       skeleton={<LinesSkeleton lines={6} className="h-8 w-full" />}
     >
       {(data) => (
-        <div className="flex flex-col gap-6">
-          <section>
-            <h3 className="mb-2 text-sm font-medium">Lượt xem trung bình mỗi công thức, theo danh mục</h3>
+        <div className="flex flex-col gap-6 @2xl:flex-row">
+          <section className="min-w-0 flex-1">
+            <h3 className="mb-2 text-sm font-medium">Lượt xem mỗi công thức</h3>
             {data.categories.length === 0 ? (
               <p className={cn("flex items-center justify-center text-sm text-muted-foreground", DASHBOARD_LIST_MIN_HEIGHT)}>
                 Chưa có công thức nào được đăng.
@@ -54,7 +58,7 @@ export function ContentGapCard() {
               </div>
             )}
           </section>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid min-w-0 flex-1 gap-6 @lg:grid-cols-2">
             <section>
               <h3 className="mb-2 text-sm font-medium">Khách theo trình độ</h3>
               <BarList
@@ -63,6 +67,7 @@ export function ContentGapCard() {
                   label: SKILL_LABEL[item.key] ?? item.key,
                   value: item.count,
                   display: formatNumber(item.count),
+                  color: item.key === "UNKNOWN" ? "var(--color-muted-foreground)" : undefined,
                 }))}
               />
             </section>

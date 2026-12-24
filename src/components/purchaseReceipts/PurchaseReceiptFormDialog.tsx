@@ -13,9 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { supplierQueryKey, useSupplierNames } from "@/hooks/useSupplierNames";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatVND } from "@/lib/format";
+import { VN_TIME_ZONE, vnNow } from "@/lib/vnTime";
 import {
   buildReceiptRequest,
-  currentReceiptDateTime,
   emptyReceiptForm,
   findReceiptFormError,
   receiptFormFromDetail,
@@ -119,7 +119,8 @@ function ReceiptFormContent({ editing, products, productById, onClose, onSaved }
               id="receipt-date"
               value={form.receiptDate}
               onChange={(receiptDate) => patch({ receiptDate })}
-              maxDate={new Date(currentReceiptDateTime())}
+              timeZone={VN_TIME_ZONE}
+              maxDate={vnNow()}
             />
           </div>
           <div className="grid gap-2">

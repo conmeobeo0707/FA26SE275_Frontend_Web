@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
@@ -16,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { inventoryProductsQuery } from "@/hooks/useInventoryProducts";
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles";
 import { STOCK_TRANSACTION_REF_LABEL, STOCK_TRANSACTION_REF_TYPES, STOCK_TRANSACTION_TYPES, STOCK_TRANSACTION_TYPE_LABEL, STOCK_TRANSACTION_TYPE_TONE } from "@/lib/stockTransactionType";
 import { inventoryService } from "@/services/inventoryService";
@@ -144,7 +145,7 @@ export default function StockTransactionHistoryPage() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (filters.from && filters.to && new Date(filters.from) > new Date(filters.to)) {
+    if (filters.from && filters.to && filters.from > filters.to) {
       setError("Thời điểm bắt đầu không được sau thời điểm kết thúc.");
       return;
     }
@@ -209,8 +210,8 @@ export default function StockTransactionHistoryPage() {
             <SelectTrigger id="stx-ref-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ALL">Tất cả loại phiếu</SelectItem>{STOCK_TRANSACTION_REF_TYPES.map((type) => <SelectItem key={type} value={type}>{STOCK_TRANSACTION_REF_LABEL[type]}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2"><Label htmlFor="stx-from">Từ thời điểm</Label><Input id="stx-from" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
-        <div className="grid gap-2"><Label htmlFor="stx-to">Đến thời điểm</Label><Input id="stx-to" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
+        <div className="grid gap-2"><Label htmlFor="stx-from">Từ thời điểm (giờ VN)</Label><Input id="stx-from" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></div>
+        <div className="grid gap-2"><Label htmlFor="stx-to">Đến thời điểm (giờ VN)</Label><Input id="stx-to" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></div>
         <div className="grid gap-2 sm:col-span-2"><Label htmlFor="stx-ref-code">Mã phiếu tham chiếu</Label><Input id="stx-ref-code" value={filters.refCode} onChange={(event) => updateFilter("refCode", event.target.value)} placeholder="Ví dụ STK-A1B2C3D4" /></div>
         <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 xl:col-span-4">
           <Button type="button" variant="outline" onClick={clearFilters}>Xóa bộ lọc</Button>
@@ -231,7 +232,7 @@ export default function StockTransactionHistoryPage() {
               ? <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Không có giao dịch khớp bộ lọc" description="Thử nới khoảng thời gian hoặc xóa bớt điều kiện lọc." />
               : <TableEmptyRow colSpan={8} icon={ArrowLeftRight} title="Chưa có giao dịch kho nào" />)
               : transactions.map((transaction) => <TableRow key={transaction.id}>
-                <TableCell className="whitespace-nowrap">{formatDateTime(transaction.createdAt)}</TableCell>
+                <TableCell className="whitespace-nowrap">{formatVnDateTime(transaction.createdAt)}</TableCell>
                 <TableCell className="min-w-40 font-medium">{transaction.productName ?? "Không rõ sản phẩm"}</TableCell>
                 <TableCell className="font-mono text-xs">{transaction.lotCode ?? "—"}</TableCell>
                 <TableCell><Badge variant="outline" className={STATUS_TONE_CLASS[STOCK_TRANSACTION_TYPE_TONE[transaction.transactionType]]}>{STOCK_TRANSACTION_TYPE_LABEL[transaction.transactionType]}</Badge></TableCell>

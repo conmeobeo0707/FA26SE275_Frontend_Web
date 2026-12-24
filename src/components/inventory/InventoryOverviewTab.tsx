@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime"
 import { useState } from "react"
 import { Package, X } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
@@ -33,7 +34,6 @@ import { EXPIRING_WITHIN_DAYS, expiredLotsQuery, expiringLotsQuery } from "@/hoo
 import { useInventoryProducts, type InventoryProductRow } from "@/hooks/useInventoryProducts"
 import { useResetPage } from "@/hooks/useResetPage"
 import { useUrlPage, useUrlState } from "@/hooks/useUrlState"
-import { formatDateTime } from "@/lib/format"
 import { PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
 import { STATUS_TONE_CLASS } from "@/lib/statusStyles"
 import { cn } from "@/lib/utils"
@@ -254,7 +254,7 @@ export function InventoryOverviewTab({ onShowLots }: InventoryOverviewTabProps) 
                     <TableCell>
                       <Badge className={STATUS_TONE_CLASS[PRODUCT_STATUS_TONE[item.productStatus]]}>{PRODUCT_STATUS_LABEL[item.productStatus]}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(item.lastUpdated)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(item.lastUpdated)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

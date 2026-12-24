@@ -1,3 +1,4 @@
+import { formatVnDate, formatVnDateTime } from "@/lib/vnTime";
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
@@ -7,7 +8,7 @@ import { LayoutGrid, List, Package } from "lucide-react"
 import { ROUTES } from "@/config/routes"
 import { getApiErrorMessage } from "@/lib/apiError"
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/productStatus"
-import { formatDate, formatDateTime, formatNumber, formatVND } from "@/lib/format"
+import { formatNumber, formatVND } from "@/lib/format"
 import { productApiService } from "@/services/productApiService"
 import { productCategoryService } from "@/services/productCategoryService"
 import { ApiProductStatus, type ApiProduct } from "@/types"
@@ -111,7 +112,7 @@ function ProductExpiryDiscount({ product }: { product: Product }) {
         Còn {formatNumber(product.expiryDiscountQuantity)} {product.unit} giảm giá · {formatVND(product.expiryDiscountUnitPrice)}/{product.unit}
       </p>
       {product.nearestSaleableExpiryDate && (
-        <p className="text-muted-foreground">Hạn gần nhất {formatDate(product.nearestSaleableExpiryDate)}</p>
+        <p className="text-muted-foreground">Hạn gần nhất {formatVnDate(product.nearestSaleableExpiryDate)}</p>
       )}
     </div>
   )
@@ -345,7 +346,7 @@ export default function ProductManagementPage() {
                         {PRODUCT_STATUS_LABEL[product.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(product.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatVnDateTime(product.createdAt)}</TableCell>
                     {canManage && <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

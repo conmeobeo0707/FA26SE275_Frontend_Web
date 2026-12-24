@@ -1,3 +1,4 @@
+import { formatVnDateTime } from "@/lib/vnTime"
 import { useCallback, useEffect, useState } from "react"
 
 import { PageHeader } from "@/components/common/PageHeader"
@@ -9,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime, formatVND } from "@/lib/format"
+import { formatVND } from "@/lib/format"
 import { TREND_TONE_CLASS } from "@/lib/statusStyles"
 import type { SupplierDebtRow } from "@/lib/supplierDebt"
 import { fetchAllPages } from "@/services/pageParams"
@@ -127,7 +128,7 @@ export default function SupplierDebtPage() {
                     <TableCell className={`text-right ${row.outstanding > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {formatVND(row.outstanding)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatDateTime(row.lastReceiptAt) : "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.lastReceiptAt ? formatVnDateTime(row.lastReceiptAt) : "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" onClick={() => setDetailId(row.supplier.supplierId)}>
                         Xem
