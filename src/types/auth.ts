@@ -1,4 +1,4 @@
-import type { BakingExperience, User } from "./user";
+import type { User } from "./user";
 
 export interface LoginCredentials {
   email: string;
@@ -19,13 +19,6 @@ export interface PendingVerification {
   resendAvailableAt: number;
 }
 
-export interface OnboardingPayload {
-  name: string;
-  avatar?: string;
-  experience?: BakingExperience;
-  interests?: string[];
-}
-
 export interface UpdateProfilePayload {
   fullName?: string;
   phone?: string;
@@ -44,7 +37,6 @@ export interface AuthContextValue {
   resendVerificationCode: () => Promise<PendingVerification>;
   cancelRegistration: () => void;
   getPendingVerification: () => PendingVerification | null;
-  completeOnboarding: (payload: OnboardingPayload) => Promise<User>;
   updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
   uploadAvatar: (file: File) => Promise<User>;
   removeAvatar: () => Promise<User>;

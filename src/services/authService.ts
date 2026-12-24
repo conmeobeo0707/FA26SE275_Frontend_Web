@@ -1,4 +1,4 @@
-import type { LoginCredentials, OnboardingPayload, PendingVerification, RegisterPayload, User } from "@/types";
+import type { LoginCredentials, PendingVerification, RegisterPayload, User } from "@/types";
 import api from "./api";
 import { clearAccessToken, setAccessToken } from "./tokenStorage";
 import { userService } from "./userService";
@@ -13,7 +13,6 @@ interface LoginResponseData {
 }
 
 const AUTH_STORAGE_KEY = "auth_user";
-const MOCK_DELAY_MS = 400;
 const REMEMBER_ME_DAYS = 30;
 const PENDING_STORAGE_KEY = "pending_registration";
 const PENDING_RESET_STORAGE_KEY = "pending_password_reset";
@@ -25,8 +24,6 @@ export interface PendingPasswordReset {
 // The backend doesn't report OTP expiry/resend availability, so this cooldown
 // is purely a client-side UX throttle to stop repeated resend clicks.
 const RESEND_COOLDOWN_MS = 60 * 1000;
-
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface StoredSession {
   user: User;
@@ -90,11 +87,7 @@ function updateStoredUser(user: User): void {
   }
 }
 
-/**
- * Auth API surface. Everything calls the real backend except
- * `completeOnboarding`, which has no backend endpoint yet and remains
- * mocked.
- */
+/** Auth API surface; every call goes to the real backend. */
 export const authService = {
   async login({ email, password, rememberMe = false }: LoginCredentials): Promise<User> {
     const response = await api.post<{ success: boolean; data: LoginResponseData }>("/api/v1/auth/login", {
@@ -148,15 +141,6 @@ export const authService = {
 
   cancelRegistration(): void {
     sessionStorage.removeItem(PENDING_STORAGE_KEY);
-  },
-
-  async completeOnboarding(payload: OnboardingPayload): Promise<User> {
-    await delay(MOCK_DELAY_MS);
-    const current = authService.getStoredUser();
-    if (!current) throw new Error("Bạn cần đăng nhập trước.");
-    const user: User = { ...current, ...payload, onboardingCompleted: true };
-    updateStoredUser(user);
-    return user;
   },
 
   async requestPasswordReset(email: string): Promise<PendingPasswordReset> {

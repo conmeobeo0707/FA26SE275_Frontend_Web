@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { Button } from "@/components/ui/button"
 import { ListItemCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { ROUTES } from "@/config/routes"
@@ -9,40 +10,35 @@ import { formatDateTime, formatVND } from "@/lib/format"
 import { staffOrderService } from "@/services/staffOrderService"
 import type { ApiOrderSummary } from "@/types"
 
-const LIMIT = 5
 const PENDING_ORDERS = `${ROUTES.STAFF.orders}?status=PENDING`
 
-/**
- * The order list is always newest first and takes no `sort`, so the oldest orders are at its end. The last
- * page can be short, then it is topped up from the page before.
- */
 async function fetchOldestPending(): Promise<ApiOrderSummary[]> {
-  const fetchPage = (page: number) => staffOrderService.list({ status: "PENDING", page, size: LIMIT })
-  const first = await fetchPage(0)
-  const lastIndex = first.totalPages - 1
-  if (lastIndex <= 0) return [...first.content].reverse()
-  const last = await fetchPage(lastIndex)
-  if (last.content.length >= LIMIT) return [...last.content].reverse()
-  const before = lastIndex === 1 ? first : await fetchPage(lastIndex - 1)
-  return [...before.content, ...last.content].slice(-LIMIT).reverse()
+  const page = await staffOrderService.list({
+    status: "PENDING",
+    page: 0,
+    size: DASHBOARD_LIST_ROWS,
+    sort: "createdAt,asc",
+  })
+  return page.content
 }
 
-export function OldestOrdersCard() {
+export function OldestOrdersCard({ className }: { className?: string }) {
   const query = useDashboardQuery(["oldest-pending-orders"], fetchOldestPending)
 
   return (
     <DashboardCard
+      className={className}
       title="Đơn chờ xác nhận lâu nhất"
-      description="Đơn đặt sớm nhất ở trên cùng"
       action={
         <Button asChild variant="link" size="sm" className="h-auto p-0">
           <Link to={PENDING_ORDERS}>Xem tất cả</Link>
         </Button>
       }
+      reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}
       query={query}
-      skeleton={<ListItemCardSkeleton items={LIMIT} />}
+      skeleton={<ListItemCardSkeleton items={DASHBOARD_LIST_ROWS} />}
       isEmpty={(orders) => orders.length === 0}
-      emptyText="Không có đơn nào đang chờ xác nhận."
+      emptyText="Chưa có dữ liệu."
     >
       {(orders) => (
         <ul className="flex flex-col gap-3">

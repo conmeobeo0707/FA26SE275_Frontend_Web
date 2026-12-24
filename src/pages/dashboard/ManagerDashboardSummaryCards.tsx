@@ -70,10 +70,10 @@ export function ManagerDashboardSummaryCards({ range, previous }: ManagerDashboa
       ) : (
         <Link to={`${ROUTES.MANAGER.inventory}?tab=overview`} className="rounded-xl">
           <StatCard
-            label="Cảnh báo kho"
+            label="Sắp hết hàng"
             value={inventory.data ? formatNumber(inventory.data.lowStockCount) : "—"}
             icon={AlertTriangle}
-            description={inventory.data ? "Sản phẩm sắp hết hoặc đã hết" : UNAVAILABLE}
+            description={inventory.data ? "Hiện tại" : UNAVAILABLE}
           />
         </Link>
       )}

@@ -1,5 +1,6 @@
 
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { Badge } from "@/components/ui/badge"
 import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -8,8 +9,6 @@ import { formatNumber, formatVND } from "@/lib/format"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import { ProductThumbnail } from "@/components/common/ProductThumbnail"
 
-const LIMIT = 10
-
 interface TopProductsCardProps {
   range: { from: string; to: string }
   className?: string
@@ -17,18 +16,18 @@ interface TopProductsCardProps {
 
 export function TopProductsCard({ range, className }: TopProductsCardProps) {
   const query = useDashboardQuery(["top-products", range], () =>
-    roleDashboardService.topProducts({ ...range, limit: LIMIT }),
+    roleDashboardService.topProducts({ ...range, limit: DASHBOARD_LIST_ROWS }),
   )
 
   return (
     <DashboardCard
       className={className}
       title="Sản phẩm bán chạy"
-      description="Xếp theo doanh thu trước giảm giá, nên tổng có thể lớn hơn doanh thu ở trên"
+      info="Xếp theo doanh thu trước giảm giá, nên tổng có thể lớn hơn doanh thu ở trên."
+      reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}
       query={query}
       skeleton={<TableRowsSkeleton columns={["avatar", "text", "badge", "text", "text"]} />}
       isEmpty={(data) => data.items.length === 0}
-      emptyText="Chưa bán sản phẩm nào trong khoảng này."
     >
       {(data) => (
         <Table>
@@ -53,7 +52,7 @@ export function TopProductsCard({ range, className }: TopProductsCardProps) {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell>{item.categoryName ? <Badge variant="outline">{item.categoryName}</Badge> : "—"}</TableCell>
+                <TableCell>{item.categoryName && <Badge variant="outline">{item.categoryName}</Badge>}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatNumber(item.baseQuantity)} {item.baseUnitName}
                 </TableCell>

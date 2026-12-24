@@ -1,8 +1,10 @@
 import { BarList } from "@/components/dashboard/BarList"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
+import { DASHBOARD_LIST_MIN_HEIGHT, DASHBOARD_LIST_ROWS } from "@/components/dashboard/listProps"
 import { LinesSkeleton } from "@/components/ui/skeleton-patterns"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
 import { formatNumber } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { roleDashboardService } from "@/services/roleDashboardService"
 import type { ContentGap } from "@/types"
 
@@ -35,11 +37,13 @@ export function ContentGapCard() {
           <section>
             <h3 className="mb-2 text-sm font-medium">Lượt xem trung bình mỗi công thức, theo danh mục</h3>
             {data.categories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Chưa có công thức nào được đăng.</p>
+              <p className={cn("flex items-center justify-center text-sm text-muted-foreground", DASHBOARD_LIST_MIN_HEIGHT)}>
+                Chưa có công thức nào được đăng.
+              </p>
             ) : (
-              <div className="max-h-80 overflow-y-auto" tabIndex={0} role="region" aria-label="Lượt xem theo danh mục">
+              <div className={DASHBOARD_LIST_MIN_HEIGHT}>
                 <BarList
-                  items={data.categories.map((category) => ({
+                  items={data.categories.slice(0, DASHBOARD_LIST_ROWS).map((category) => ({
                     key: category.id ?? "none",
                     label: category.name ?? "Chưa có danh mục",
                     value: category.viewsPerRecipe,

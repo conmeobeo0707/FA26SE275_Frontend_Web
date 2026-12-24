@@ -42,7 +42,7 @@ export function BakerstaffDashboard() {
       <TodoCard scope={scope} />
       <EngagementCharts scope={scope} range={range} />
       <RecipePerformanceCard scope={scope} range={range} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <RatingSummaryCard scope={scope} />
         <ContentGapCard />
       </div>

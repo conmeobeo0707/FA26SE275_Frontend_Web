@@ -126,7 +126,7 @@ const STATIC_ERRORS: Record<string, string> = {
   METHOD_NOT_ALLOWED: "Chức năng này không còn khả dụng. Vui lòng tải lại trang.",
   CONCURRENT_MODIFICATION: "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại rồi thử lại.",
   DATA_CONFLICT: "Dữ liệu trùng với một bản ghi vừa được lưu. Vui lòng tải lại rồi thử lại.",
-  UPLOAD_TOO_LARGE: "Tệp tải lên quá lớn (tối đa 250 MB).",
+  UPLOAD_TOO_LARGE: "Tệp tải lên quá lớn.",
   INTERNAL_ERROR: "Có lỗi hệ thống, vui lòng thử lại.",
 
   RECIPE_NOT_FOUND: "Không tìm thấy công thức.",
@@ -298,12 +298,13 @@ const STATIC_ERRORS: Record<string, string> = {
   INVALID_FILE_URL: "Ảnh không hợp lệ. Hãy xóa và tải lại ảnh.",
   // Shared by the proof photo and the media uploads, so they must read right for a video too.
   FILE_REQUIRED: "Hãy chọn tệp.",
-  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 250 MB.",
+  FILE_TOO_LARGE: "Tệp quá lớn: ảnh tối đa 5 MB, video tối đa 100 MB.",
   TOO_MANY_FILES: "Chỉ tải được tối đa 10 ảnh mỗi lần.",
   TOTAL_SIZE_EXCEEDED: "Tổng dung lượng ảnh tối đa 25 MB mỗi lần tải.",
   FILE_READ_FAILED: "Không đọc được tệp. Hãy chọn tệp khác.",
   INVALID_IMAGE_TYPE: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
   INVALID_VIDEO_TYPE: "Chỉ nhận video MP4, MOV hoặc WebM.",
+  VIDEO_UPLOAD_NOT_FOUND: "Không tìm thấy video vừa tải lên. Hãy tải video lại.",
   MEDIA_NOT_FOUND: "Không tìm thấy ảnh/video này.",
   MEDIA_IN_USE: "Ảnh/video đang được sử dụng nên không xóa được.",
   // Recipe media and step numbering (BE `RecipeMediaHelper`)

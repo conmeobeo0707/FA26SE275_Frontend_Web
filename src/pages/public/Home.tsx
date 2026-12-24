@@ -52,8 +52,8 @@ const highlights = [
 const steps = [
   {
     step: "01",
-    title: "Tạo cửa hàng của bạn",
-    description: "Thiết lập hồ sơ cửa hàng, mời nhân sự và phân quyền theo vai trò quản lý / nhân viên / thợ làm bánh.",
+    title: "Nhận tài khoản nhân viên",
+    description: "Quản trị viên tạo tài khoản và phân quyền theo vai trò quản lý / nhân viên / nhân viên làm bánh.",
   },
   {
     step: "02",
@@ -88,12 +88,12 @@ export default function Home() {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-balance text-base text-muted-foreground sm:text-lg">
             Khám phá những công thức phù hợp với nguyên liệu bạn có, nhận hướng dẫn hỗ trợ bởi AI trong lúc vào bếp, và
-            kết nối với các cửa hàng cung cấp đúng thứ bạn cần cho lần làm bánh tiếp theo.
+            đặt mua đúng nguyên liệu bạn cần cho lần làm bánh tiếp theo ngay trên ứng dụng.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" asChild>
               <Link to={isAuthenticated ? dashboardPath : ROUTES.register}>
-                Tạo tài khoản quản lý
+                {isAuthenticated ? "Vào bảng điều khiển" : "Tạo tài khoản"}
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -157,8 +157,8 @@ export default function Home() {
         <div className="flex flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center sm:flex-row sm:justify-center sm:gap-4 sm:text-left">
           <ShieldCheck className="size-6 shrink-0 text-accent" />
           <p className="text-sm text-muted-foreground sm:text-base">
-            Nguyên liệu và nhà cung cấp trên nền tảng được xác minh thông tin trước khi hiển thị, giúp chủ tiệm yên tâm
-            khi đặt hàng.
+            Nguyên liệu bán trên nền tảng được nhập từ nhà cung cấp rõ nguồn gốc và quản lý theo từng lô, hạn dùng, giúp
+            khách hàng yên tâm khi đặt hàng.
           </p>
         </div>
       </section>
@@ -166,9 +166,10 @@ export default function Home() {
       {/* Final CTA */}
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
         <div className="rounded-2xl bg-primary px-6 py-12 text-center text-primary-foreground sm:px-12">
-          <h2 className="font-display text-2xl tracking-tight sm:text-3xl">Sẵn sàng đưa tiệm bánh của bạn lên nền tảng?</h2>
+          <h2 className="font-display text-2xl tracking-tight sm:text-3xl">Sẵn sàng cùng BakeAI vào bếp?</h2>
           <p className="mx-auto mt-3 max-w-xl text-primary-foreground/80">
-            Tạo tài khoản quản lý miễn phí và thiết lập cửa hàng của bạn trong vài phút.
+            Tạo tài khoản miễn phí để lưu công thức, đặt bánh và nguyên liệu trên ứng dụng di động. Nhân viên cửa hàng
+            đăng nhập bằng tài khoản quản trị viên cấp.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" variant="secondary" asChild>
