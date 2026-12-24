@@ -1,4 +1,12 @@
-import type { ApiEnvelope, ApiNoteStatus, ApiStockInNote, ApiSupplier, SpringPage, SupplierRequest } from "@/types";
+import type {
+  ApiEnvelope,
+  ApiNoteStatus,
+  ApiStockInNote,
+  ApiSupplier,
+  ApiSupplierDebtSummary,
+  SpringPage,
+  SupplierRequest,
+} from "@/types";
 import api from "./api";
 import { toPageParams } from "./pageParams";
 
@@ -23,6 +31,12 @@ async function fetchStockInHistoryPage(
 // Note: backend route is `/api/suppliers` — no `/v1`, and not nested under `/api/warehouse/`
 // like the other 4 warehouse controllers.
 export const supplierApiService = {
+  /** Debt totals over all suppliers (MANAGER only). Backs the totals row of the supplier debt page. */
+  async debtSummary(): Promise<ApiSupplierDebtSummary> {
+    const res = await api.get<ApiEnvelope<ApiSupplierDebtSummary>>("/api/suppliers/debt-summary");
+    return res.data.data;
+  },
+
   async create(payload: SupplierRequest): Promise<ApiSupplier> {
     const res = await api.post<ApiEnvelope<ApiSupplier>>("/api/suppliers", payload);
     return res.data.data;
