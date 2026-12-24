@@ -84,7 +84,7 @@ export default function ForgotPassword() {
               )}
             />
             {formError && <p className="text-sm text-destructive">{formError}</p>}
-            <Button type="submit"className="w-full" disabled={form.formState.isSubmitting}>
+            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang gửi…" : "Gửi liên kết đặt lại"}
             </Button>
           </form>
