@@ -173,18 +173,20 @@ const FALLBACK = {
   batches: (
     <ListPageSkeleton
       actions={1}
+      description
       leadTable={["text", "text", "text", "text", "actions"]}
       filters={["select", "search", "select"]}
-      columns={["text", "text", "text", "text", "text", "badge", "actions"]}
+      columns={["text", "text", "text", "text", "text", "text", "badge", "actions"]}
     />
   ),
   inventory: (
     <ListPageSkeleton
-      topTabs={2}
       actions={1}
-      leadTable={["text", "text", "text", "text", "actions"]}
+      description
+      topTabs={2}
+      leadTable={["text", "text", "text", "text"]}
       filters={["select", "search", "select"]}
-      columns={["text", "text", "text", "text", "text", "badge", "actions"]}
+      columns={["text", "text", "text", "text", "text", "text", "badge", "actions"]}
     />
   ),
   supportRequests: (

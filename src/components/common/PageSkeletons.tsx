@@ -174,7 +174,7 @@ export interface ListPageSkeletonProps {
   /** Buttons in the page header. */
   actions?: number
   description?: boolean
-  /** Tabs placed above the page header (e.g. Inventory wraps the lots page in tabs). */
+  /** Page-level tabs right under the page header, before everything else (e.g. Inventory: lots / overview). */
   topTabs?: number
   stats?: number
   statsCols?: 2 | 3 | 4
@@ -222,8 +222,8 @@ export function ListPageSkeleton({
 
   return (
     <PageShell>
-      {topTabs > 0 && <TabsSkeleton count={topTabs} />}
       <HeaderSkeleton actions={actions} description={description} />
+      {topTabs > 0 && <TabsSkeleton count={topTabs} />}
       {stats > 0 && <StatsSkeleton count={stats} cols={statsCols} />}
       {leadTable && <TableCardSkeleton columns={leadTable} rows={3} />}
       {!toolbarInCard && (tabs > 0 || tabsAction) && (

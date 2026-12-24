@@ -71,7 +71,7 @@ export function SoonestLotsCard({ className }: { className?: string }) {
       title="Lô gần hết hạn nhất"
       action={
         <Button asChild variant="link" size="sm" className="h-auto p-0">
-          <Link to={ROUTES.STAFF.batches}>Xem lô hàng</Link>
+          <Link to={`${ROUTES.STAFF.batches}?expiry=EXPIRING`}>Xem lô hàng</Link>
         </Button>
       }
       reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}

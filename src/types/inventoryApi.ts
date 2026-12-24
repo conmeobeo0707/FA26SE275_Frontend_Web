@@ -87,7 +87,10 @@ export interface ApiStockLot {
   expiryDate: string | null;
   status: ApiLotStatus;
   createdAt: string;
-  /** Only from `expiring-lots`; null when the product was deleted. */
+  /**
+   * From `lots/search`, `expired-lots` and `expiring-lots` (BE StockLotResponse); null when the
+   * product row no longer exists. Missing (undefined) only on a BE older than that change.
+   */
   productName?: string | null;
 }
 
