@@ -89,7 +89,16 @@ export function VoucherFormDialog({ open, editing, onOpenChange, onSaved }: Vouc
           {editing && (
             <div className="grid gap-2">
               <Label htmlFor="voucher-code-readonly">Mã voucher</Label>
-              <Input id="voucher-code-readonly" value={form.code} readOnly />
+              {/* BE's update request has no `code`: it is set once, when the voucher is created. */}
+              <Input
+                id="voucher-code-readonly"
+                value={form.code}
+                disabled
+                aria-describedby="voucher-code-locked-hint"
+              />
+              <p id="voucher-code-locked-hint" className="text-xs text-muted-foreground">
+                Mã voucher không thể thay đổi sau khi tạo.
+              </p>
             </div>
           )}
           <div className="grid gap-2">
