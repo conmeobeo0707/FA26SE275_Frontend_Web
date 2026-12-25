@@ -31,7 +31,7 @@ export function ContentGapCard({ className }: { className?: string }) {
       className={className}
       contentClassName="@container"
       title="Nên viết gì tiếp theo"
-      info="Tính trên công thức của mọi nhân viên, không theo bộ lọc. Loại được xem nhiều mà ít công thức là loại nên viết thêm."
+      info="Tính trên công thức đã xuất bản của mọi nhân viên, không theo bộ lọc; lượt xem tính trong 90 ngày gần nhất. Loại được xem nhiều mà ít công thức là loại nên viết thêm."
       action={<Badge variant="outline">Hiện tại</Badge>}
       query={query}
       skeleton={<LinesSkeleton lines={6} className="h-8 w-full" />}
@@ -62,6 +62,7 @@ export function ContentGapCard({ className }: { className?: string }) {
             <section>
               <h3 className="mb-2 text-sm font-medium">Khách theo trình độ</h3>
               <BarList
+                total={data.customersBySkill.reduce((sum, item) => sum + item.count, 0)}
                 items={data.customersBySkill.map((item) => ({
                   key: item.key,
                   label: SKILL_LABEL[item.key] ?? item.key,
@@ -74,6 +75,7 @@ export function ContentGapCard({ className }: { className?: string }) {
             <section>
               <h3 className="mb-2 text-sm font-medium">Công thức theo độ khó</h3>
               <BarList
+                total={data.recipesByDifficulty.reduce((sum, item) => sum + item.count, 0)}
                 items={data.recipesByDifficulty.map((item) => ({
                   key: item.key,
                   label: DIFFICULTY_LABEL[item.key] ?? item.key,

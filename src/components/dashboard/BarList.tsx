@@ -14,8 +14,17 @@ export interface BarListItem {
  * Horizontal bars with every name and value written out, for short ranked lists.
  * `color` is a CSS color for the bars, so a card can keep one meaning per color on its page (defaults to series 1).
  */
-export function BarList({ items, color = "var(--color-series-1)" }: { items: BarListItem[]; color?: string }) {
-  const max = Math.max(...items.map((item) => item.value), 0)
+export function BarList({
+  items,
+  color = "var(--color-series-1)",
+  total,
+}: {
+  items: BarListItem[]
+  color?: string
+  /** Full-bar value, so each bar is its share of a whole (e.g. ratings). Default: the largest item fills the bar. */
+  total?: number
+}) {
+  const max = total ?? Math.max(...items.map((item) => item.value), 0)
   return (
     <ul className="flex flex-col gap-3">
       {items.map((item) => (
@@ -29,7 +38,7 @@ export function BarList({ items, color = "var(--color-series-1)" }: { items: Bar
           <div className="h-2" aria-hidden="true">
             <div
               className="h-full rounded-r-sm"
-              style={{ width: `${max > 0 ? (item.value / max) * 100 : 0}%`, backgroundColor: item.color ?? color }}
+              style={{ width: `${max > 0 ? Math.min(100, (item.value / max) * 100) : 0}%`, backgroundColor: item.color ?? color }}
             />
           </div>
           {item.hint && <p className="text-xs text-muted-foreground">{item.hint}</p>}
