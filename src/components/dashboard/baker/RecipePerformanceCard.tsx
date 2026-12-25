@@ -27,7 +27,7 @@ export function RecipePerformanceCard({ scope, range, className }: RecipePerform
     <DashboardCard
       className={className}
       title="Hiệu quả công thức"
-      info={`${DASHBOARD_LIST_ROWS} công thức có nhiều khách xem nhất. Nhiều người xem mà ít người lưu thì nên xem lại nội dung, ảnh.`}
+      info={`${DASHBOARD_LIST_ROWS} công thức có nhiều khách xem nhất. Nhiều người xem mà ít người lưu thì nên xem lại nội dung, ảnh. Tỷ lệ lưu chỉ hiện khi có từ 10 khách xem; đánh giá là điểm hiện tại, không theo kỳ.`}
       action={
         <Button asChild variant="link" size="sm" className="h-auto p-0">
           <Link to={ROUTES.BAKERSTAFF.recipes}>Xem tất cả công thức</Link>

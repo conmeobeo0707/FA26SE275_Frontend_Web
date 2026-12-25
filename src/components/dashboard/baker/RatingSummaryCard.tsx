@@ -61,6 +61,7 @@ export function LowRatedCard({ scope, className }: RatingCardProps) {
     <DashboardCard
       className={className}
       title="Công thức điểm thấp"
+      info="Điểm trung bình dưới 3,5 và có từ 3 đánh giá, thấp nhất xếp trước."
       action={CURRENT_BADGE}
       reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}
       query={query}

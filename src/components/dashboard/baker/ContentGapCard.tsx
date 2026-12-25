@@ -31,7 +31,7 @@ export function ContentGapCard({ className }: { className?: string }) {
       className={className}
       contentClassName="@container"
       title="Nên viết gì tiếp theo"
-      info="Tính trên công thức của mọi nhân viên, không theo bộ lọc. Loại được xem nhiều mà ít công thức là loại nên viết thêm."
+      info="Tính trên công thức đã xuất bản của mọi nhân viên, không theo bộ lọc; lượt xem tính trong 90 ngày gần nhất. Loại được xem nhiều mà ít công thức là loại nên viết thêm."
       action={<Badge variant="outline">Hiện tại</Badge>}
       query={query}
       skeleton={<LinesSkeleton lines={6} className="h-8 w-full" />}
