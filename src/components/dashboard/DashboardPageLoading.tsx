@@ -255,14 +255,13 @@ export function StaffDashboardLoading() {
 export function BakerstaffDashboardLoading() {
   return (
     <Page label="Đang tải bảng điều khiển">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterSkeleton className="w-44" />
-        <Skeleton className="h-9 w-36 rounded-md" />
-      </div>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SectionTitleSkeleton />
-          <FilterSkeleton />
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterSkeleton className="w-44" />
+            <FilterSkeleton />
+          </div>
         </div>
         <StatCardsSkeleton />
       </section>
@@ -276,23 +275,19 @@ export function BakerstaffDashboardLoading() {
           <CardShell className="lg:col-span-4">
             <LinesSkeleton lines={4} className="h-11 w-full" />
           </CardShell>
-          {/* RatingSummaryCard + BookmarksChartCard */}
+          {/* RatingSummaryCard + RecipePerformanceCard */}
           <CardShell className="lg:col-span-4">
             <LinesSkeleton lines={5} className="h-8 w-full" />
           </CardShell>
-          <CardShell className="lg:col-span-8">
-            <BarChartSkeleton height={240} />
-          </CardShell>
-          {/* RecipePerformanceCard + LowRatedCard */}
           <CardShell className="lg:col-span-8" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
             <TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} />
           </CardShell>
+          {/* ContentGapCard + LowRatedCard */}
+          <CardShell className="lg:col-span-8">
+            <LinesSkeleton lines={6} className="h-8 w-full" />
+          </CardShell>
           <CardShell className="lg:col-span-4" reserveClassName={DASHBOARD_LIST_MIN_HEIGHT}>
             <LinesSkeleton lines={5} className="h-11 w-full" />
-          </CardShell>
-          {/* ContentGapCard */}
-          <CardShell className="lg:col-span-12">
-            <LinesSkeleton lines={6} className="h-8 w-full" />
           </CardShell>
         </div>
       </section>

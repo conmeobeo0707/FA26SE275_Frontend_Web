@@ -13,7 +13,7 @@ const { comments, aiVideo, recipes, ingredientCatalog } = ROUTES.BAKERSTAFF
 const TODO: Record<BakerTodoKey, { label: string; to: string; ownOnly?: boolean }> = {
   UNANSWERED_COMMENT: { label: "Bình luận chưa trả lời", to: comments, ownOnly: true },
   VIDEO_FAILED: { label: "Video tạo lỗi", to: aiVideo, ownOnly: true },
-  STALE_DRAFT: { label: "Bản nháp để lâu", to: `${recipes}?status=DRAFT&sort=createdAt,asc`, ownOnly: true },
+  STALE_DRAFT: { label: "Bản nháp quá 7 ngày", to: `${recipes}?status=DRAFT&sort=createdAt,asc`, ownOnly: true },
   INGREDIENT_APPROVAL: { label: "Nguyên liệu chờ duyệt", to: `${ingredientCatalog}?status=AI_GENERATED` },
   TOOL_APPROVAL: { label: "Dụng cụ chờ duyệt", to: `${ingredientCatalog}?tab=tools&status=AI_GENERATED` },
   UNIT_APPROVAL: { label: "Đơn vị chờ duyệt", to: `${ingredientCatalog}?tab=units&status=AI_GENERATED` },

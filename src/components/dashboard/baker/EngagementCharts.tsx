@@ -12,14 +12,10 @@ interface EngagementChartProps {
   height?: number
 }
 
-/** Same key as the summary cards, so the engagement endpoint is fetched once for the page. */
-function useEngagement(scope: RecipeDashboardScope, range: { from: string; to: string }) {
-  return useDashboardQuery(["engagement", scope, range], () => roleDashboardService.engagement(scope, range))
-}
-
-/** Views and bookmarks stay on separate charts: there are far more views, so one axis would flatten the bookmarks. */
+/** Daily views. Bookmarks have no chart: the total is a KPI and each recipe's saves are in the performance table. */
 export function ViewsChartCard({ scope, range, className, height = 280 }: EngagementChartProps) {
-  const query = useEngagement(scope, range)
+  // Same key as the summary cards, so the engagement endpoint is fetched once for the page.
+  const query = useDashboardQuery(["engagement", scope, range], () => roleDashboardService.engagement(scope, range))
 
   return (
     <DashboardCard
@@ -36,31 +32,6 @@ export function ViewsChartCard({ scope, range, className, height = 280 }: Engage
           data={data.points}
           dateKey="date"
           series={[{ key: "views", name: "Lượt xem", color: "var(--color-series-1)" }]}
-          height={height}
-        />
-      )}
-    </DashboardCard>
-  )
-}
-
-export function BookmarksChartCard({ scope, range, className, height = 240 }: EngagementChartProps) {
-  const query = useEngagement(scope, range)
-
-  return (
-    <DashboardCard
-      className={className}
-      contentClassName="flex flex-1 flex-col justify-center"
-      title="Lượt lưu theo ngày"
-      info="Gồm cả những lần khách đã bỏ lưu sau đó."
-      query={query}
-      skeleton={<BarChartSkeleton height={height} />}
-      isEmpty={(data) => data.totals.bookmarks === 0}
-    >
-      {(data) => (
-        <DailyAreaChart
-          data={data.points}
-          dateKey="date"
-          series={[{ key: "bookmarks", name: "Lượt lưu", color: "var(--color-series-3)" }]}
           height={height}
         />
       )}
