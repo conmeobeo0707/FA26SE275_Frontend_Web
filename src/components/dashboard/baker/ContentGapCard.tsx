@@ -62,6 +62,7 @@ export function ContentGapCard({ className }: { className?: string }) {
             <section>
               <h3 className="mb-2 text-sm font-medium">Khách theo trình độ</h3>
               <BarList
+                total={data.customersBySkill.reduce((sum, item) => sum + item.count, 0)}
                 items={data.customersBySkill.map((item) => ({
                   key: item.key,
                   label: SKILL_LABEL[item.key] ?? item.key,
@@ -74,6 +75,7 @@ export function ContentGapCard({ className }: { className?: string }) {
             <section>
               <h3 className="mb-2 text-sm font-medium">Công thức theo độ khó</h3>
               <BarList
+                total={data.recipesByDifficulty.reduce((sum, item) => sum + item.count, 0)}
                 items={data.recipesByDifficulty.map((item) => ({
                   key: item.key,
                   label: DIFFICULTY_LABEL[item.key] ?? item.key,

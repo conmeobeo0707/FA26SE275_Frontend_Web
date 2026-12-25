@@ -40,6 +40,7 @@ export function RatingSummaryCard({ scope, className }: RatingCardProps) {
     >
       {(data) => (
         <BarList
+          total={data.distribution.reduce((sum, item) => sum + item.count, 0)}
           items={[...data.distribution]
             .sort((a, b) => b.score - a.score)
             .map((item) => ({
