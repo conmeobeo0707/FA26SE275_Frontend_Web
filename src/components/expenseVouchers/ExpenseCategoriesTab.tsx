@@ -2,59 +2,57 @@ import { useState } from "react"
 import { Tags } from "lucide-react"
 
 import { ConfirmationDialog } from "@/components/common/ConfirmationDialog"
-import { EmptyState } from "@/components/common/EmptyState"
-import { ExpenseCategoryDialog } from "@/components/expenseVouchers/ExpenseCategoryDialog"
+import { TableEmptyRow } from "@/components/common/EmptyState"
+import { TableErrorRow } from "@/components/common/ErrorState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getApiErrorMessage } from "@/lib/apiError"
-import { EXPENSE_CATEGORY_TYPE_LABEL } from "@/lib/expenseVoucher"
+import { EXPENSE_CATEGORY_TYPE_LABEL, EXPENSE_CATEGORY_TYPE_NOTE } from "@/lib/expenseVoucher"
 import { formatDateTime } from "@/lib/format"
 import { expenseCategoryService } from "@/services/expenseCategoryService"
 import type { ApiExpenseCategory } from "@/types"
 
 interface ExpenseCategoriesTabProps {
-  /** Loaded by the page, which also needs them for the voucher form. */
+  /** Loaded by the page, which also needs them for the filter and the voucher form. */
   categories: ApiExpenseCategory[]
-  error: string | null
+  isLoading: boolean
+  /** Load error, shown in the table with a retry button. */
+  loadError: string | null
+  onRetry: () => void
   isManager: boolean
-  onError: (message: string | null) => void
+  /** Opens the page's category dialog (the "Thêm danh mục" button lives in the page header). */
+  onEdit: (category: ApiExpenseCategory) => void
   reload: () => Promise<void>
 }
 
+const COLUMN_COUNT = 5
+
 /** Expense categories. Everyone can read them; only Manager can add, edit or delete. */
-export function ExpenseCategoriesTab({ categories, error, isManager, onError, reload }: ExpenseCategoriesTabProps) {
-  /** `key` changes on every open; `editing` is null when creating. */
-  const [dialog, setDialog] = useState<{ open: boolean; key: number; editing: ApiExpenseCategory | null }>({
-    open: false,
-    key: 0,
-    editing: null,
-  })
+export function ExpenseCategoriesTab({
+  categories,
+  isLoading,
+  loadError,
+  onRetry,
+  isManager,
+  onEdit,
+  reload,
+}: ExpenseCategoriesTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<ApiExpenseCategory | null>(null)
-
-  function openDialog(editing: ApiExpenseCategory | null) {
-    setDialog((current) => ({ open: true, key: current.key + 1, editing }))
-  }
-  function setDialogOpen(open: boolean) {
-    setDialog((current) => ({ ...current, open }))
-  }
-
-  async function handleSaved() {
-    setDialogOpen(false)
-    await reload()
-  }
+  const [actionError, setActionError] = useState<string | null>(null)
 
   async function handleDelete() {
     if (!deleteTarget) return
-    onError(null)
+    setActionError(null)
     try {
       await expenseCategoryService.remove(deleteTarget.id)
       setDeleteTarget(null)
       await reload()
     } catch (e) {
       setDeleteTarget(null)
-      onError(
+      setActionError(
         getApiErrorMessage(e, "Không xóa được danh mục.", {
           400: "Không thể xóa danh mục đang có phiếu chi tham chiếu.",
         }),
@@ -64,56 +62,75 @@ export function ExpenseCategoriesTab({ categories, error, isManager, onError, re
 
   return (
     <>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {isManager ? "Quản lý danh mục chi dùng khi tạo phiếu chi." : "Chỉ Quản lý mới được thêm, sửa hoặc xóa danh mục chi."}
-        </p>
-        {isManager && <Button onClick={() => openDialog(null)}>Thêm danh mục</Button>}
-      </div>
+      {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+      {!isManager && (
+        <p className="text-sm text-muted-foreground">Chỉ Quản lý mới được thêm, sửa hoặc xóa danh mục chi.</p>
+      )}
       <Card>
         <CardContent className="p-0">
-          {categories.length === 0 ? (
-            <EmptyState icon={Tags} title="Chưa có danh mục chi nào" />
-          ) : (
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Tên</TableHead>
+                  <TableHead>Tên danh mục</TableHead>
                   <TableHead>Loại</TableHead>
+                  <TableHead>Ghi chú</TableHead>
                   <TableHead>Ngày tạo</TableHead>
-                  {isManager && <TableHead className="text-right">Thao tác</TableHead>}
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {categories.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{EXPENSE_CATEGORY_TYPE_LABEL[c.type]}</Badge>
+                {isLoading ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={COLUMN_COUNT} className="p-0">
+                      <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDateTime(c.createdAt)}</TableCell>
-                    {isManager && (
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => openDialog(c)}>Sửa</Button>
-                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleteTarget(c)}>Xóa</Button>
-                      </TableCell>
-                    )}
                   </TableRow>
-                ))}
+                ) : loadError ? (
+                  <TableErrorRow colSpan={COLUMN_COUNT} message={loadError} onRetry={onRetry} />
+                ) : categories.length === 0 ? (
+                  <TableEmptyRow colSpan={COLUMN_COUNT} icon={Tags} title="Chưa có danh mục chi nào" />
+                ) : (
+                  categories.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="whitespace-nowrap font-semibold">{c.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{EXPENSE_CATEGORY_TYPE_LABEL[c.type]}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                        {EXPENSE_CATEGORY_TYPE_NOTE[c.type] ?? "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                        {formatDateTime(c.createdAt)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        {isManager ? (
+                          <>
+                            <Button variant="ghost" size="sm" onClick={() => onEdit(c)}>
+                              Sửa
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive"
+                              onClick={() => setDeleteTarget(c)}
+                            >
+                              Xóa
+                            </Button>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
-          )}
+          </div>
         </CardContent>
       </Card>
 
-      <ExpenseCategoryDialog
-        key={dialog.key}
-        open={dialog.open}
-        editing={dialog.editing}
-        onOpenChange={setDialogOpen}
-        onSaved={handleSaved}
-      />
       <ConfirmationDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}

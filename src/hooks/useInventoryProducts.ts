@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { productApiService, type ListProductsParams } from "@/services/productApiService";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { productApiService } from "@/services/productApiService";
 import { productCategoryService } from "@/services/productCategoryService";
 import { ApiProductStatus, type ApiProduct } from "@/types";
 
@@ -20,7 +20,20 @@ export interface InventoryProductRow {
   stockStatus: "normal" | "low" | "out";
 }
 
-const PLACEHOLDER_IMG = "https://placehold.co/40x40/f5e6d3/8b4513?text=P";
+/**
+ * Every product, name-sorted. Shared (same cache) by the manager inventory overview, its
+ * low-stock alert button and the lots page (product filter and names), so switching tabs
+ * does not reload it.
+ */
+export const inventoryProductsQuery = queryOptions({
+  queryKey: ["manager-products", "inventory", "all"],
+  queryFn: () => productApiService.listAll({ sort: "name,asc" }),
+});
+
+export const productCategoriesQuery = queryOptions({
+  queryKey: ["manager-product-categories"],
+  queryFn: productCategoryService.list,
+});
 
 function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): InventoryProductRow {
   const baseUnit = product.units.find((unit) => unit.base && unit.status === "ACTIVE") ?? product.units[0];
@@ -30,7 +43,8 @@ function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): In
   return {
     id: product.productId,
     productName: product.name,
-    productImage: product.imgUrl || PLACEHOLDER_IMG,
+    // Empty when there is no photo: ProductThumbnail draws its own placeholder.
+    productImage: product.imgUrl || "",
     category: categoryNames.get(product.categoryId ?? "") ?? "Chưa phân loại",
     categoryId: product.categoryId ?? "",
     sku: product.sku,
@@ -46,37 +60,20 @@ function mapProduct(product: ApiProduct, categoryNames: Map<string, string>): In
 }
 
 /**
- * `params` set = server-paged list (staff); unset = load everything (manager).
- * `productId` set with `params` = show only that product: the BE list has no id filter,
- * so it is fetched with `GET /api/products/{id}` instead.
+ * Manager inventory overview rows. BE-FALLBACK(#5): the BE list cannot filter by stock level,
+ * so every product is loaded and the overview filters and pages it on the client.
  */
-export function useInventoryProducts(params?: ListProductsParams, productId?: string) {
-  const categoryQuery = useQuery({
-    queryKey: ["manager-product-categories"],
-    queryFn: productCategoryService.list,
-  });
-  const productQuery = useQuery({
-    queryKey: ["manager-products", "inventory", params, params ? productId : undefined],
-    queryFn: async () => {
-      if (params && productId) {
-        const product = await productApiService.get(productId);
-        return { content: [product], totalPages: 1, totalElements: 1 };
-      }
-      if (params) return productApiService.list(params);
-      const content = await productApiService.listAll({ sort: "name,asc" });
-      return { content, totalPages: 1, totalElements: content.length };
-    },
-  });
+export function useInventoryProducts() {
+  const categoryQuery = useQuery(productCategoriesQuery);
+  const productQuery = useQuery(inventoryProductsQuery);
   const categories = categoryQuery.data ?? [];
   const categoryNames = new Map(categories.map((category) => [category.productCategoryId, category.categoryName]));
 
   return {
-    items: (productQuery.data?.content ?? []).map((product) => mapProduct(product, categoryNames)),
+    items: (productQuery.data ?? []).map((product) => mapProduct(product, categoryNames)),
     categories,
     isLoading: productQuery.isPending || categoryQuery.isPending,
     error: productQuery.isError || categoryQuery.isError ? "Không thể tải dữ liệu sản phẩm. Vui lòng thử lại." : null,
-    totalPages: productQuery.data?.totalPages ?? 0,
-    totalElements: productQuery.data?.totalElements ?? 0,
     reload: () => {
       void productQuery.refetch();
       void categoryQuery.refetch();

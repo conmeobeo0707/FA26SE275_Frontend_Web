@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { EmptyState } from "@/components/common/EmptyState"
+import { ErrorState } from "@/components/common/ErrorState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DataPagination } from "@/components/common/DataPagination"
@@ -133,6 +134,8 @@ export default function StaffManagementPage() {
   const [formErrors, setFormErrors] = useState<StaffFormErrors>({})
 
   const [deactivateTarget, setDeactivateTarget] = useState<StaffAccount | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false)
   const [detailTarget, setDetailTarget] = useState<StaffAccount | null>(null)
 
   async function loadStaff() {
@@ -210,8 +213,9 @@ export default function StaffManagementPage() {
   }
 
   async function handleConfirmToggleStatus() {
-    if (!deactivateTarget) return
-    setError(null)
+    if (!deactivateTarget || isTogglingStatus) return
+    setActionError(null)
+    setIsTogglingStatus(true)
     try {
       await adminAccountService.setStatus(deactivateTarget.id, {
         status: deactivateTarget.status === "ACTIVE" ? AccountStatus.Inactive : AccountStatus.Active,
@@ -219,13 +223,14 @@ export default function StaffManagementPage() {
       setDeactivateTarget(null)
       await loadStaff()
     } catch {
-      setError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
+      setActionError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
+    } finally {
+      setIsTogglingStatus(false)
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {error && <p className="text-sm text-destructive">{error}</p>}
       <PageHeader
         title="Quản lý nhân viên"
         actions={<Button onClick={openCreateDialog}>Thêm nhân viên</Button>}
@@ -263,8 +268,18 @@ export default function StaffManagementPage() {
 
       <Card>
         <CardContent className="p-0">
-          {!isLoading && staff.length === 0 ? (
-            <EmptyState icon={Users} title="Chưa có nhân viên nào" />
+          {error && !isLoading ? (
+            <ErrorState message={error} onRetry={() => void loadStaff()} isRetrying={isLoading} />
+          ) : !isLoading && staff.length === 0 ? (
+            search.trim() || statusFilter !== "all" ? (
+              <EmptyState
+                icon={Users}
+                title="Không có nhân viên khớp bộ lọc"
+                description="Thử xóa từ khóa hoặc đổi bộ lọc trạng thái."
+              />
+            ) : (
+              <EmptyState icon={Users} title="Chưa có nhân viên nào" />
+            )
           ) : (
             <Table>
               <TableHeader>
@@ -414,12 +429,18 @@ export default function StaffManagementPage() {
 
       <ConfirmationDialog
         open={!!deactivateTarget}
-        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeactivateTarget(null)
+            setActionError(null)
+          }
+        }}
         title={deactivateTarget?.status === "ACTIVE" ? "Vô hiệu hóa nhân viên" : "Kích hoạt nhân viên"}
         description={`Bạn có chắc muốn ${deactivateTarget?.status === "ACTIVE" ? "vô hiệu hóa" : "kích hoạt"} nhân viên ${deactivateTarget?.fullName ?? ""}?`}
         confirmLabel="Xác nhận"
         cancelLabel="Hủy"
-        error={error}
+        isLoading={isTogglingStatus}
+        error={actionError}
         onConfirm={() => void handleConfirmToggleStatus()}
       />
 

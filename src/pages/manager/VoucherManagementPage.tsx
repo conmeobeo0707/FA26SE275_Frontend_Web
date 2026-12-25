@@ -6,24 +6,38 @@ import { DataPagination } from "@/components/common/DataPagination";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VoucherDetailSheet } from "@/components/vouchers/VoucherDetailSheet";
 import { VoucherFormDialog } from "@/components/vouchers/VoucherFormDialog";
 import { VoucherStatusDialog } from "@/components/vouchers/VoucherStatusDialog";
 import { VoucherTable } from "@/components/vouchers/VoucherTable";
-import { VoucherUsageDialog } from "@/components/vouchers/VoucherUsageDialog";
 import { useDebouncedEffect } from "@/hooks/useDebouncedEffect";
+import { useUrlOptionalState, useUrlPage, useUrlState } from "@/hooks/useUrlState";
+import { useVoucherStatusCounts, type VoucherCountKey } from "@/hooks/useVoucherStatusCounts";
+import { formatNumber } from "@/lib/format";
 import { LIST_PAGE_SIZE } from "@/lib/pagination";
-import { VOUCHER_STATUS_LABEL, VOUCHER_STATUSES } from "@/lib/voucher";
+import { VOUCHER_STATUS_LABEL } from "@/lib/voucher";
 import { managerVoucherService } from "@/services/managerVoucherService";
-import type { ApiVoucher, VoucherDisplayStatus } from "@/types";
+import type { ApiVoucher } from "@/types";
 import { VoucherSummaryCards } from "./VoucherSummaryCards";
+
+const STATUS_TAB_VALUES = [
+  "ALL",
+  "RUNNING",
+  "UPCOMING",
+  "OUT_OF_STOCK",
+  "EXPIRED",
+  "DISABLED",
+] as const satisfies readonly VoucherCountKey[];
 
 export default function VoucherManagementPage() {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [keyword, setKeyword] = useState("");
-  const [statusFilter, setStatusFilter] = useState<VoucherDisplayStatus | "ALL">("ALL");
-  const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useUrlState<(typeof STATUS_TAB_VALUES)[number]>("status", "ALL", STATUS_TAB_VALUES);
+  const [keyword, setKeyword] = useUrlState("q", "");
+  const [page, setPage] = useUrlPage();
+  const [search, setSearch] = useState(keyword);
+  /** Voucher shown in the detail sheet; kept in the URL so the sheet survives reload and shared links. */
+  const [selectedId, setSelectedId] = useUrlOptionalState("voucher");
   /** `key` changes on every open; `editing` is null when creating. */
   const [formDialog, setFormDialog] = useState<{ open: boolean; key: number; editing: ApiVoucher | null }>({
     open: false,
@@ -31,10 +45,13 @@ export default function VoucherManagementPage() {
     editing: null,
   });
   const [statusTarget, setStatusTarget] = useState<ApiVoucher | null>(null);
-  const [usageTarget, setUsageTarget] = useState<ApiVoucher | null>(null);
+  const { counts } = useVoucherStatusCounts();
 
   useDebouncedEffect(() => {
-    setKeyword(search.trim());
+    const next = search.trim();
+    // Also runs on mount: don't reset the page from the URL when the keyword hasn't changed.
+    if (next === keyword) return;
+    setKeyword(next);
     setPage(0);
   }, [search], 250);
 
@@ -59,9 +76,9 @@ export default function VoucherManagementPage() {
 
   useEffect(() => {
     if (shouldClampPage) setPage(lastPage);
-  }, [lastPage, shouldClampPage]);
+  }, [lastPage, setPage, shouldClampPage]);
 
-  /** Also reloads the summary cards, which share the key prefix. */
+  /** Also reloads the summary cards, tab counts and open detail, which share the key prefix. */
   const reloadVouchers = () => queryClient.invalidateQueries({ queryKey: ["manager-vouchers"] });
 
   function openForm(editing: ApiVoucher | null) {
@@ -72,8 +89,10 @@ export default function VoucherManagementPage() {
   }
 
   async function handleSaved() {
+    const wasEditing = Boolean(formDialog.editing);
     setFormOpen(false);
-    setPage(0);
+    // A new voucher shows up first (BE sorts by newest); an edited one stays where it is.
+    if (!wasEditing) setPage(0);
     await reloadVouchers();
   }
 
@@ -92,8 +111,27 @@ export default function VoucherManagementPage() {
 
       <VoucherSummaryCards />
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
+      <Tabs
+        value={statusFilter}
+        onValueChange={(value) => {
+          setStatusFilter(value as typeof statusFilter);
+          setPage(0);
+        }}
+      >
+        <TabsList className="h-auto flex-wrap">
+          {STATUS_TAB_VALUES.map((value) => (
+            <TabsTrigger key={value} value={value}>
+              {value === "ALL" ? "Tất cả" : VOUCHER_STATUS_LABEL[value]}
+              {counts[value] !== undefined && (
+                <span className="tabular-nums text-muted-foreground">{formatNumber(counts[value])}</span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
           <Search
             aria-hidden="true"
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -107,25 +145,6 @@ export default function VoucherManagementPage() {
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <Select
-          value={statusFilter}
-          onValueChange={(value) => {
-            setStatusFilter(value as VoucherDisplayStatus | "ALL");
-            setPage(0);
-          }}
-        >
-          <SelectTrigger className="w-full sm:w-56" aria-label="Lọc trạng thái voucher">
-            <SelectValue placeholder="Tất cả trạng thái" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-            {VOUCHER_STATUSES.map((status) => (
-              <SelectItem key={status} value={status}>
-                {VOUCHER_STATUS_LABEL[status]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       <VoucherTable
@@ -133,7 +152,7 @@ export default function VoucherManagementPage() {
         isLoading={voucherQuery.isPending || shouldClampPage}
         error={voucherQuery.error}
         onRetry={() => void voucherQuery.refetch()}
-        onViewUsages={setUsageTarget}
+        onView={(voucher) => setSelectedId(voucher.id)}
         onEdit={openForm}
         onToggleStatus={setStatusTarget}
       />
@@ -142,6 +161,13 @@ export default function VoucherManagementPage() {
         <DataPagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
       )}
 
+      <VoucherDetailSheet
+        voucherId={selectedId}
+        placeholder={voucherQuery.data?.content.find((voucher) => voucher.id === selectedId)}
+        onClose={() => setSelectedId(null)}
+        onEdit={openForm}
+        onToggleStatus={setStatusTarget}
+      />
       <VoucherFormDialog
         key={formDialog.key}
         open={formDialog.open}
@@ -149,7 +175,6 @@ export default function VoucherManagementPage() {
         onOpenChange={setFormOpen}
         onSaved={handleSaved}
       />
-      <VoucherUsageDialog voucher={usageTarget} onClose={() => setUsageTarget(null)} />
       <VoucherStatusDialog voucher={statusTarget} onClose={() => setStatusTarget(null)} onChanged={reloadVouchers} />
     </div>
   );

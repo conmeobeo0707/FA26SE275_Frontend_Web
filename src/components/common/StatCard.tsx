@@ -1,3 +1,5 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TREND_TONE_CLASS } from "@/lib/statusStyles";
@@ -34,15 +36,20 @@ export function StatCard({ label, value, icon: Icon, description, trend, isLoadi
         )}
         {!isLoading && trend && (
           <p
-            className={
-              "mt-1 text-xs font-medium " +
-              (trend.direction === "up"
+            className={cn(
+              "mt-1 flex items-center gap-1 text-xs font-medium",
+              trend.direction === "up"
                 ? TREND_TONE_CLASS.up
                 : trend.direction === "down"
                   ? TREND_TONE_CLASS.down
-                  : "text-muted-foreground")
-            }
+                  : "text-muted-foreground",
+            )}
           >
+            {trend.direction === "up" ? (
+              <ArrowUp className="size-3 shrink-0" aria-hidden="true" />
+            ) : trend.direction === "down" ? (
+              <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
+            ) : null}
             {trend.value}
           </p>
         )}

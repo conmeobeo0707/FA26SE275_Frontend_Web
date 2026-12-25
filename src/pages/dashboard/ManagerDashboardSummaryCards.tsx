@@ -1,6 +1,7 @@
 import { AlertTriangle, Package, ShoppingCart, TrendingUp } from "lucide-react"
 import { Link } from "react-router-dom"
 
+import { ErrorState } from "@/components/common/ErrorState"
 import { StatCard } from "@/components/common/StatCard"
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { ROUTES } from "@/config/routes"
@@ -28,8 +29,26 @@ export function ManagerDashboardSummaryCards({ range, previous }: ManagerDashboa
   )
   const inventory = useDashboardQuery(["inventory-health"], roleDashboardService.inventoryHealth)
 
+  const anyError = revenue.isError || pending.isError || inventory.isError
+  const isRetrying = revenue.isFetching || pending.isFetching || inventory.isFetching
+  const retryAll = () => {
+    void revenue.refetch()
+    void before.refetch()
+    void pending.refetch()
+    void inventory.refetch()
+  }
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-3">
+      {anyError && (
+        <ErrorState
+          inline
+          message="Một số số liệu tổng quan chưa tải được."
+          onRetry={retryAll}
+          isRetrying={isRetrying}
+        />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {revenue.isPending ? (
         <>
           <StatCardSkeleton />
@@ -77,6 +96,7 @@ export function ManagerDashboardSummaryCards({ range, previous }: ManagerDashboa
           />
         </Link>
       )}
+      </div>
     </div>
   )
 }

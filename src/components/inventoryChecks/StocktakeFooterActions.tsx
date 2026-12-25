@@ -1,5 +1,5 @@
+import { StaffAssigneePicker } from "@/components/inventoryChecks/StaffAssigneePicker";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { StocktakeDetailState } from "@/hooks/useStocktakeDetail";
 import type { StocktakeAssignee } from "@/services/stocktakeService";
 import type { ApiStocktakeDetail } from "@/types";
@@ -23,19 +23,29 @@ export function CancelStocktakeButton({ detail, stocktake }: FooterActionsProps)
   );
 }
 
-/** DRAFT: assign a staff member. PENDING_REVIEW: return the counts or approve them. */
-export function ManagerStocktakeActions({ detail, stocktake, assignees }: FooterActionsProps & { assignees: StocktakeAssignee[] }) {
-  const { isSaving, selectedStaffId, setSelectedStaffId, assignStaff, requestAction } = stocktake;
+/**
+ * DRAFT: pick a staff member, then confirm (assigning cannot be undone, only the whole stocktake
+ * cancelled). PENDING_REVIEW: return the counts or approve them.
+ */
+export function ManagerStocktakeActions({
+  detail,
+  stocktake,
+  assignees,
+  assigneesLoading,
+}: FooterActionsProps & { assignees: StocktakeAssignee[]; assigneesLoading: boolean }) {
+  const { isSaving, selectedStaffId, setSelectedStaffId, requestAction } = stocktake;
   if (detail.note.status === "DRAFT") {
     return (
       <>
-        <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-          <SelectTrigger aria-label="Nhân viên phụ trách" className="w-56"><SelectValue placeholder="Chọn nhân viên" /></SelectTrigger>
-          <SelectContent>
-            {assignees.map((staff) => <SelectItem key={staff.userId} value={staff.userId}>{staff.fullName}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Button onClick={() => void assignStaff()} disabled={isSaving || !selectedStaffId}>Phân công</Button>
+        <StaffAssigneePicker
+          assignees={assignees}
+          isLoading={assigneesLoading}
+          value={selectedStaffId}
+          onChange={setSelectedStaffId}
+          disabled={isSaving}
+          className="w-72"
+        />
+        <Button onClick={() => requestAction("assign")} disabled={isSaving || !selectedStaffId}>Phân công</Button>
       </>
     );
   }

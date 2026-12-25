@@ -97,7 +97,7 @@ export default function EditProfile() {
               onError={setAvatarError}
               maxSizeBytes={MAX_AVATAR_BYTES}
             />
-            {avatarError && <p className="text-xs text-destructive">{avatarError}</p>}
+            {avatarError && <p role="alert" className="text-xs text-destructive">{avatarError}</p>}
           </div>
 
           <Form {...form}>
@@ -178,7 +178,7 @@ export default function EditProfile() {
                 </div>
               </div>
 
-              {formError && <p className="mt-4 text-sm text-destructive">{formError}</p>}
+              {formError && <p role="alert" className="mt-4 text-sm text-destructive">{formError}</p>}
 
               <CardFooter className="justify-end gap-2 px-0 pb-0 pt-6">
                 <Button type="button" variant="outline" onClick={() => navigate(ROUTES.profile)}>

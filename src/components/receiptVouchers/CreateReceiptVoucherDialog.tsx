@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { MoneyInput } from "@/components/common/MoneyInput"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -51,7 +51,7 @@ export function CreateReceiptVoucherDialog({ open, categories, onOpenChange, onC
           <DialogDescription>Ghi nhận một khoản tiền thu vào.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-col gap-2">
             <Label htmlFor="receipt-voucher-category">Danh mục</Label>
             <Select value={form.categoryId} onValueChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}>
@@ -69,13 +69,10 @@ export function CreateReceiptVoucherDialog({ open, categories, onOpenChange, onC
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="rv-amount">Số tiền (₫)</Label>
-            <Input
+            <MoneyInput
               id="rv-amount"
-              type="number"
-              min={0.01}
-              step="any"
               value={form.amount}
-              onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+              onChange={(raw) => setForm((f) => ({ ...f, amount: raw }))}
             />
           </div>
           <div className="flex flex-col gap-2">

@@ -125,8 +125,10 @@ export default function UserManagementPage() {
   const [editingCustomer, setEditingCustomer] = useState<AdminCustomerResponse | null>(null)
   const [form, setForm] = useState<CustomerFormState>(EMPTY_FORM)
   const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const [deactivateTarget, setDeactivateTarget] = useState<AdminCustomerResponse | null>(null)
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false)
   const [detailTarget, setDetailTarget] = useState<AdminCustomerResponse | null>(null)
 
   async function loadCustomers() {
@@ -159,14 +161,14 @@ export default function UserManagementPage() {
       dateOfBirth: customer.dateOfBirth ?? "",
       gender: customer.gender ?? "",
     })
-    setActionError(null)
+    setSaveError(null)
     setDialogOpen(true)
   }
 
   async function handleSaveCustomer() {
-    if (!editingCustomer) return
+    if (!editingCustomer || isSaving) return
     setIsSaving(true)
-    setActionError(null)
+    setSaveError(null)
     try {
       await adminCustomerService.update(editingCustomer.customerId, {
         fullName: form.fullName,
@@ -178,15 +180,16 @@ export default function UserManagementPage() {
       setDialogOpen(false)
       await loadCustomers()
     } catch {
-      setActionError("Không thể lưu tài khoản. Vui lòng thử lại.")
+      setSaveError("Không thể lưu tài khoản. Vui lòng thử lại.")
     } finally {
       setIsSaving(false)
     }
   }
 
   async function handleConfirmToggleStatus() {
-    if (!deactivateTarget) return
+    if (!deactivateTarget || isTogglingStatus) return
     setActionError(null)
+    setIsTogglingStatus(true)
     try {
       await adminCustomerService.setStatus(deactivateTarget.customerId, {
         status: deactivateTarget.status === AccountStatus.Active ? AccountStatus.Inactive : AccountStatus.Active,
@@ -195,12 +198,13 @@ export default function UserManagementPage() {
       await loadCustomers()
     } catch {
       setActionError("Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.")
+    } finally {
+      setIsTogglingStatus(false)
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {actionError && <p className="text-sm text-destructive">{actionError}</p>}
       <PageHeader title="Quản lý khách hàng" />
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -238,7 +242,15 @@ export default function UserManagementPage() {
           {!isLoading && isError ? (
             <ErrorState message="Không thể tải dữ liệu tài khoản." onRetry={() => void loadCustomers()} />
           ) : !isLoading && customers.length === 0 ? (
-            <EmptyState icon={UserX} title="Không tìm thấy tài khoản nào phù hợp" />
+            search.trim() || statusFilter !== "all" ? (
+              <EmptyState
+                icon={UserX}
+                title="Không có tài khoản khớp bộ lọc"
+                description="Thử xóa từ khóa hoặc đổi bộ lọc trạng thái."
+              />
+            ) : (
+              <EmptyState icon={UserX} title="Chưa có tài khoản khách hàng nào" />
+            )
           ) : (
             <Table>
               <TableHeader>
@@ -327,6 +339,7 @@ export default function UserManagementPage() {
             <DialogTitle>Sửa tài khoản khách hàng</DialogTitle>
             <DialogDescription>Cập nhật thông tin hồ sơ khách hàng.</DialogDescription>
           </DialogHeader>
+          {saveError && <ErrorState inline message={saveError} />}
           {editingCustomer && (
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-3">
@@ -398,11 +411,17 @@ export default function UserManagementPage() {
 
       <ConfirmationDialog
         open={!!deactivateTarget}
-        onOpenChange={(open) => !open && setDeactivateTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeactivateTarget(null)
+            setActionError(null)
+          }
+        }}
         title={deactivateTarget?.status === AccountStatus.Active ? "Vô hiệu hóa tài khoản" : "Kích hoạt tài khoản"}
         description={`Bạn có chắc muốn ${deactivateTarget?.status === AccountStatus.Active ? "vô hiệu hóa" : "kích hoạt"} tài khoản ${deactivateTarget?.fullName ?? ""}?`}
         confirmLabel="Xác nhận"
         cancelLabel="Hủy"
+        isLoading={isTogglingStatus}
         error={actionError}
         onConfirm={() => void handleConfirmToggleStatus()}
       />

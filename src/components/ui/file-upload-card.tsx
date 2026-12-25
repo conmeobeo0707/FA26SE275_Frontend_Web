@@ -91,6 +91,13 @@ function FileUploadCard({
     if (selectedFiles.length > 0) onFilesChange(selectedFiles)
   }
 
+  function handleDropzoneKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      fileInputRef.current?.click()
+    }
+  }
+
   return (
     <div
       data-slot="file-upload-card"
@@ -114,8 +121,10 @@ function FileUploadCard({
           onDragOver={(event) => event.preventDefault()}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={handleDropzoneKeyDown}
           role="button"
           tabIndex={0}
+          aria-label={title}
           className={cn(
             "mt-6 flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 text-center transition-colors duration-200 cursor-pointer",
             isDragging ? "border-primary bg-primary/5" : "border-input hover:border-primary/50"
@@ -179,8 +188,9 @@ function FileUploadCard({
                     size="icon-sm"
                     className="rounded-full"
                     onClick={() => onFileRemove(uploadedFile.id)}
+                    aria-label={uploadedFile.status === "completed" ? `Xóa tệp ${uploadedFile.file.name}` : `Hủy tải tệp ${uploadedFile.file.name}`}
                   >
-                    {uploadedFile.status === "completed" ? <Trash2 className="size-4" /> : <X className="size-4" />}
+                    {uploadedFile.status === "completed" ? <Trash2 className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
                   </Button>
                 </div>
               </li>

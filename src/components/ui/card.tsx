@@ -7,6 +7,11 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="card"
       className={cn(
         "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+        // Edge-to-edge content (a table in `<CardContent className="p-0">`): drop the card's own
+        // padding on the side(s) that content touches, and clip it to the rounded corners.
+        "has-[>[data-slot=card-content].p-0]:overflow-hidden",
+        "has-[>[data-slot=card-content].p-0:first-child]:pt-0",
+        "has-[>[data-slot=card-content].p-0:last-child]:pb-0",
         className
       )}
       {...props}

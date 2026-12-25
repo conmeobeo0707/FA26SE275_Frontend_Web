@@ -379,7 +379,15 @@ export default function OrdersPage() {
       <Card>
         <CardContent className="p-0">
           {!isLoading && sortedOrders.length === 0 ? (
-            <EmptyState icon={ShoppingBag} title="Không tìm thấy đơn hàng nào phù hợp" />
+            term || fromDate || toDate ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="Không có đơn hàng khớp bộ lọc"
+                description="Thử xóa bớt từ khóa hoặc khoảng ngày để xem thêm đơn."
+              />
+            ) : (
+              <EmptyState icon={ShoppingBag} title="Chưa có đơn hàng nào" />
+            )
           ) : (
             <Table>
               <TableHeader>

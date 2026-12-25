@@ -33,7 +33,8 @@ export async function resolveNotificationTarget(
       return null;
     case "PRODUCT":
       // PRODUCT notifications are low-stock alerts: follow up from inventory, not the product editor.
-      if (isManager) return `${ROUTES.MANAGER.inventory}?product=${encodeURIComponent(refId)}`;
+      // The manager page opens on the "Lô hàng" tab; the product filter lives on "Tổng quan tồn kho".
+      if (isManager) return `${ROUTES.MANAGER.inventory}?tab=overview&product=${encodeURIComponent(refId)}`;
       if (isStaff) return `${ROUTES.STAFF.inventory}?product=${encodeURIComponent(refId)}`;
       return null;
     case "SUPPORT_REQUEST":

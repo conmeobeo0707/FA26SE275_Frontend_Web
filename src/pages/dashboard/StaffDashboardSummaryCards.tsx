@@ -1,5 +1,6 @@
 import { ClipboardCheck, FileText, PackageCheck, TriangleAlert } from "lucide-react"
 
+import { ErrorState } from "@/components/common/ErrorState"
 import { StatCard } from "@/components/common/StatCard"
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { STAFF_KPI_KEYS, useStaffWorkQueueQuery } from "@/hooks/useStaffWorkQueueQuery"
@@ -17,7 +18,7 @@ const KPI: Record<(typeof STAFF_KPI_KEYS)[number], { label: string; icon: typeof
 
 /** STAFF stat cards: current counts from the work-queue endpoint. A failed call shows "—" on every card. */
 export function StaffDashboardSummaryCards() {
-  const { data: queue, isLoading } = useStaffWorkQueueQuery()
+  const { data: queue, isLoading, isError, refetch, isFetching } = useStaffWorkQueueQuery()
 
   if (isLoading) {
     return (
@@ -27,6 +28,10 @@ export function StaffDashboardSummaryCards() {
         ))}
       </div>
     )
+  }
+
+  if (isError) {
+    return <ErrorState compact message="Không tải được số liệu tổng quan." onRetry={() => refetch()} isRetrying={isFetching} />
   }
 
   const countOf = (key: StaffWorkKey) => queue?.items.find((item) => item.key === key)?.count ?? 0

@@ -1,5 +1,6 @@
-import { BookOpen, Eye, MessageCircleQuestion, VideoOff } from "lucide-react"
+import { BookOpen, Bookmark, Eye, Users } from "lucide-react"
 
+import { ErrorState } from "@/components/common/ErrorState"
 import { StatCard } from "@/components/common/StatCard"
 import { StatCardSkeleton } from "@/components/ui/skeleton-patterns"
 import { useAuth } from "@/hooks/useAuth"
@@ -8,9 +9,9 @@ import { compareWithPrevious } from "@/lib/dashboardRange"
 import { formatNumber } from "@/lib/format"
 import { recipeApiService } from "@/services/recipeApiService"
 import { roleDashboardService } from "@/services/roleDashboardService"
-import { ApiRecipeStatus, type BakerTodoKey, type RecipeDashboardScope } from "@/types"
+import { ApiRecipeStatus, type RecipeDashboardScope } from "@/types"
 
-const UNAVAILABLE = "Không tải được số liệu"
+const UNAVAILABLE = "Không tải được dữ liệu"
 
 interface BakerstaffDashboardSummaryCardsProps {
   scope: RecipeDashboardScope
@@ -33,11 +34,26 @@ export function BakerstaffDashboardSummaryCards({ scope, range, previous }: Bake
   const before = useDashboardQuery(["engagement", scope, previous], () =>
     roleDashboardService.engagement(scope, previous),
   )
-  const todo = useDashboardQuery(["baker-todo", scope], () => roleDashboardService.bakerTodo(scope))
-  const countOf = (key: BakerTodoKey) => todo.data?.items.find((item) => item.key === key)?.count ?? 0
+
+  const anyError = published.isError || engagement.isError
+  const isRetrying = published.isFetching || engagement.isFetching
+  const retryAll = () => {
+    void published.refetch()
+    void engagement.refetch()
+    void before.refetch()
+  }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-3">
+      {anyError && (
+        <ErrorState
+          inline
+          message="Một số số liệu tổng quan chưa tải được."
+          onRetry={retryAll}
+          isRetrying={isRetrying}
+        />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {published.isPending ? (
         <StatCardSkeleton />
       ) : (
@@ -49,37 +65,37 @@ export function BakerstaffDashboardSummaryCards({ scope, range, previous }: Bake
         />
       )}
       {engagement.isPending ? (
-        <StatCardSkeleton />
-      ) : (
-        <StatCard
-          label="Khách đã xem"
-          value={engagement.data ? formatNumber(engagement.data.totals.viewers) : "—"}
-          icon={Eye}
-          description={engagement.data ? "Mỗi khách chỉ đếm một lần" : UNAVAILABLE}
-          trend={compareWithPrevious(engagement.data?.totals.viewers, before.data?.totals.viewers)}
-        />
-      )}
-      {todo.isPending ? (
         <>
+          <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
         </>
       ) : (
         <>
           <StatCard
-            label="Bình luận chưa trả lời"
-            value={todo.data ? formatNumber(countOf("UNANSWERED_COMMENT")) : "—"}
-            icon={MessageCircleQuestion}
-            description={todo.data ? "Hiện tại" : UNAVAILABLE}
+            label="Khách xem"
+            value={engagement.data ? formatNumber(engagement.data.totals.viewers) : "—"}
+            icon={Users}
+            description={engagement.data ? undefined : UNAVAILABLE}
+            trend={compareWithPrevious(engagement.data?.totals.viewers, before.data?.totals.viewers)}
           />
           <StatCard
-            label="Video tạo lỗi"
-            value={todo.data ? formatNumber(countOf("VIDEO_FAILED")) : "—"}
-            icon={VideoOff}
-            description={todo.data ? "Lần tạo gần nhất bị lỗi" : UNAVAILABLE}
+            label="Lượt xem"
+            value={engagement.data ? formatNumber(engagement.data.totals.views) : "—"}
+            icon={Eye}
+            description={engagement.data ? undefined : UNAVAILABLE}
+            trend={compareWithPrevious(engagement.data?.totals.views, before.data?.totals.views)}
+          />
+          <StatCard
+            label="Lượt lưu"
+            value={engagement.data ? formatNumber(engagement.data.totals.bookmarks) : "—"}
+            icon={Bookmark}
+            description={engagement.data ? undefined : UNAVAILABLE}
+            trend={compareWithPrevious(engagement.data?.totals.bookmarks, before.data?.totals.bookmarks)}
           />
         </>
       )}
+      </div>
     </div>
   )
 }

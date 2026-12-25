@@ -1,254 +1,187 @@
-import { useEffect, useMemo, useState } from "react"
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Scale } from "lucide-react"
+import { useState } from "react"
+import { Link } from "react-router-dom"
+import { ArrowDownLeft, ArrowUpRight, Scale, Truck } from "lucide-react"
 
 import { PageHeader } from "@/components/common/PageHeader"
-import { EmptyState } from "@/components/common/EmptyState"
 import { StatCard } from "@/components/common/StatCard"
 import { DashboardCard } from "@/components/dashboard/DashboardCard"
 import { CashFlowChart } from "@/components/dashboard/manager/CashFlowChart"
 import { SupplierDebtCard } from "@/components/dashboard/manager/SupplierDebtCard"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BarChartSkeleton, TableRowsSkeleton } from "@/components/ui/skeleton-patterns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { ROUTES } from "@/config/routes"
 import { useDashboardQuery } from "@/hooks/useDashboardQuery"
-import { getApiErrorMessage } from "@/lib/apiError"
-import { formatDateTime, formatVND } from "@/lib/format"
-import { expenseVoucherService } from "@/services/expenseVoucherService"
-import { receiptVoucherService } from "@/services/receiptVoucherService"
+import { formatVND } from "@/lib/format"
+import { TREND_TONE_CLASS } from "@/lib/statusStyles"
+import { cn } from "@/lib/utils"
 import { roleDashboardService } from "@/services/roleDashboardService"
-import { fetchAllPages } from "@/services/pageParams"
-import { STATUS_TONE_CLASS, TREND_TONE_CLASS } from "@/lib/statusStyles"
 import { yearsUntilNow } from "@/lib/yearOptions"
 import type { CashFlowReport } from "@/types"
 
-interface Transaction {
-  id: string
-  type: "income" | "expense"
-  category: string
-  amount: number
-  description: string
-  date: string
-}
+type CashFlowMonth = CashFlowReport["months"][number]
 
-const RECEIPT_FETCH_SIZE = 100
-
-// BE-FALLBACK(#3): receipt vouchers can't be filtered by date. They come newest first, so pages
-// are walked until one reaches past the chosen month.
-async function fetchReceiptsOfMonth(monthKey: string) {
-  const matches = []
-  for (let page = 0; ; page++) {
-    const result = await receiptVoucherService.list(undefined, { page, size: RECEIPT_FETCH_SIZE })
-    matches.push(...result.content.filter((r) => r.createdAt.startsWith(monthKey)))
-    const oldest = result.content.at(-1)
-    if (!oldest || page + 1 >= result.totalPages || oldest.createdAt.slice(0, 7) < monthKey) return matches
-  }
-}
+const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`
 
 /** Money figure for a card: "—" while there is no report. */
 const money = (value: number | undefined) => (value === undefined ? "—" : formatVND(value))
 
-// The chart and totals are on a cash basis: receipt vouchers in, expense vouchers and supplier payments out.
-// The transaction list only has the vouchers; supplier payments live on the supplier debt page.
+/** Net is the only figure that can be negative, so its color follows the sign. */
+const netTone = (net: number) => (net < 0 ? TREND_TONE_CLASS.down : TREND_TONE_CLASS.up)
+
+/**
+ * Cash basis: receipt vouchers in, active expense vouchers and supplier payments out.
+ * Two `cash-flow` calls: the current month for the stat cards, the chosen year for the chart and
+ * the monthly table. Every figure is a field the BE returns as is (nothing is added up here).
+ * Individual vouchers are on the receipt and expense pages, linked from the monthly table.
+ */
 export default function CashFlowPage() {
   const now = new Date()
+  const currentKey = monthKey(now.getFullYear(), now.getMonth() + 1)
   const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth() + 1)
+  /** The stat cards always show the current month, whatever year is chosen below. */
+  const current = useDashboardQuery(["cash-flow", "current", currentKey], () =>
+    roleDashboardService.cashFlow({ from: currentKey, to: currentKey }),
+  )
   const cashFlow = useDashboardQuery(["cash-flow", year], () =>
     roleDashboardService.cashFlow({ from: `${year}-01`, to: `${year}-12` }),
   )
-  const months = cashFlow.data?.months
-
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [txLoading, setTxLoading] = useState(true)
-  const [txError, setTxError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      setTxLoading(true)
-      setTxError(null)
-      const monthKey = `${year}-${String(month).padStart(2, "0")}`
-      try {
-        const [expenses, receipts] = await Promise.all([
-          fetchAllPages((params) => expenseVoucherService.reportDetail(monthKey, undefined, params)),
-          fetchReceiptsOfMonth(monthKey),
-        ])
-        if (cancelled) return
-        const rows: Transaction[] = [
-          ...receipts
-            .map((r) => ({
-              id: `r-${r.id}`,
-              type: "income" as const,
-              category: r.receiptCategoryName,
-              amount: r.amount,
-              description: r.note ?? r.code,
-              date: r.createdAt,
-            })),
-          ...expenses
-            .filter((e) => e.status === "ACTIVE")
-            .map((e) => ({
-              id: `e-${e.id}`,
-              type: "expense" as const,
-              category: e.expenseCategoryName,
-              amount: e.amount,
-              description: e.reason ?? e.code,
-              date: e.createdAt,
-            })),
-        ]
-        setTransactions(rows.sort((a, b) => b.date.localeCompare(a.date)))
-      } catch (e) {
-        if (!cancelled) setTxError(getApiErrorMessage(e, "Không tải được danh sách giao dịch."))
-      } finally {
-        if (!cancelled) setTxLoading(false)
-      }
-    }
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [year, month])
-
-  // The BE has no yearly total; `months` always holds all 12 months, so the sums are exact.
-  const totals = useMemo(() => {
-    if (!months) return undefined
-    const sum = (pick: (month: CashFlowReport["months"][number]) => number) =>
-      months.reduce((total, month) => total + pick(month), 0)
-    return {
-      cashIn: sum((month) => month.cashIn),
-      cashOut: sum((month) => month.expenses + month.supplierPayments),
-      net: sum((month) => month.net),
-    }
-  }, [months])
+  const selected = current.data?.months.find((m) => m.month === currentKey)
+  const monthLabel = `${now.getMonth() + 1}/${now.getFullYear()}`
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Báo cáo dòng tiền"
         actions={
-          <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger aria-label="Năm" className="w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {yearsUntilNow().map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <>
+            <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+              <SelectTrigger aria-label="Năm" className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {yearsUntilNow().map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Tiền thu"
+          label={`Tiền thu tháng ${monthLabel}`}
           icon={ArrowDownLeft}
-          value={money(totals?.cashIn)}
-          isLoading={cashFlow.isPending}
-          valueClassName={totals ? TREND_TONE_CLASS.up : undefined}
+          value={money(selected?.cashIn)}
+          isLoading={current.isPending}
+          valueClassName={selected ? TREND_TONE_CLASS.up : undefined}
         />
         <StatCard
-          label="Tiền chi"
+          label="Phiếu chi"
           icon={ArrowUpRight}
-          value={money(totals?.cashOut)}
-          isLoading={cashFlow.isPending}
-          valueClassName={totals ? TREND_TONE_CLASS.down : undefined}
+          value={money(selected?.expenses)}
+          isLoading={current.isPending}
+          valueClassName={selected ? TREND_TONE_CLASS.down : undefined}
+        />
+        <StatCard
+          label="Trả nhà cung cấp"
+          icon={Truck}
+          value={money(selected?.supplierPayments)}
+          isLoading={current.isPending}
+          valueClassName={selected ? TREND_TONE_CLASS.down : undefined}
         />
         <StatCard
           label="Dòng tiền ròng"
           icon={Scale}
-          value={money(totals?.net)}
-          isLoading={cashFlow.isPending}
-          valueClassName={totals ? (totals.net < 0 ? TREND_TONE_CLASS.down : TREND_TONE_CLASS.up) : undefined}
+          value={money(selected?.net)}
+          isLoading={current.isPending}
+          valueClassName={selected ? netTone(selected.net) : undefined}
         />
       </div>
 
-      <DashboardCard
-        title={`Tiền vào, tiền ra năm ${year}`}
-        description="Tiền thu gồm cả phí ship và tính theo ngày thu, nên khác doanh thu"
-        query={cashFlow}
-        skeleton={<BarChartSkeleton bars={12} height={280} />}
-        isEmpty={(data) => data.months.every((m) => m.cashIn === 0 && m.expenses === 0 && m.supplierPayments === 0)}
-        emptyText="Chưa có khoản thu chi nào trong năm này."
-      >
-        {(data) => <CashFlowChart months={data.months} />}
-      </DashboardCard>
-
-      <SupplierDebtCard query={cashFlow} />
-
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold">Giao dịch (phiếu thu / phiếu chi)</h2>
-          <p className="text-sm text-muted-foreground">Không gồm tiền trả nhà cung cấp</p>
-        </div>
-        <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-          <SelectTrigger aria-label="Tháng" className="w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <SelectItem key={m} value={String(m)}>
-                Tháng {m}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <DashboardCard
+          className="lg:col-span-2"
+          title={`Tiền vào, tiền ra năm ${year}`}
+          description="Tiền thu gồm cả phí ship và tính theo ngày thu, nên khác doanh thu"
+          query={cashFlow}
+          skeleton={<BarChartSkeleton bars={12} height={280} />}
+          isEmpty={(data) => data.months.every((m) => m.cashIn === 0 && m.expenses === 0 && m.supplierPayments === 0)}
+          emptyText="Chưa có khoản thu chi nào trong năm này."
+        >
+          {(data) => <CashFlowChart months={data.months} />}
+        </DashboardCard>
+        <SupplierDebtCard query={cashFlow} />
       </div>
 
-      {txError && <p className="text-sm text-destructive">{txError}</p>}
+      <DashboardCard
+        title={`Chi tiết theo tháng năm ${year}`}
+        query={cashFlow}
+        skeleton={<TableRowsSkeleton columns={["text", "text", "text", "text", "text"]} rows={6} />}
+        action={
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.MANAGER.receiptVouchers}>Xem phiếu thu</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.MANAGER.expenseVouchers}>Xem phiếu chi</Link>
+            </Button>
+          </div>
+        }
+      >
+        {(data) => (
+          <MonthlyTable months={data.months} currentKey={currentKey} />
+        )}
+      </DashboardCard>
+    </div>
+  )
+}
 
-      <Card>
-        <CardContent className="p-0">
-          {!txLoading && transactions.length === 0 ? (
-            <EmptyState icon={ArrowLeftRight} title="Không có giao dịch trong tháng này" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ngày</TableHead>
-                  <TableHead>Loại</TableHead>
-                  <TableHead>Danh mục</TableHead>
-                  <TableHead>Mô tả</TableHead>
-                  <TableHead className="text-right">Số tiền</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {txLoading ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5} className="p-0">
-                      <TableRowsSkeleton columns={["text", "badge", "text", "text", "actions"]} rows={4} />
-                    </TableCell>
-                  </TableRow>
-                ) : transactions.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="text-muted-foreground">{formatDateTime(t.date)}</TableCell>
-                    <TableCell>
-                      <Badge
-                        className={
-                          t.type === "income"
-                            ? STATUS_TONE_CLASS.success
-                            : STATUS_TONE_CLASS.danger
-                        }
-                      >
-                        {t.type === "income" ? "Thu" : "Chi"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{t.category}</TableCell>
-                    <TableCell className="text-muted-foreground">{t.description}</TableCell>
-                    <TableCell className={`text-right font-medium ${t.type === "income" ? "text-success" : "text-destructive"}`}>
-                      {t.type === "income" ? "+" : "-"}
-                      {formatVND(t.amount)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+/** One row per month of the chosen year; the current month (if it is in that year) is highlighted. */
+function MonthlyTable({ months, currentKey }: { months: CashFlowMonth[]; currentKey: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Tháng</TableHead>
+            <TableHead className="text-right">Tiền thu</TableHead>
+            <TableHead className="text-right">Phiếu chi</TableHead>
+            <TableHead className="text-right">Trả nhà cung cấp</TableHead>
+            <TableHead className="text-right">Dòng tiền ròng</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {months.map((m) => {
+            const monthNumber = Number(m.month.slice(5, 7))
+            const isCurrent = m.month === currentKey
+            return (
+              <TableRow key={m.month} data-state={isCurrent ? "selected" : undefined}>
+                <TableCell className={cn("whitespace-nowrap", isCurrent && "font-semibold")}>
+                  Tháng {monthNumber}
+                  {isCurrent && <span className="ml-2 text-xs font-normal text-muted-foreground">(tháng này)</span>}
+                </TableCell>
+                <TableCell className={cn("text-right tabular-nums", m.cashIn > 0 && TREND_TONE_CLASS.up)}>
+                  {formatVND(m.cashIn)}
+                </TableCell>
+                <TableCell className={cn("text-right tabular-nums", m.expenses > 0 && TREND_TONE_CLASS.down)}>
+                  {formatVND(m.expenses)}
+                </TableCell>
+                <TableCell className={cn("text-right tabular-nums", m.supplierPayments > 0 && TREND_TONE_CLASS.down)}>
+                  {formatVND(m.supplierPayments)}
+                </TableCell>
+                <TableCell className={cn("text-right font-semibold tabular-nums", m.net !== 0 && netTone(m.net))}>
+                  {formatVND(m.net)}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
     </div>
   )
 }
